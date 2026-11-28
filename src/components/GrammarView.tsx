@@ -263,7 +263,7 @@ function Warnings({
           <CodeBlock
             className="g-chain"
             language="c"
-            title={T('调用栈')}
+            title={T('递归调用链')}
             label={T('{#0} 的递归调用链', item.nonterminal)}
             code={`${Array.from({ length: 4 }, () => item.path.slice(0, -1))
               .flat()

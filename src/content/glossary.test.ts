@@ -1,23 +1,122 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compile } from '../compiler';
+import { compile, type Compilation } from '../compiler';
+import { analyzeAutomata } from '../compiler/automata';
+import { defaultCodegenSettings } from '../compiler/codegen';
+import { analyzeFunctions } from '../compiler/functions';
+import { analyzeGc } from '../compiler/gc';
+import { analyzeGrammar } from '../compiler/grammar';
+import { analyzeInterproc } from '../compiler/interproc';
+import { analyzeLr } from '../compiler/lr';
+import { analyzeMinimization } from '../compiler/minimize';
+import { analyzeCopyExperiment } from '../compiler/outssa';
+import { defaultRegisterSettings } from '../compiler/regalloc';
+import { extractMessages } from '../i18n/extract';
+import { automataPresets } from './automata';
+import { codegenPresets } from './codegen';
+import { functionPresets } from './functions';
+import { gcPresets } from './gc';
 import { glossary } from './glossary';
+import { grammarPresets } from './grammar';
+import { interprocPresets } from './interproc';
 import { defaultOptions, lessons, presets } from './lessons';
+import { lrPresets } from './lr';
+import { minimizationPresets } from './minimize';
+import { copyPresets } from './outssa';
 
-/** Replay messages of the basic labs, computed from every Mini C preset as the pages show them. */
-function replayMessages() {
+const CJK = /[一-鿿]/;
+/** Every Chinese string reachable from an analysis result; code, IR and numbers carry none. */
+function chineseStrings(value: unknown, seen = new Set<unknown>()): string[] {
+  if (typeof value === 'string') return CJK.test(value) ? [value] : [];
+  if (!value || typeof value !== 'object' || seen.has(value)) return [];
+  seen.add(value);
+  return Object.values(value).flatMap((child) => (typeof child === 'function' ? [] : chineseStrings(child, seen)));
+}
+
+/** The parts of a Mini C compilation each lab page prints. */
+const programParts: Record<string, (result: Compilation) => unknown[]> = {
+  lex: (r) => [r.lex],
+  parse: (r) => [r.syntax],
+  semantic: (r) => [r.semantic],
+  ir: (r) => [r.ir],
+  optimize: (r) => [r.optimization],
+  vm: (r) => [r.bytecode, r.execution, r.baseline, r.baselineBytecode],
+  cfg: (r) => [r.cfg, r.controlTrace],
+  dataflow: (r) => [r.dataflow, r.liveness],
+  dominance: (r) => [r.dominance],
+  ssa: (r) => [r.ssa],
+  outssa: (r) => [r.outssa],
+  regalloc: (r) => [r.regalloc, r.registerSweep],
+  cse: (r) => [r.redundancy],
+  ssaopt: (r) => [r.ssaopt],
+  codegen: (r) => [r.codegen, r.codegenSweep],
+};
+/** Labs with their own input language, with every preset their page offers. */
+const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
+  ['automata', automataPresets, analyzeAutomata],
+  ['grammar', grammarPresets, analyzeGrammar],
+  ['lr', lrPresets, analyzeLr],
+  ['minimize', minimizationPresets, analyzeMinimization],
+  ['outssa', copyPresets, analyzeCopyExperiment],
+  ['functions', functionPresets, analyzeFunctions],
+  ['gc', gcPresets, analyzeGc],
+  ['interproc', [...interprocPresets, ...functionPresets], analyzeInterproc],
+];
+
+/**
+ * What each lab's panels print (replay steps, tables, verdicts, diagnostics), computed from every
+ * preset its page offers with the settings that page compiles with.
+ */
+function labOutputs() {
   const byLab: Record<string, Set<string>> = {};
-  const add = (lab: string, text: string | undefined) => text && (byLab[lab] ??= new Set()).add(text);
-  for (const { code } of presets) {
-    const result = compile(code, defaultOptions);
-    result.lex?.steps.forEach((step) => add('lex', step.message));
-    result.syntax?.steps.forEach((step) => add('parse', step.message));
-    result.semantic?.steps.forEach((step) => add('semantic', step.message));
-    result.optimization?.forEach((step) => (add('optimize', step.title), add('optimize', step.detail)));
-    result.baseline?.steps.forEach((step) => add('vm', step.message));
-    result.controlTrace?.forEach((step) => add('cfg', step.message));
-    result.dataflow?.steps.forEach((step) => add('dataflow', step.message));
-    result.dominance?.steps.forEach((step) => add('dominance', step.message));
+  const add = (lab: string, value: unknown) => {
+    for (const text of chineseStrings(value)) (byLab[lab] ??= new Set()).add(text);
+  };
+  for (const { code } of [...presets, ...codegenPresets]) {
+    // Lab 18 schedules the allocation instead of sweeping register counts, so it compiles on its own.
+    const result = compile(code, defaultOptions, {
+      outOfSSA: true,
+      ssaOpt: true,
+      redundancy: true,
+      registers: defaultRegisterSettings,
+      codegen: defaultCodegenSettings,
+    });
+    const scheduled = compile(code, defaultOptions, { registers: defaultRegisterSettings, schedule: true });
+    for (const [lab, pick] of Object.entries(programParts)) add(lab, pick(result));
+    add('schedule', [scheduled.schedule, scheduled.scheduleSweep]);
+    // A compile error is reported by the stage that found it.
     if (result.diagnostic) add(result.diagnostic.stage, result.diagnostic.message);
+  }
+  for (const [lab, list, run] of ownInputs) for (const { code } of list) add(lab, run(code));
+  return byLab;
+}
+
+/** Panel components that belong to a single lab. The basic labs share Views.tsx. */
+const panelFiles: Record<string, string> = {
+  'ControlFlowView.tsx': 'cfg',
+  'DataflowView.tsx': 'dataflow',
+  'DominanceView.tsx': 'dominance',
+  'AutomataView.tsx': 'automata',
+  'GrammarView.tsx': 'grammar',
+  'LrView.tsx': 'lr',
+  'SsaView.tsx': 'ssa',
+  'MinimizationView.tsx': 'minimize',
+  'OutSsaView.tsx': 'outssa',
+  'FunctionsView.tsx': 'functions',
+  'RegallocView.tsx': 'regalloc',
+  'ScheduleView.tsx': 'schedule',
+  'RedundancyView.tsx': 'cse',
+  'GcView.tsx': 'gc',
+  'SsaOptView.tsx': 'ssaopt',
+  'CodegenView.tsx': 'codegen',
+  'InterprocView.tsx': 'interproc',
+};
+/** Headings, legends, labels and hints those panels write themselves. */
+function panelTexts() {
+  const byLab: Record<string, string[]> = {};
+  for (const { file, zh } of extractMessages(path.resolve(import.meta.dirname, '../..')).messages) {
+    const lab = panelFiles[path.basename(file)];
+    if (lab) (byLab[lab] ??= []).push(zh);
   }
   return byLab;
 }
@@ -50,7 +149,7 @@ describe('glossary', () => {
   });
 
   // What a reader of a lab sees: intro, walkthrough, summary notes, the common pitfall, the recall check,
-  // and for the basic labs the replay messages. The implementation limits are left out on purpose:
+  // what the lab's panels print for every preset, and the panels' own labels. The implementation limits are left out on purpose:
   // they are written for readers who want to look ahead.
   // None of it should lean on a term that only a later lab explains. Each allowed early use says why it
   // is fine; stale entries fail too, so the list stays honest.
@@ -66,6 +165,7 @@ describe('glossary', () => {
     'optimize 活跃': 'replay for programs with branches points to lab 08',
     'vm 寄存器': 'explained in place; lab 17 goes deeper',
     'dominance φ': 'explained in place; lab 13 goes deeper',
+    'dominance 静态单赋值': 'the panel names lab 13 by its title as where to go next',
     'minimize 签名': 'a state signature, defined in place; unrelated to function signatures',
     'outssa 寄存器': 'names what this lab leaves to lab 17',
     'outssa 寄存器分配': 'names what this lab leaves to lab 17',
@@ -77,14 +177,16 @@ describe('glossary', () => {
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
   const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突']);
 
-  it('does not use a term in a lab before the lab that explains it', () => {
+  it('does not use a term in a lab before the lab that explains it', { timeout: 120_000 }, () => {
     const position = (lab: string) => lessons.findIndex((lesson) => lesson.id === lab);
     const found = new Set<string>();
-    const replay = replayMessages();
+    const replay = labOutputs();
+    const panels = panelTexts();
     lessons.forEach((lesson, here) => {
       const text = withoutEnglish(
         [
           ...(replay[lesson.id] ?? []),
+          ...(panels[lesson.id] ?? []),
           lesson.intro,
           ...(lesson.walkthrough ?? []).flatMap((step) => [step.title, step.body]),
           ...lesson.note.flatMap((note) => [note.title, note.body]),
