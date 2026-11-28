@@ -4,7 +4,7 @@ import { T } from '../i18n';
 export const redundancyLesson: Lesson = {
   id: 'cse', number: '19', title: T('公共子表达式与循环外提'), english: 'CSE & loop-invariant code motion',
   question: T('同一个结果，能不能只算一次？'),
-  intro: T('回到第 07 讲的中端优化：先用“可用表达式”分析找出每条路径上都已算过的表达式，把重复计算换成复制；再找出循环里每轮都不变的计算，在安全时提到循环前面。三个版本都由原 VM 执行并对照。'),
+  intro: T('同一个计算如果已经做过、用到的值也没变，就不必再算一遍。这里先找出每条路径上都已算过的表达式，把重复计算改成直接复制结果；再找出循环里每一轮结果都一样的计算，在安全时挪到循环前面只算一次。三个版本都实际运行并对照。'),
   chapter: '07', minutes: 25, icon: '⤒', color: 'green',
   walkthrough: [
     { title: T('原书的例子：a + b 算了两次'), body: T('如果两行之间 a、b 没有变化，第二次 a + b 的结果一定和第一次相同，可以直接复制第一次的结果。三地址代码把每次计算放进一个临时值，所以“复用”就是把第二条运算改成复制。'), example: 'x := a + b          t0 = a + b\ny := a + b    →    t1 = t0', exampleLanguage: 'text' },

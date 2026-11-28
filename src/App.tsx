@@ -700,6 +700,23 @@ export default function App() {
                   </button>
                 </div>
                 <p>{lesson.intro}</p>
+                {panel !== 'reading' && (
+                  <p className="lesson-start">
+                    {Tx(
+                      '第一次接触这些概念？{#0}：那里一步一步讲，每步只讲一个新概念。',
+                      // Named differently from the “原理笔记” tab so the two controls stay distinguishable.
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          setPanel('reading');
+                          setPlaying(false);
+                        }}
+                      >
+                        {T('先读原理笔记')}
+                      </button>,
+                    )}
+                  </p>
+                )}
               </section>
               {shareFallback && (
                 <label className="share-fallback">

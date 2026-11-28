@@ -9,7 +9,7 @@ export const ssaLesson: Lesson = {
   title: T('静态单赋值'),
   english: 'Static single assignment',
   question: T('同一个变量的几次赋值，怎样各有一个名字？'),
-  intro: T('接着支配关系实验，把 φ 候选变成真正的 SSA：裁剪位置、沿支配树重命名，再逐步执行，检查分支与循环怎样选择输入版本。'),
+  intro: T('让变量每被赋值一处就换一个新名字（x.1、x.2……），这种写法叫静态单赋值（SSA）。两条路径汇合时，用 φ 按“刚从哪条路来”选出对应的名字。逐步观察改名的过程，再运行 SSA 版本，核对它与原程序的输出相同。'),
   chapter: '06',
   minutes: 22,
   icon: 'φ',

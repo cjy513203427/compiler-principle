@@ -6,7 +6,7 @@ export const SSA_DECONSTRUCTION_REFERENCE = 'https://www.cs.cmu.edu/~15411/rec/0
 export const outSsaLesson: Lesson = {
   id: 'outssa', number: '15', title: T('SSA 消除'), english: 'Out of SSA',
   question: T('去掉 φ，普通复制怎样保留同样的行为？'),
-  intro: T('接着静态单赋值实验，按前驱边把 φ 变成复制，拆分关键边、安排复制顺序，再生成普通字节码交给原栈式虚拟机执行。'),
+  intro: T('真实机器没有 φ。这里把每个 φ 换回普通的复制，放到对应的路径上；有时还要在两块之间插入新块，或调整复制的先后顺序以免覆盖旧值。最后生成普通字节码，交给实验 06 的虚拟机执行，核对输出。'),
   chapter: '06', minutes: 22, icon: '⇄', color: 'blue',
   walkthrough: [
     { title: T('把每个 φ 的选择放回前驱边'), body: T('实验 13 中，φ 按刚刚经过的前驱选择输入。消除 φ 时，把这个选择改成对应边上的普通复制。同一条边进入块首的所有 φ，必须先合成一组并行复制（Parallel copy）：组里的复制同时发生，右边读到的都是这组复制开始之前的旧值。不能分别处理后就忘了它们相互依赖。'), example: 'B2: x.3 = φ([B0: x.1], [B1: x.2])\n\nB0 → B2:  x.3 ← x.1\nB1 → B2:  x.3 ← x.2', exampleLanguage: 'text' },

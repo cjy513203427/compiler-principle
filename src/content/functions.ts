@@ -6,7 +6,7 @@ export const CALL_FRAMES_REFERENCE = 'https://github.com/munificent/craftinginte
 export const functionsLesson: Lesson = {
   id: 'functions', number: '16', title: T('函数与调用栈'), english: 'Functions & call stack',
   question: T('递归再进一次，旧的局部变量放在哪里？'),
-  intro: T('从操作数栈继续，加入带类型的函数、按值传参与返回。跟随真实 CALL / RETURN，查看每次调用的栈帧、暂停位置和独立局部变量。'),
+  intro: T('前面的程序都只有一段代码，这里加入函数：给一段代码起名字，传入参数调用它，再用 return 交回结果。单步跟随每次调用和返回，看每次调用怎样各占一层栈帧、保存自己的局部变量，递归时旧的值又放在哪里。'),
   chapter: '06', minutes: 22, icon: '↳', color: 'green',
   walkthrough: [
     { title: T('函数：给一段代码起个名字，换着输入反复用'), body: T('前面实验里的程序从头到尾只有一段代码。函数（Function）给一段代码起个名字，需要时就“调用”它，每次还可以给不同的输入。定义函数时写在括号里的变量叫形参（Parameter）；调用时实际传进去的值叫实参（Argument）。函数用 return 把结果交回调用它的地方，这个结果叫返回值。下面的 square 被调用了两次：第一次 n 是 5，第二次 n 是 6。'), example: 'int square(int n) {\n  return n * n;\n}\nprint(square(5));   // 25\nprint(square(6));   // 36', exampleLanguage: 'c' },

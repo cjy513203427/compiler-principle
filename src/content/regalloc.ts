@@ -5,7 +5,7 @@ export const REGALLOC_REFERENCE = 'https://www.cs.cornell.edu/courses/cs4120/202
 export const regallocLesson: Lesson = {
   id: 'regalloc', number: '17', title: T('寄存器分配'), english: 'Register allocation',
   question: T('只有 K 个寄存器，哪些值留下，哪些放回栈里？'),
-  intro: T('从活跃变量分析继续：把三地址代码里无限多的变量和临时值，分配到 K 个寄存器。用图着色和线性扫描两种算法，观察干涉、溢出与插入的 load / store，再在寄存器机上执行核对。'),
+  intro: T('CPU 内部最快的存储位置叫寄存器，但只有 K 个。这里把三地址代码里的变量和临时值分到 K 个寄存器里：同时还要用的两个值不能共用一个，放不下的只好存进内存，叫溢出。比较图着色和线性扫描两种分法，再实际执行核对结果。'),
   chapter: '08', minutes: 25, icon: '▦', color: 'orange',
   walkthrough: [
     { title: T('IR 假设寄存器无限，机器只有 K 个'), body: T('实验 04 生成的三地址代码随手创建 t0、t1……，相当于假设有无限多个虚拟寄存器。寄存器是 CPU 内部数量很少、读写最快的存储位置，真实 CPU 只有有限个物理寄存器。寄存器分配为每个值找一个寄存器；放不下的值溢出（Spill）到栈槽，也就是内存里为它预留的一格，代价是额外的内存读写。'), example: T('t0 = v0_a + v1_b\nt1 = v2_c + v3_d\nt2 = t0 * t1\n// K = 3 时，a、b、c、d、t0、t1 不能同时都在寄存器里'), exampleLanguage: 'text' },

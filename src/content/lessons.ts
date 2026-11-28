@@ -107,7 +107,7 @@ export const lessons: Lesson[] = [
     english: 'Lexical analysis',
     question: T('字符，什么时候成为一个词？'),
     intro: T(
-      '让扫描器读过每个字符，观察状态迁移与 Token 的产生。试着把 int 改成 integer，会被切成什么？',
+      '编译器的第一站：把源码里的字符切成一个个“词”，每个词叫 Token。点播放，看扫描器怎样一个字符一个字符地读，读到哪里才认出一个完整的词。试试把 int 改成 integer，它还是关键字吗？',
     ),
     chapter: '02',
     minutes: 8,
@@ -212,7 +212,7 @@ export const lessons: Lesson[] = [
     english: 'Syntax analysis',
     question: T('为什么乘法会长在树的更深处？'),
     intro: T(
-      '跟随递归下降解析器，把 Token 组装成抽象语法树。改动括号和减号，比较优先级与结合性。',
+      '第二站：按规则把一串 Token 组装成一棵树，叫抽象语法树（AST），树的形状决定了先算什么。跟着解析器一步步组装，再改改括号或连续的减号，看树怎样变化。',
     ),
     chapter: '03',
     minutes: 12,
@@ -314,7 +314,7 @@ export const lessons: Lesson[] = [
     english: 'Semantic analysis',
     question: T('同一个名字，指向同一个变量吗？'),
     intro: T(
-      '进入和退出语句块，追踪符号表与引用绑定。让一段语法正确的代码，接受作用域与类型的检查。',
+      '第三站：检查程序的意思对不对，比如用到的名字有没有声明、类型是否匹配。跟着检查器进出每个 { } 语句块，看它怎样在符号表（记录变量的登记簿）里登记和查找名字。试试在块里再声明一个同名变量。',
     ),
     chapter: '04',
     minutes: 10,
@@ -426,7 +426,7 @@ export const lessons: Lesson[] = [
     english: 'Intermediate representation',
     question: T('一棵树，如何变成线性的指令？'),
     intro: T(
-      '后序遍历表达式，把每个运算拆成一条三地址指令。高亮源码与对应节点，追踪临时变量的来源。',
+      '第四站：把语法树压平成一串简单指令，每条只做一次运算，叫三地址代码；算到一半的结果放进 t0、t1 这样的临时变量。逐步回放，看每条指令来自源码的哪一部分。',
     ),
     chapter: '06',
     minutes: 8,
@@ -517,7 +517,7 @@ export const lessons: Lesson[] = [
     english: 'Optimization passes',
     question: T('少算几步，结果还能一样吗？'),
     intro: T(
-      '独立开关常量传播、常量折叠与无用写入清理。比较前后指令，并实际执行两版程序验证输出。',
+      '让程序少做些事，但输出和报错必须一模一样。三个开关可以分别打开：常量传播（把已知的值直接代进去）、常量折叠（提前算好常数运算）和清理无用写入（删掉没人读的结果）。比较改写前后的指令，再把两版程序都实际运行，核对输出。',
     ),
     chapter: '07',
     minutes: 12,
@@ -617,7 +617,7 @@ export const lessons: Lesson[] = [
     english: 'Stack virtual machine',
     question: T('没有寄存器，也能执行程序吗？'),
     intro: T(
-      '把三地址代码降为教学字节码，观察程序计数器、操作数栈、局部变量表和输出如何一起变化。',
+      '基础流程的最后一站：把指令交给一台用程序模拟的小计算机执行，叫虚拟机。它不用寄存器，而是用一个栈暂存数值。单步执行，看“下一条执行哪里”（PC）、栈、变量和输出怎样一起变化。',
     ),
     chapter: '06',
     minutes: 10,
@@ -709,7 +709,7 @@ export const lessons: Lesson[] = [
     english: 'Control flow graph',
     question: T('程序为什么会走向另一条路？'),
     intro: T(
-      '修改 if 条件与 while 循环次数，逐块回放控制流图。观察真正经过的边、每轮更新的变量，以及程序在哪个块汇合或退出。',
+      '有了 if 和 while，程序不再只从上往下走。这里把指令切成一段段连续执行的基本块，再用箭头连成控制流图。改改 if 条件或循环次数，逐块回放，看这次实际走了哪条边，在哪里汇合、从哪里离开循环。',
     ),
     chapter: '06',
     minutes: 15,
@@ -809,7 +809,7 @@ export const lessons: Lesson[] = [
     english: 'Dataflow analysis',
     question: T('跨过分支，还能确定一个常量吗？'),
     intro: T(
-      '逐轮合并各基本块的 IN / OUT，观察循环如何让事实变化、两条路径怎样汇合，直到达到不动点。再把静态推导用于真正的跨块优化。',
+      '不运行程序，编译器能不能断定某个变量在某处一定是固定的值？它在控制流图上为每个块记下“已知事实”：遇到分支就合并，遇到循环就反复计算，直到不再变化。看两条路径怎样汇合，循环又怎样让常量变成“不确定”。',
     ),
     chapter: '07',
     minutes: 18,

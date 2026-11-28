@@ -935,6 +935,16 @@ main {
   max-width: 790px;
   line-height: 1.95;
 }
+.lesson-heading > p.lesson-start {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.lesson-start .text-button {
+  padding: 0;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .share-button {
   font-size: 13px;
   padding: 7px 13px;

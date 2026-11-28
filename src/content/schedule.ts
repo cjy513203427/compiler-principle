@@ -4,7 +4,7 @@ import { T } from '../i18n';
 export const scheduleLesson: Lesson = {
   id: 'schedule', number: '18', title: T('指令排序与窥孔优化'), english: 'Instruction scheduling & peephole',
   question: T('结果还没算好，下一条指令只能干等吗？'),
-  intro: T('接着寄存器分配：先用小窗口删掉“刚存又读”的冗余指令，再按依赖图在每个基本块里重排指令，让等待 load、乘法结果的空转周期被其他工作填上。用同一个流水线模型执行并数周期。'),
+  intro: T('有些指令的结果要等几个周期才能用，下一条指令只好干等。这里先删掉“刚存进内存又马上读回”这类多余指令，再在不改变结果的前提下调整指令顺序，让等待的时间被别的工作填上。用同一个计时模型数一数一共花了多少周期。'),
   chapter: '08', minutes: 22, icon: '⇶', color: 'purple',
   walkthrough: [
     { title: T('流水线让指令重叠执行，也带来等待'), body: T('CPU 按固定的节拍工作，一拍叫一个周期（Cycle）。原书第 08 讲提到：CPU 每个周期都能开始一条新指令，但一条指令的结果要过几个周期才能用。本页采用教学模型：每周期最多发出一条指令，按顺序发出；load 与乘法 3 个周期后结果可读，除法 4 个，其他 1 个。下一条指令若要读还没准备好的结果，只能空转（stall）。'), example: T('r0 = load [s0]   // 周期 0 发出，周期 3 才可读\nr1 = r0 + r1     // 周期 1–2 空转，周期 3 发出'), exampleLanguage: 'text' },

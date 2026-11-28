@@ -12,7 +12,7 @@ export const ssaOptLesson: Lesson = {
   english: 'SSA optimization & coalescing',
   question: T('为什么很多优化，到了 SSA 上突然变简单了？'),
   intro: T(
-    '接着实验 13 和 15：先在标量 SSA 上运行稀疏条件常量传播（SCCP）、复制传播与稀疏死代码删除，再在消除 φ 回到普通 IR 时，用干涉图检查哪些边复制可以安全合并、哪些必须保留。',
+    '在 SSA 里每个名字只赋值一次，很多优化因此变得直接：常量只要沿着用到它的地方传下去，没人用的定义也能一次删干净。这里在 SSA 上做常量传播、复制传播和死代码删除；回到普通代码时，再检查哪些复制可以安全地合并成一个名字。',
   ),
   chapter: '07',
   minutes: 24,

@@ -9,7 +9,7 @@ export const grammarLesson: Lesson = {
   english: 'FIRST / FOLLOW / LL(1)',
   question: T('只看下一个 Token，解析器怎么知道该走哪条路？'),
   intro: T(
-    '实验 02 的递归下降是手写的：每遇到一个规则就调用一个函数。这里把规则写成产生式，让程序自己算出“看到哪个 Token 该选哪条规则”，再用这张表解析输入。',
+    '实验 02 的解析器是手写的：每条规则对应一个函数。这里把规则写成 pri -> Num | ( exp ) 这样的产生式，让程序自己算出“看到哪个 Token 该选哪条规则”，填成一张表，再用这张表解析输入。',
   ),
   chapter: '03',
   minutes: 22,
