@@ -77,6 +77,7 @@ import {
 } from './state';
 
 const AssemblyAppendix = lazy(() => import('./components/AssemblyAppendix'));
+const GlossaryView = lazy(() => import('./components/GlossaryView'));
 const initial = readUrl(window.location.search);
 const stageNames: Record<Stage, string> = {
   lex: T('词法分析'),
@@ -350,7 +351,9 @@ export default function App() {
           ? T('我的笔记')
           : route === 'sources'
             ? T('阅读来源')
-            : T('动手理解编译原理'));
+            : route === 'glossary'
+              ? T('术语表')
+              : T('动手理解编译原理'));
     document.title = T('{#0} · 编译手记', pageTitle);
   }, [lesson, route]);
   useEffect(() => {
@@ -358,7 +361,7 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
-  function navigate(next: Route) {
+  function navigate(next: Route, nextPanel: 'lab' | 'reading' = 'lab') {
     let base = source;
     let pendingDraft = draft;
     if (kindOf(route) !== kindOf(next)) {
@@ -403,15 +406,15 @@ export default function App() {
     setRoute(next);
     setStep(0);
     setPlaying(false);
-    setPanel('lab');
+    setPanel(nextPanel);
     setMenuOpen(false);
     setShareFallback('');
     const baseUrl = new URL(localePath('/'), window.location.origin).href;
     window.history.pushState(
       null,
       '',
-      next === 'assembly'
-        ? new URL('?lab=assembly', baseUrl).href
+      next === 'assembly' || next === 'glossary'
+        ? new URL(`?lab=${next}`, baseUrl).href
         : shareUrl(baseUrl, next, nextSource, 0, nextOptions, registers, codegenSettings),
     );
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -589,6 +592,17 @@ export default function App() {
           >
             <span>⇄</span> {ASSEMBLY_TITLE}
           </a>
+          <a
+            className={`nav-home ${route === 'glossary' ? 'active' : ''}`}
+            href={`${localePath('/')}?lab=glossary`}
+            aria-current={route === 'glossary' ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate('glossary');
+            }}
+          >
+            <span>≡</span> {T('术语表')}
+          </a>
           <div className="nav-label extra-label">{T('留给自己')}</div>
           <a
             className={`nav-home ${route === 'notes' ? 'active' : ''}`}
@@ -662,7 +676,9 @@ export default function App() {
                     ? T('我的笔记')
                     : route === 'sources'
                       ? T('阅读来源')
-                      : T('编译器基础'))}
+                      : route === 'glossary'
+                        ? T('术语表')
+                        : T('编译器基础'))}
             </strong>
           </div>
           <span className="local-badge">
@@ -684,6 +700,19 @@ export default function App() {
               />
             </Suspense>
           )}
+          {route === 'glossary' && (
+            <>
+              <PageHeading
+                title={T('遇到生词，先查这里。')}
+                eyebrow={T('GLOSSARY')}
+                description={T('每个术语用一句话解释，并标出它在哪个实验的原理笔记里第一次细讲。按实验顺序排列，也可以直接搜索。')}
+                headingRef={heading}
+              />
+              <Suspense fallback={<p role="status">{T('正在打开术语表…')}</p>}>
+                <GlossaryView onOpenReading={(stage) => navigate(stage, 'reading')} />
+              </Suspense>
+            </>
+          )}
           {lesson && (
             <>
               <section className="lesson-heading">
@@ -703,7 +732,7 @@ export default function App() {
                 {panel !== 'reading' && (
                   <p className="lesson-start">
                     {Tx(
-                      '第一次接触这些概念？{#0}：那里一步一步讲，每步只讲一个新概念。',
+                      '第一次接触这些概念？{#0}：那里一步一步讲，每步只讲一个新概念。遇到生词也可以随时查{#1}。',
                       // Named differently from the “原理笔记” tab so the two controls stay distinguishable.
                       <button
                         className="text-button"
@@ -713,6 +742,9 @@ export default function App() {
                         }}
                       >
                         {T('先读原理笔记')}
+                      </button>,
+                      <button className="text-button" onClick={() => navigate('glossary')}>
+                        {T('术语表')}
                       </button>,
                     )}
                   </p>

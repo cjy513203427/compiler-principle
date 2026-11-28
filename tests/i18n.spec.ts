@@ -299,7 +299,7 @@ for (const locale of ['en', 'de'] as const)
         expect(problems).toEqual([]);
       });
 
-    for (const route of ['', '?lab=notes', '?lab=sources'])
+    for (const route of ['', '?lab=notes', '?lab=sources', '?lab=glossary'])
       test(`${route || 'home'} is translated and fits the screen`, async ({ page }) => {
         const problems = watch(page);
         await page.goto(`/${locale}/${route}`);

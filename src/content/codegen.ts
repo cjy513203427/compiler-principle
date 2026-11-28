@@ -64,7 +64,7 @@ export const codegenLesson: Lesson = {
     },
     {
       title: T('固定寄存器与调用约定：预着色'),
-      body: T('调用约定（Calling convention）是函数调用双方事先约好的规矩：参数放在哪、返回值放在哪、调用以后哪些寄存器可能被改掉。本项目沿用 Linux 等系统通用的 System V AMD64 约定。其中 caller-saved（调用者保存）寄存器，被调函数可以随意改写，调用者之后还要用，就得自己想办法保存；callee-saved（被调者保存）寄存器，被调函数要用就必须先保存、返回前恢复，所以它们的值能跨过调用。具体到这里：cqo / idiv 固定读写 rax 和 rdx；print 的参数按约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图，这叫预着色（Precoloring）：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
+      body: T('调用约定（Calling convention）是函数调用双方事先约好的规矩：参数放在哪、返回值放在哪、调用以后哪些寄存器可能被改掉。本项目沿用 Linux 等系统通用的 System V AMD64 约定。其中调用者保存（caller-saved）寄存器，被调函数可以随意改写，调用者之后还要用，就得自己想办法保存；被调者保存（callee-saved）寄存器，被调函数要用就必须先保存、返回前恢复，所以它们的值能跨过调用。具体到这里：cqo / idiv 固定读写 rax 和 rdx；print 的参数按约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图，这叫预着色（Precoloring）：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
       example: T('mov rdi, rbx          ; 参数固定在 rdi\ncall __mc_print_int   ; 之后 rax rcx rdx rsi rdi r8–r11 都未知\nlea rbx, [rbx + 1]    ; total 跨调用，只能留在 callee-saved 的 rbx'),
       exampleLanguage: 'text',
     },

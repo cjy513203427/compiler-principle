@@ -21,7 +21,7 @@ import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 
-export type Route = Stage | 'home' | 'notes' | 'sources' | 'assembly';
+export type Route = Stage | 'home' | 'notes' | 'sources' | 'assembly' | 'glossary';
 export type NoteId = Stage | AssemblyNoteId;
 export const MAX_SOURCE = 2000;
 export function readUrl(search: string) {
@@ -33,6 +33,7 @@ export function readUrl(search: string) {
     'notes',
     'sources',
     'assembly',
+    'glossary',
   ].includes(requested || '')
     ? (requested as Route)
     : 'home';
