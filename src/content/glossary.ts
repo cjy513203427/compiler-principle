@@ -38,6 +38,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'semantic', term: T('遮蔽'), english: 'Shadowing', definition: T('内层作用域声明了同名变量，暂时挡住外层的那个。') },
   { lab: 'semantic', term: T('类型检查'), english: 'Type checking', definition: T('检查每个值的类型用得对不对，比如 + 两边必须都是 int，if 的条件必须是 bool。') },
   { lab: 'semantic', term: T('安全整数范围'), english: 'Safe integer range', definition: T('本语言 int 的取值范围 ±(2^53 − 1)；运行时算出范围外的结果会报错。') },
+  { lab: 'semantic', term: T('算术溢出'), english: 'Arithmetic overflow', definition: T('运算结果超出安全整数范围，程序会报错停下。和寄存器分配里的“溢出”（Spill）不是一回事。') },
 
   { lab: 'ir', term: T('中间表示'), english: 'Intermediate representation (IR)', definition: T('介于源码和机器码之间的程序表示，也叫中间代码；优化和分析都在它上面做。') },
   { lab: 'ir', term: T('三地址代码'), english: 'Three-address code', definition: T('每条指令最多做一次运算的 IR，写成“目标 = 输入 运算 输入”。') },
@@ -126,7 +127,7 @@ export const glossary: GlossaryEntry[] = [
 
   { lab: 'regalloc', term: T('寄存器'), english: 'Register', definition: T('CPU 内部数量很少、读写最快的存储位置。') },
   { lab: 'regalloc', term: T('寄存器分配'), english: 'Register allocation', definition: T('为每个值找一个寄存器；放不下的值溢出到内存。') },
-  { lab: 'regalloc', term: T('溢出'), english: 'Spill', definition: T('值放不进寄存器，只好存到内存的栈槽里，用时再读回来。') },
+  { lab: 'regalloc', term: T('溢出'), english: 'Spill', definition: T('值放不进寄存器，只好存到内存的栈槽里，用时再读回来；和实验 03 的算术溢出不是一回事。') },
   { lab: 'regalloc', term: T('栈槽'), english: 'Stack slot', definition: T('内存里为一个溢出的值预留的一格。') },
   { lab: 'regalloc', term: T('寄存器压力'), english: 'Register pressure', definition: T('某个位置同时活跃的值的个数；超过寄存器的个数就必定有值溢出。') },
   { lab: 'regalloc', term: T('干涉边'), english: 'Interference edge', definition: T('两个值同时活跃、不能共用一个寄存器时，在干涉图里给它们连的边。') },
