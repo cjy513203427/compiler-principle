@@ -29,39 +29,49 @@ describe('glossary', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  // A lab's intro and walkthrough should not lean on a term that only a later lab explains.
-  // Each allowed early use says why it is fine; stale entries fail too, so the list stays honest.
+  // What a reader of a lab sees: intro, walkthrough, summary notes, the common pitfall and the recall check.
+  // The implementation limits are left out on purpose: they are written for readers who want to look ahead.
+  // None of it should lean on a term that only a later lab explains. Each allowed early use says why it
+  // is fine; stale entries fail too, so the list stays honest.
   const allowedEarlyUses: Record<string, string> = {
     'lex 语法分析': 'names the next stage and points to lab 02',
-    'parse 函数': 'a function in the everyday programming sense',
-    'parse 对象': '运算对象, an operand',
-    'parse 根': '树根, the root of a tree',
+    'lex 解析器': 'names the next stage, introduced right after in lab 02',
     'ir 优化': 'points ahead to lab 05',
-    'ir 项目': '本项目, this project',
     'optimize 数据流分析': 'points ahead to lab 08',
-    'optimize 项目': '本项目, this project',
-    'vm 项目': '本项目, this project',
     'vm 寄存器': 'explained in place; lab 17 goes deeper',
-    'dataflow 根': '根本, at all',
     'dominance φ': 'explained in place; lab 13 goes deeper',
-    'grammar 函数': 'a function in the everyday programming sense',
-    'grammar 根': '根本, at all',
-    'lr 根': '树根, the root of a tree',
-    'ssa 根': '树根, the root of a tree',
     'minimize 签名': 'a state signature, defined in place; unrelated to function signatures',
+    'outssa 寄存器': 'names what this lab leaves to lab 17',
+    'outssa 寄存器分配': 'names what this lab leaves to lab 17',
+    'functions 调用约定': "this lab's own convention, spelled out in the same note",
+    'cse 未定义行为': 'explained in place; lab 22 goes deeper',
+    'ssaopt 未定义行为': 'explained in place; lab 22 goes deeper',
   };
+  // Everyday words that are also glossary terms; matches are nearly always the everyday sense
+  // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
+  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突']);
 
   it('does not use a term in a lab before the lab that explains it', () => {
     const position = (lab: string) => lessons.findIndex((lesson) => lesson.id === lab);
     const found = new Set<string>();
     lessons.forEach((lesson, here) => {
       const text = withoutEnglish(
-        [lesson.intro, ...(lesson.walkthrough ?? []).flatMap((step) => [step.title, step.body])].join('\n'),
+        [
+          lesson.intro,
+          ...(lesson.walkthrough ?? []).flatMap((step) => [step.title, step.body]),
+          ...lesson.note.flatMap((note) => [note.title, note.body]),
+          lesson.misconception,
+          lesson.challenge,
+          lesson.answer,
+          lesson.quiz.question,
+          ...lesson.quiz.options,
+          lesson.quiz.explain,
+        ].join('\n'),
       );
       // A match inside a longer term that is already explained (溢出 in 算术溢出) does not count.
       const known = glossary.filter((entry) => position(entry.lab) <= here);
       for (const entry of glossary) {
-        if (position(entry.lab) <= here) continue;
+        if (position(entry.lab) <= here || everydayWords.has(entry.term)) continue;
         for (let at = text.indexOf(entry.term); at >= 0; at = text.indexOf(entry.term, at + 1)) {
           const covered = known.some(
             (other) =>
