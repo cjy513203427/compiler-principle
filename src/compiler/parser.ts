@@ -178,7 +178,7 @@ export function parse(tokens: Token[]): { ast: Program; steps: ParseStep[] } {
       const end = take('}').end;
       return built(
         { kind: 'block', body, id: id++, start: token.start, end },
-        T('构造语句块；语义阶段会为它建立作用域。'),
+        T('构造语句块；下一站的语义分析会为它开出一层作用域（名字能被看见的范围）。'),
       );
     }
     if (token.text === 'int' || token.text === 'bool') {

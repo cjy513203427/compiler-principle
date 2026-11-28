@@ -23,7 +23,7 @@ export function optimizeControlFlow(
   const steps: OptimizationStep[] = [
     {
       title: T('原始三地址代码'),
-      detail: T('以未改写的 IR 为基线，先求解原始 CFG 上的常量事实。'),
+      detail: T('先保留原始指令作为比较基线。这段程序有分支或循环，接下来按控制流图（实验 07）和数据流分析（实验 08）算出各处能确定的常量。'),
       instructions: original,
     },
   ];
@@ -32,7 +32,7 @@ export function optimizeControlFlow(
       ...steps,
       {
         title: T('分析尚未完成'),
-        detail: T('没有取得完整不动点；保留原始 IR，不删除尚未分析的路径。'),
+        detail: T('分析在限定轮数内没有稳定下来（没有到达实验 08 的不动点）；保留原始 IR，不删除尚未分析的路径。'),
         instructions: original,
       },
     ];
@@ -85,7 +85,7 @@ export function optimizeControlFlow(
   steps.push({
     title: T('跨块传播与折叠'),
     detail: T(
-      '使用 {#0} 轮求得的固定事实，替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖本次 VM 走过的路径。',
+      '数据流分析算了 {#0} 轮才稳定，据此替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖本次 VM 走过的路径。',
       analysis.iterations,
       replacements,
       folds,
@@ -125,7 +125,7 @@ export function optimizeControlFlow(
     title: T('简化分支与不可达块'),
     detail: options.dead
       ? T(
-          '证明条件后简化 {#0} 个跳转，移除 {#1} 个不可达块。执行器本次未经过一条边，并不能成为删除它的依据。',
+          '证明条件恒为真或恒为假后，简化 {#0} 个跳转，移除 {#1} 个不可达块（不管输入是什么都走不到的代码块）。某条边这次没被执行过，并不能成为删除它的依据。',
           simplified,
           removedBlocks,
         )
@@ -173,7 +173,7 @@ export function optimizeControlFlow(
     title: T('跨块活跃性与清理'),
     detail: options.dead
       ? T(
-          '逆向求解活跃变量，累计 {#0} 轮，去掉 {#1} 条无用复制或标签。未折叠的算术仍保留，以维持异常和输出顺序。',
+          '从后往前找出以后还会被读到的变量（实验 08 的活跃变量），累计 {#0} 轮，去掉 {#1} 条无用复制或标签。未折叠的算术仍保留，以维持报错和输出的顺序。',
           livenessRounds,
           reachable.length - final.length,
         )

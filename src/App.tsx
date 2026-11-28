@@ -899,7 +899,7 @@ export default function App() {
                             {result.dataflow?.converged === false
                               ? T('分析尚未完成，保留原始 IR。')
                               : result.hasControlFlow
-                                ? T('先求解跨块事实，再改写 IR。清理同时处理已证明不可达块与无用复制。切换开关重置回放。')
+                                ? T('这段程序有分支或循环：先用实验 07、08 的方法算出各处能确定的常量，再改写 IR；清理还会删掉怎么也走不到的代码块。切换开关重置回放。')
                                 : T('切换选项后，回放将从头开始。')}
                           </small>
                         </fieldset>
