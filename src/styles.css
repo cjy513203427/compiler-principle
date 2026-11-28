@@ -37,6 +37,13 @@
 * {
   box-sizing: border-box;
 }
+/* Cascadia Code would draw <= as ≤ and -> as →; code must show exactly the characters typed.
+   !important because the font shorthand used across the styles resets font-variant-ligatures. */
+*,
+*::before,
+*::after {
+  font-variant-ligatures: none !important;
+}
 body {
   margin: 0;
 }
