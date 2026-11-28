@@ -58,19 +58,19 @@ export const codegenLesson: Lesson = {
     },
     {
       title: T('语言的语义决定额外的检查'),
-      body: T('原书第 08 讲里，clang -O2 用一条 leal 10(%rdi,%rsi), %eax 完成三数相加。这在 C 里成立，是因为 C 的有符号溢出属于未定义行为，编译器不必保留中间结果。本项目的语言规定每一步结果都必须是安全整数，否则报错；而 64 位寄存器装得下 2^53，CPU 并不会报错。所以每次加、减、乘之后都要和 r11 里的上限比较，乘法先看 jo，除法前 test 除数。0 − x 不会越界，不需要检查。'),
+      body: T('原书第 08 讲里，C 编译器 clang 打开优化（-O2）后，只用一条 leal 10(%rdi,%rsi), %eax 就完成了三数相加；这是 AT&T 写法，相当于 Intel 写法的 lea eax, [rdi + rsi + 10]。这在 C 里成立，是因为 C 的有符号整数溢出属于未定义行为（Undefined behavior）：标准不规定溢出以后会怎样，编译器就可以假设它不会发生，不必检查中间结果。本项目的语言规定每一步结果都必须在安全整数范围 ±(2^53 − 1) 之内（见实验 03），否则报错；可 64 位寄存器装得下比 2^53 大得多的数，CPU 并不会报错。所以每次加、减、乘之后都要和 r11 里的上限比较，乘法先看 jo（溢出就跳转），除法前用 test 检查除数是不是 0。0 − x 不会越界，不需要检查。'),
       example: 'lea rax, [rbx + rcx]\nmovabs r11, 9007199254740991\ncmp rax, r11\njg .Ltrap_range\nneg r11\ncmp rax, r11\njl .Ltrap_range',
       exampleLanguage: 'text',
     },
     {
       title: T('固定寄存器与调用约定：预着色'),
-      body: T('cqo / idiv 固定读写 rax 和 rdx；print 的参数按 System V AMD64 约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
+      body: T('调用约定（Calling convention）是函数调用双方事先约好的规矩：参数放在哪、返回值放在哪、调用以后哪些寄存器可能被改掉。本项目沿用 Linux 等系统通用的 System V AMD64 约定。其中 caller-saved（调用者保存）寄存器，被调函数可以随意改写，调用者之后还要用，就得自己想办法保存；callee-saved（被调者保存）寄存器，被调函数要用就必须先保存、返回前恢复，所以它们的值能跨过调用。具体到这里：cqo / idiv 固定读写 rax 和 rdx；print 的参数按约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图，这叫预着色（Precoloring）：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
       example: T('mov rdi, rbx          ; 参数固定在 rdi\ncall __mc_print_int   ; 之后 rax rcx rdx rsi rdi r8–r11 都未知\nlea rbx, [rbx + 1]    ; total 跨调用，只能留在 callee-saved 的 rbx'),
       exampleLanguage: 'text',
     },
     {
       title: T('栈帧：保存、对齐、恢复'),
-      body: T('用到的 callee-saved 寄存器要在序曲里 push、尾声里 pop；溢出的值放在 [rbp − 偏移] 的栈槽里。System V 要求 call 时 rsp 按 16 字节对齐，所以栈槽个数和保存的寄存器个数合起来要补齐到 16 的倍数。模拟器会在每次 call 时检查对齐，ret 时检查 callee-saved 与 rsp 是否恢复，并在每次调用后把 caller-saved 寄存器标成未知；生成的代码违反任何一条，都会报“机器级错误”。'),
+      body: T('每次函数调用在内存的栈上占一段空间，叫栈帧（Stack frame）。rsp 始终指向栈顶，push 往栈里放一个值、pop 取回一个值；rbp 指向本帧固定的基准位置，所以溢出的值可以放在 [rbp − 偏移] 的栈槽里。函数开头固定的一段准备代码叫序曲（Prologue），结尾的收尾代码叫尾声（Epilogue）：用到的 callee-saved 寄存器要在序曲里 push、尾声里 pop。System V 要求 call 时 rsp 按 16 字节对齐，所以栈槽个数和保存的寄存器个数合起来要补齐到 16 的倍数。模拟器会在每次 call 时检查对齐，ret 时检查 callee-saved 与 rsp 是否恢复，并在每次调用后把 caller-saved 寄存器标成未知；生成的代码违反任何一条，都会报“机器级错误”。'),
       example: T('push rbp\nmov rbp, rsp\npush rbx            ; callee-saved，用前保存\nsub rsp, 8          ; 1 个栈槽，补齐后 call 时 rsp 对齐 16\n…\nadd rsp, 8\npop rbx\npop rbp\nret'),
       exampleLanguage: 'text',
     },
