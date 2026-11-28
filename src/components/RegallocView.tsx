@@ -233,7 +233,7 @@ export function RegallocView({ result, step }: { result: Compilation; step: numb
       </section>
 
       {round && ['graph', 'event'].includes(frame.kind) && (
-        <section className="regalloc-card" aria-label={color ? T('干涉图') : T('活跃区间')}>
+        <section className="regalloc-card" aria-label={color ? T('干涉图') : T('各值的活跃区间')}>
           <h3>{color ? T('干涉图 / 第 {#0} 轮', round.index + 1) : T('活跃区间 / 第 {#0} 轮', round.index + 1)}</h3>
           {color ? <InterferenceFigure round={round} snapshot={snapshot} showAll={false} />
             : <IntervalFigure round={round} snapshot={snapshot} showAll={false} />}

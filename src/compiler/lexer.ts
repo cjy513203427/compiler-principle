@@ -58,7 +58,7 @@ export function tokenize(source: string, settings: { functions?: boolean } = {})
           'number',
           end
             ? T('数字结束，生成整数 Token：{#0}。', source.slice(start, i))
-            : T('仍是数字，继续累积整数字面量。'),
+            : T('仍是数字，继续读这个整数。'),
         );
       }
     } else if (['==', '!=', '<=', '>='].includes(source.slice(i, i + 2))) {

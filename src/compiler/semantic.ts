@@ -70,7 +70,7 @@ export function analyze(ast: Program): Analysis {
     if (node.kind === 'if' || node.kind === 'while') {
       if (expression(node.condition) !== 'bool')
         fail(node.condition, T('if / while 的条件必须是 bool；整数不会自动转换成布尔值。'));
-      record(node, T('条件类型检查通过。静态检查会遍历全部分支，执行时才选择实际路径。'));
+      record(node, T('条件类型检查通过。不管条件是真是假，后面的代码都要检查一遍；运行时才决定实际走哪条路。'));
       if (node.kind === 'if') {
         statement(node.then);
         if (node.otherwise) statement(node.otherwise);

@@ -115,7 +115,7 @@ export function InterprocView({ analysis, step }: { analysis: InterprocAnalysis;
                   const params = analysis.ipcp.params[name] ?? [];
                   return (
                     <tr key={name} className={focus === name ? 'current' : ''}>
-                      <td><code>{displayName(name)}</code>{summary.recursive && <small> {T('递归')}</small>}</td>
+                      <td><code>{displayName(name)}</code>{summary.recursive && <small> {T('会递归')}</small>}</td>
                       <td>{yes(summary.prints)}</td><td>{yes(summary.traps)}</td><td>{yes(summary.diverges)}</td>
                       <td>{yes(summary.pure)}</td>
                       <td>{after ? (after.pure ? T('纯') : T('有效果')) : T('已删除')}</td>
