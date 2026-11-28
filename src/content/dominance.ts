@@ -17,6 +17,54 @@ export const dominanceLesson: Lesson = {
   minutes: 20,
   icon: '⋔',
   color: 'green',
+  walkthrough: [
+    {
+      title: T('换一个问题：到这里之前，哪些块一定经过？'),
+      body: T(
+        '数据流分析问的是“值是什么”。这一页问的是控制流图本身的结构：从程序入口走到某个块，不管走哪条路，哪些块是必经之地？就像进城的每条路都要过同一座桥，这座桥就是必经之处。这种关系是实验 13 构造 SSA、实验 19 做循环外提的基础。',
+      ),
+    },
+    {
+      title: T('支配：每条路都经过'),
+      body: T(
+        '如果从入口到 B 的每一条路径都经过 A，就说 A 支配（Dominate）B。入口支配所有块，每个块也支配它自己。在 if / else 的菱形里，汇合块 B3 只被入口 B0 和它自己支配：真分支 B1 不支配 B3，因为走 B2 那条路可以绕开它。',
+      ),
+      example: T('B0 → B1 → B3\nB0 → B2 → B3\n\nB3 的支配者：{ B0, B3 }\nB1 不支配 B3：B0 → B2 → B3 绕开了 B1'),
+      exampleLanguage: 'text',
+    },
+    {
+      title: T('怎么算：取所有前驱的交集'),
+      body: T(
+        '要支配 B，就必须支配 B 的每一个前驱，否则就能从那个前驱绕过来；或者它就是 B 自己。所以 B 的支配集合 = { B } ∪ 所有前驱支配集合的交集。一开始先假设“所有块都支配它”，再按这个公式一轮轮缩小，直到不再变化。这和实验 08 一样，是在求不动点。',
+      ),
+      example: T('B1 的支配者：{ B0, B1 }\nB2 的支配者：{ B0, B2 }\nB3 = { B3 } ∪ ({ B0, B1 } ∩ { B0, B2 }) = { B0, B3 }'),
+      exampleLanguage: 'text',
+    },
+    {
+      title: T('直接支配者与支配树'),
+      body: T(
+        '一个块除了自己以外的支配者中，离它最近的那个叫直接支配者（Immediate dominator）。把每个块挂在它的直接支配者下面，就得到一棵支配树（Dominator tree）。直接支配者不一定是图上直接相连的前驱：B3 的前驱是 B1 和 B2，它的直接支配者却是 B0。',
+      ),
+      example: T('支配树：\nB0\n├─ B1\n├─ B2\n└─ B3\n   └─ Exit'),
+      exampleLanguage: 'text',
+    },
+    {
+      title: T('自然循环：回边的终点支配起点'),
+      body: T(
+        '实验 07 把循环体指回条件的边叫回边。准确的判断是：对边 latch → header，如果 header 支配 latch，它就是回边；header 是循环头，latch 是回到循环头的那个块。从 latch 沿前驱倒着找，到 header 为止，找到的块就是循环成员，它们组成一个自然循环（Natural loop）。循环外唯一通向循环头的块叫 preheader，离开循环后到达的块叫 exit block。',
+      ),
+      example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\nheader：B1（条件）\nlatch：B2（循环体），回边 B2 → B1\n循环成员：{ B1, B2 }\npreheader：B0    exit block：B3'),
+      exampleLanguage: 'text',
+    },
+    {
+      title: T('支配边界：不同路径的值在哪里相遇'),
+      body: T(
+        'A 的支配边界（Dominance frontier，DF）是这样一些块：A 支配它的某个前驱，却不严格支配它本身（严格支配是指支配、但不是同一个块）。直观地说，就是 A 的“势力范围”刚好结束、别的路径汇合进来的地方。在菱形里，B1 和 B2 的支配边界都是 B3。如果 value 在 B1 里赋 7、在 B2 里赋 9，B3 就是两个值相遇的位置，需要一个 φ 来选择用哪一个。这就是 φ 候选，实验 13 会接着讲。',
+      ),
+      example: T('DF(B1) = { B3 }\nDF(B2) = { B3 }\nvalue 在 B1、B2 都被赋值 → B3 是 value 的 φ 候选'),
+      exampleLanguage: 'text',
+    },
+  ],
   note: [
     {
       title: T('支配是所有入口路径的共同约束'),

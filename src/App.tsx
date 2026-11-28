@@ -1729,7 +1729,8 @@ function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage
       {lesson.walkthrough && (
         <section className="walkthrough" aria-label={T('一步一步读懂')}>
           <p className="walkthrough-lead">
-            {T('从你已经做过的实验出发，每一步只多走一点。读完再看下面的三条小结。')}
+            {lesson.walkthroughLead ??
+              T('从你已经做过的实验出发，每一步只多走一点。读完再看下面的三条小结。')}
           </p>
           <ol>
             {lesson.walkthrough.map((item) => (

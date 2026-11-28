@@ -33,8 +33,14 @@ export const codegenLesson: Lesson = {
   color: 'blue',
   walkthrough: [
     {
+      title: T('先认识汇编的样子'),
+      body: T('汇编（Assembly）是机器指令的文字写法，一行通常是一条指令：先写操作，再写操作数。rax、rbx 这样的名字是寄存器，也就是 CPU 内部数量很少、读写最快的存储位置；直接写在指令里的数字叫立即数（Immediate）；[rbp - 8] 这样带方括号的写法表示一个内存位置，前面的 QWORD PTR 说明一次读写 8 个字节。cmp 比较两个数，结果不放进寄存器，而是记在标志位（Flags）里，紧跟着的条件跳转（如 jge）再根据标志位决定跳不跳。不熟悉汇编时，可以先翻侧栏的“编译中的汇编速查”。'),
+      example: T('mov rax, 10                    ; rax ← 10，10 是立即数\nadd rax, rbx                   ; rax ← rax + rbx\nmov QWORD PTR [rbp - 8], rax   ; 把 rax 存进内存\ncmp rax, 20                    ; 比较，结果记在标志位\njge .L0                        ; 若 rax ≥ 20 就跳到 .L0'),
+      exampleLanguage: 'asm',
+    },
+    {
       title: T('从教学寄存器机到真实指令集'),
-      body: T('实验 17 的寄存器机里，每条三地址指令恰好变成一条寄存器指令，K 个寄存器完全等价，也没有标志位。真实的 x86-64 不一样：add 会覆盖左操作数（两地址形式），立即数通常最多 32 位，除法只能用 rdx:rax，比较结果先放进标志位，调用函数还会破坏一部分寄存器。代码生成要同时面对这些差异。'),
+      body: T('实验 17 的寄存器机里，每条三地址指令恰好变成一条寄存器指令，K 个寄存器完全等价，也没有标志位。真实的 x86-64 不一样：add 会把结果写回左操作数，覆盖原来的值（两地址形式）；立即数通常最多 32 位；除法固定使用 rax 和 rdx 这两个寄存器；比较结果先放进标志位；调用函数还会破坏一部分寄存器。代码生成要同时面对这些差异。'),
       example: T('IR：           t0 = v0_a + v1_b\n寄存器机：     r2 = r0 + r1\nx86-64：       lea rax, [rbx + rcx]   ; 或 mov rax, rbx / add rax, rcx'),
       exampleLanguage: 'text',
     },

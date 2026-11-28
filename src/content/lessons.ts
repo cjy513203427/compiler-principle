@@ -83,6 +83,8 @@ export interface Lesson {
   minutes: number;
   icon: string;
   color: string;
+  /** Replaces the default lead above the walkthrough, e.g. for the first lab, which has no earlier lab to build on. */
+  walkthroughLead?: string;
   /** Optional gentle path from what the reader already knows; shown before the summary notes. */
   walkthrough?: {
     title: string;
@@ -111,6 +113,61 @@ export const lessons: Lesson[] = [
     minutes: 8,
     icon: 'Aa',
     color: 'green',
+    walkthroughLead: T(
+      '不需要编译原理基础，也不需要读过原书。先从“读一句话要先分词”讲起，每一步只多走一点。读完再看下面的三条小结。',
+    ),
+    walkthrough: [
+      {
+        title: T('编译器的第一件事：把字符分成词'),
+        body: T(
+          '你写的程序，在计算机看来只是一长串字符：int total = 12; 就是 15 个字符，空格也算。编译器（Compiler）要把它一路翻译成机器能执行的形式，中间要经过好几站，这里是第一站。就像读一句中文要先分出词语，编译器也先把字符切成一个个“词”。这一步叫词法分析（Lexical analysis），做这件事的程序叫扫描器（Scanner）。',
+        ),
+        example: T('int total = 12;\n// 字符：i n t ␣ t o t a l ␣ = ␣ 1 2 ;\n// 词：  int | total | = | 12 | ;'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('每个词叫 Token：类别 + 原文'),
+        body: T(
+          '切出来的每个词叫 Token（记号）。它记下两样东西：一是类别，比如关键字、名字、数字、运算符、标点；二是它在源码里的原文，叫词素（Lexeme）。后面的阶段主要看类别：语法分析只关心“这里是一个数字”，至于是 12 还是 99，要到计算时才用得上。Token 还记下自己在第几行第几列，出错时才能指出位置。',
+        ),
+        example: T(
+          'int    → keyword（关键字）\ntotal  → identifier（标识符，也就是名字）\n=      → operator（运算符）\n12     → number（整数）\n;      → punctuation（标点）',
+        ),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('一次读一个字符，用“状态”记住正在读什么'),
+        body: T(
+          '扫描器从左到右，每次只看一个字符。它要记住自己正在读什么：刚开始（start）、正在读名字（identifier）、正在读数字（number），还是正在读符号（symbol），这就是“状态”。读 total 时，t 让它进入“读名字”状态；o、t、a、l 还是字母，状态不变；读到空格，这个词就结束了。“若干状态 + 每读一个字符决定下一个状态”的机器叫有限自动机（Finite automaton），实验 10 会让程序自动造出这样的机器。',
+        ),
+        example: T('start —t→ identifier —o→ identifier —…l→ identifier —␣→ 结束，生成 total'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('空白和注释：分隔词，但不变成 Token'),
+        body: T(
+          '空格、换行和 // 开头的单行注释只负责把词隔开，或者写给人看。扫描器读过就扔掉，不为它们生成 Token。不过它们仍然占位置：换行会让后面 Token 的行号加一，这样报错时指出的位置才和你看到的源码对得上。',
+        ),
+        example: T('int a = 1; // 这是注释\nprint(a);\n// Token：int a = 1 ; print ( a ) ; EOF'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('最长匹配：读完整个词，再决定它是什么'),
+        body: T(
+          'int 是关键字，integer 却只是一个普通名字。扫描器读到 int 时并不急着停下，而是继续读，直到下一个字符接不上为止（空格、符号或结尾），这叫最长匹配（Longest match）。读完整个词以后，才去查关键字表：整个词正好是 int，类别就是关键字；是 integer，就是标识符。符号也一样：<= 是一个运算符，不会被切成 < 和 =。',
+        ),
+        example: T(
+          'int integer = 3;\n// int     → keyword\n// integer → identifier（不是 int + eger）\nprint(integer <= 4);\n// <=      → 一个 operator',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('最后补一个 EOF，交给下一站'),
+        body: T(
+          '读完全部字符后，扫描器在末尾补一个特殊的 EOF Token（End of file，文件结束），告诉后面的阶段“输入到此为止”。得到的 Token 序列交给实验 02 的语法分析，由它判断这些词怎样组成句子。扫描器只管切词：int = 5; 里每个词都合法，它照样切出来；少了变量名这个错误，要等语法分析才发现。',
+        ),
+      },
+    ],
     note: [
       {
         title: T('先找边界，再决定类别'),
@@ -161,6 +218,62 @@ export const lessons: Lesson[] = [
     minutes: 12,
     icon: '⑂',
     color: 'blue',
+    walkthrough: [
+      {
+        title: T('一串 Token 还看不出谁先算'),
+        body: T(
+          '实验 01 把 2 + 3 * 4 切成了 5 个 Token，但它们只是排成一行。按数学习惯，乘法先算，结果是 14；如果从左往右算，会得到 20。编译器需要一种表示，把“谁先算、谁是谁的一部分”写清楚。语法分析（Syntax analysis，也叫 Parsing）负责这件事，做这件事的程序叫解析器（Parser）。',
+        ),
+        example: T('2 + 3 * 4\n// 先算乘法：2 + 12 = 14  ✓\n// 从左往右：5 * 4 = 20   ✗'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('用一棵树表示结构'),
+        body: T(
+          '解析器把 Token 组织成一棵树。树叶是数字和变量名；每个运算是一个节点，下面挂着它的运算对象，叫孩子。计算时要先算出孩子，才能算父节点，所以越深的运算越先算，树根最后算。这棵树叫抽象语法树（AST，Abstract syntax tree）。“抽象”是说它只留下结构：括号、分号这些“外壳”不会成为节点。',
+        ),
+        example: '    +\n   / \\\n  2   *\n     / \\\n    3   4',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('文法：写下“一个表达式由什么组成”'),
+        body: T(
+          '解析器按一套规则组装树，这套规则叫文法（Grammar）。本实验的表达式文法分成几层，越往下的层越先算。每一层都说：我由下一层的东西组成，中间可以用本层的运算符连接。( … )* 表示括号里的部分可以重复零次或多次。加减式上面还有比较（<、<= 等）和相等（==、!=）两层，所以 a + 1 < b 会先算加法。',
+        ),
+        example: T(
+          '加减式 → 乘除式 ( (+ | -) 乘除式 )*\n乘除式 → 一元式 ( (* | /) 一元式 )*\n一元式 → - 一元式 | 基本式\n基本式 → 数字 | 名字 | ( 表达式 )',
+        ),
+        exampleLanguage: 'grammar',
+      },
+      {
+        title: T('递归下降：每一层写成一个函数'),
+        body: T(
+          '最直接的实现是给每一层写一个函数：解析加减式的函数先调用解析乘除式的函数，乘除式再调用一元式……函数顺着文法一层层往下调用，所以叫递归下降（Recursive descent）。解析 2 + 3 * 4 时，加减层先向下要到 2；看到 +，再向下要右边的一项。乘除层读到 3 后发现后面是 *，就先把 3 * 4 组装成一棵子树再交回去。所以乘法长在更深处。',
+        ),
+        example: T(
+          '加减层：要一项 → 2\n加减层：看到 +，再要一项\n  乘除层：读到 3，看到 *，再读 4 → 组装 (3 * 4)\n加减层：组装 2 + (3 * 4)',
+        ),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('左结合：连续减法从左往右组装'),
+        body: T(
+          '10 - 3 - 2 应该是 (10 - 3) - 2 = 5，而不是 10 - (3 - 2) = 9。加减层用一个循环来做：先拿到左边的 10；每遇到一个 -，就再读一项，并把“已经组装好的整棵树”放在新节点的左边。于是最先组装的 10 - 3 被压在深处，最后一个减号在树根。这叫左结合（Left associativity）。',
+        ),
+        example: '10 - 3 - 2\n\n      -\n     / \\\n    -   2\n   / \\\n 10   3',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('括号与语句：语法对了，意思还没检查'),
+        body: T(
+          '遇到 ( 时，基本式会从最上层重新解析一整个表达式，所以 (2 + 3) * 4 里加法反而更深、先算。除了表达式，程序还有声明、赋值、print、if、while 和 { } 语句块，它们也各有规则。Token 不符合规则时，解析器就停下报错，比如少了分号。但解析器不检查变量有没有声明、类型对不对，那是实验 03 的工作。',
+        ),
+        example: T(
+          'int r = (2 + 3) * 4;   // 括号里的加法先算，r = 20\n\nint x = 1\nprint(x);   // 报错：期望「;」，实际读到「print」',
+        ),
+        exampleLanguage: 'c',
+      },
+    ],
     note: [
       {
         title: T('文法决定树的结构'),
@@ -207,6 +320,66 @@ export const lessons: Lesson[] = [
     minutes: 10,
     icon: '{ }',
     color: 'purple',
+    walkthrough: [
+      {
+        title: T('语法正确，意思不一定对'),
+        body: T(
+          '实验 02 只检查“形状”：int count = true; 和 print(y); 都能组装成合法的树。可是 count 声明成整数，拿到的却是真假值；y 从来没有声明过。语义分析（Semantic analysis）检查程序的意思：每个名字指的是哪个变量，每个值的类型合不合适。它沿着语法树走一遍，在出错的节点报出原因。',
+        ),
+        example: T(
+          'int count = true;   // 不能用 bool 初始化 int 变量「count」\nprint(y);           // 变量「y」尚未声明，或已离开它的作用域',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('声明就是登记，符号表就是登记簿'),
+        body: T(
+          '读到 int x = 10; 时，语义分析把 x 登记下来：名字、类型 int、在哪一层声明。这本登记簿叫符号表（Symbol table）。以后每次用到 x，就去符号表里查：查到了，就知道它是哪个变量、什么类型；查不到，就报“尚未声明”。同一层里把 x 声明两次，也会被拒绝。',
+        ),
+        example: T('int x = 10;   // 登记：x，类型 int，最外层\nprint(x);     // 查表：找到 x'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('花括号开出一个新作用域'),
+        body: T(
+          '一对 { } 是一个语句块，它开出新的一层，叫作用域（Scope）。块里声明的变量只在块里可见；离开块，它就不在查找范围里了。查找名字时从当前这一层开始，找不到再往外一层，找到的第一个就是答案。所以块里可以再声明一个同名的 x，它会暂时遮住外面的 x，这叫遮蔽（Shadowing）。',
+        ),
+        example: T(
+          'int x = 10;\n{\n  int x = 20;\n  print(x);   // 20：先找到里层的 x\n}\nprint(x);     // 10：里层的 x 已经离开',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('同名的变量，各有一个内部名字'),
+        body: T(
+          '上面两个 x 名字相同，却是两个不同的变量。语义分析给每个声明一个独立的内部名字：按声明出现的顺序编号，写成 v0_x、v1_x。后面的阶段只用内部名字，就不会把两个 x 混在一起。还要注意：初始化表达式先算，然后才登记新变量。所以块里的 int x = x + 1; 右边读到的还是外面的 x。',
+        ),
+        example: T(
+          'int x = 1;          // v0_x\n{\n  int x = x + 1;    // 右边的 x 是 v0_x；左边新登记 v1_x\n  print(x);         // 2\n}\nprint(x);           // 1',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('类型检查：每个值是整数还是真假值'),
+        body: T(
+          '本语言只有两种类型：int（整数）和 bool（真假值 true / false）。数字是 int，true、false 是 bool，变量的类型从符号表里查。语义分析从树叶往上推：+ - * / 要求两边都是 int，结果也是 int；<、== 这类比较的结果是 bool；if 和 while 的条件必须是 bool。声明和赋值时，左右两边的类型必须相同。',
+        ),
+        example: T(
+          '3 + 4      // int + int → int\n3 < 4      // int < int → bool\ntrue + 1   // 报错：算术运算的操作数必须是 int',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('不做自动转换，错误尽早挡住'),
+        body: T(
+          '有些语言会悄悄把 1 当成“真”，或把 true 当成 1。本语言不这样做：if (1) 会被拒绝。规则严格一些，错误就能在编译阶段被挡住，不用等到运行时才出问题。通过检查后，带着内部名字和类型的语法树交给实验 04，翻译成一条条指令。',
+        ),
+        example: T(
+          'if (1) {\n  print(1);\n}\n// 报错：if / while 的条件必须是 bool；整数不会自动转换成布尔值。',
+        ),
+        exampleLanguage: 'c',
+      },
+    ],
     note: [
       {
         title: T('从内向外查找声明'),
@@ -259,6 +432,47 @@ export const lessons: Lesson[] = [
     minutes: 8,
     icon: 't₀',
     color: 'orange',
+    walkthrough: [
+      {
+        title: T('树看得清结构，却不方便一步步执行'),
+        body: T(
+          '机器执行程序时，是一条指令接一条指令地做。语法树适合表达“谁是谁的一部分”，却没有现成的先后顺序。所以编译器把树翻译成一串简单的指令。它介于源码和机器码之间，叫中间表示（IR，Intermediate representation），也常叫中间代码。后面的优化、分析和执行，都在这串指令上进行。',
+        ),
+      },
+      {
+        title: T('三地址代码：每条指令只做一次运算'),
+        body: T(
+          '本项目的 IR 叫三地址代码（Three-address code）：每条指令最多做一次运算，写成“目标 = 输入 运算 输入”。一条指令最多涉及三个名字（两个输入、一个目标），这就是“三地址”的来历，并不是说只有三条指令。除了运算，还有复制（x = y）和输出（print x）。',
+        ),
+        example: T(
+          't1 = 2 + t0       // 运算：两个输入，一个目标\nv0_result = t1    // 复制\nprint v0_result   // 输出',
+        ),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('中间结果要有名字：临时变量'),
+        body: T(
+          '2 + 3 * 4 里，3 * 4 的结果在源码中没有名字，但接下来的加法要用它。编译器就新造一个名字来存放它，叫临时变量（Temporary），按顺序写成 t0、t1……。源码里声明的变量使用实验 03 的内部名字，比如 v0_result，所以不会和临时变量撞名。',
+        ),
+      },
+      {
+        title: T('后序遍历：先翻译孩子，再翻译自己'),
+        body: T(
+          '翻译一个运算节点时，先翻译它的左孩子和右孩子，得到两个输入的名字，再生成本节点的指令。这种“先孩子、后自己”的走法叫后序遍历（Post-order traversal）。对 2 + 3 * 4：左孩子 2 是常数，不需要指令；右孩子 3 * 4 先生成 t0；最后才生成加法 t1，再把 t1 复制给 result。',
+        ),
+        example: 'int result = 2 + 3 * 4;\nprint(result);\n\nt0 = 3 * 4\nt1 = 2 + t0\nv0_result = t1\nprint v0_result',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('分支和循环变成标签与跳转'),
+        body: T(
+          '一串指令本来只能从上往下执行。遇到 if，就用跳转改变下一条执行的位置：L0: 这样的标签（Label）标记一个位置；ifFalse t0 goto L0 表示“条件 t0 为假就跳到 L0”；goto L1 表示无条件跳过去。while 也是这样，只是循环体末尾跳回条件处。实验 07 会把这些跳转画成一张图。',
+        ),
+        example:
+          'int x = 5;\nif (x < 3) { print(1); } else { print(2); }\n\nv0_x = 5\nt0 = v0_x < 3\nifFalse t0 goto L0\nprint 1\ngoto L1\nL0:\nprint 2\nL1:',
+        exampleLanguage: 'text',
+      },
+    ],
     note: [
       {
         title: T('先处理孩子，再产生当前指令'),
@@ -309,6 +523,54 @@ export const lessons: Lesson[] = [
     minutes: 12,
     icon: '↦',
     color: 'rose',
+    walkthrough: [
+      {
+        title: T('优化的规矩：可观察行为不能变'),
+        body: T(
+          '实验 04 生成的代码老老实实，有不少可以省掉的步骤。优化（Optimization）就是改写代码，让它少做些事。但有一条铁律：可观察行为（Observable behavior）不能变。在本项目里，可观察行为就是 print 输出了什么、按什么顺序输出，以及程序会不会报错、在哪里报错。只要这些不变，中间怎么改都可以。',
+        ),
+      },
+      {
+        title: T('常量传播：已知的值直接代进去'),
+        body: T(
+          '执行 v0_a = 2 之后，只要 a 没被重新赋值，后面读 a 的地方读到的一定是 2。那就可以把这些地方直接写成 2，这叫常量传播（Constant propagation）。',
+        ),
+        example: 'v0_a = 2\nt0 = v0_a * 3     →     t0 = 2 * 3',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('常量折叠：能提前算的，编译时就算好'),
+        body: T(
+          '2 * 3 两边都是常数，结果在编译时就能确定，不必等到运行时再算，直接写成 6，这叫常量折叠（Constant folding）。传播和折叠会接力：t0 变成常数 6 以后，又能传播给用到 t0 的地方，引出新的折叠。页面把这两步放在同一栏里。',
+        ),
+        example: T('v0_a = 2\nt0 = v0_a * 3\nv1_b = t0\nt1 = v1_b + 1\n\n传播并折叠后：\nt0 = 6\nv1_b = 6\nt1 = 7'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('重新赋值以后，旧信息要作废'),
+        body: T(
+          '变量可以被重新赋值。x = 2 之后又执行 x = 5，那么再往后读到的 x 就是 5。优化器按顺序往下读，每遇到一次赋值，就更新它记住的值；如果新值不是常数，就把旧值忘掉，不再传播。遇到分支和循环时，同一个位置可能从几条路走到，就需要实验 08 的数据流分析。',
+        ),
+        example: T('int x = 2;\nx = 5;\nprint(x);   // 传播的是 5，不是 2'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('清理无用写入：从输出倒着找'),
+        body: T(
+          '传播以后，很多变量再也没人读了。优化器从 print 出发倒着找：输出要用到哪些值？这些值又是哪些指令算出来的？没被找到的写入，删掉也不影响结果，这叫无用代码删除（Dead code elimination）。下面的例子里，print 已经直接写成 print 6，前面的写入全都可以删掉，包括 unused。',
+        ),
+        example: T('int a = 2;\nint b = a * 3;\nint unused = b + 1;\nprint(b);\n\n// 优化后只剩：print 6'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('会报错的运算不能删'),
+        body: T(
+          'int unused = 1 / 0; 的结果也没人用，但这次除法会让程序报错停下。如果删掉它，程序就会正常运行并输出，可观察行为变了。所以凡是可能除零、可能超出整数范围、又没能在编译时算出结果的运算，优化器都会保留。这个例子优化后仍有 t0 = 1 / 0，后面的 print 1 永远执行不到。',
+        ),
+        example: T('int unused = 1 / 0;\nprint(1);\n\n// 优化后：\n// t0 = 1 / 0   保留：运行时报错，除数不能为 0\n// print 1'),
+        exampleLanguage: 'c',
+      },
+    ],
     note: [
       {
         title: T('传播与折叠相互配合'),
@@ -361,6 +623,52 @@ export const lessons: Lesson[] = [
     minutes: 10,
     icon: '▤',
     color: 'green',
+    walkthrough: [
+      {
+        title: T('谁来执行这些指令？'),
+        body: T(
+          '真正的 CPU 只认机器码。本项目不生成机器码，而是用一个虚拟机（VM，Virtual machine）来执行：它是用程序模拟出来的一台简单计算机，有自己的一套指令，叫字节码（Bytecode）。Java、Python 也是先把程序翻译成字节码，再交给虚拟机执行。这里的字节码是本项目自己设计的，比它们简单得多。',
+        ),
+      },
+      {
+        title: T('操作数栈：像一摞盘子'),
+        body: T(
+          '这台虚拟机没有寄存器，计算时用一个栈（Stack）。栈像一摞盘子：只能往最上面放（压栈，push），也只能从最上面拿（弹栈，pop）。指令不用写出操作数在哪里，默认就从栈顶拿，所以叫操作数栈。PUSH 10 把 10 放上去；SUB 从栈顶拿走两个数，相减，再把结果放回去。',
+        ),
+        example: T('PUSH 10    栈：[10]\nPUSH 3     栈：[10, 3]   ← 3 在栈顶\nSUB        栈：[7]       算的是 10 - 3'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('先弹出的是右项'),
+        body: T(
+          '先压左边的 10，再压右边的 3，所以 3 在上面，会最先被弹出。SUB 因此先弹出右项 3，再弹出左项 10，计算“左 - 右”。如果顺序弄反，就会算成 3 - 10。加法和乘法交换顺序没关系，减法和除法不行。',
+        ),
+      },
+      {
+        title: T('变量放在局部变量表里'),
+        body: T(
+          '栈只用来暂存算到一半的值。变量的值放在另一个地方，叫局部变量表。STORE x 把栈顶弹出，存进变量 x；LOAD x 把 x 的值复制一份压到栈顶，x 本身不变。PRINT 弹出栈顶并输出它。',
+        ),
+        example: T('PUSH 7       栈：[7]\nSTORE v0_x   栈：[]     变量：v0_x = 7\nLOAD v0_x    栈：[7]    变量：v0_x = 7\nPRINT        栈：[]     输出：7'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('一条三地址指令变成几条字节码'),
+        body: T(
+          '实验 04 的一条“目标 = 输入 运算 输入”，在这里变成：先把两个输入压栈，执行运算，再 STORE 到目标。输入是常数就用 PUSH，是变量就用 LOAD。所以 t0 = 10 - 3 变成 4 条字节码。程序最后一条是 HALT，表示停机。',
+        ),
+        example: 'int x = 10 - 3;\nprint(x);\n\nPUSH 10\nPUSH 3\nSUB\nSTORE t0\nLOAD t0\nSTORE v0_x\nLOAD v0_x\nPRINT\nHALT',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('PC：下一条执行哪一条'),
+        body: T(
+          '虚拟机用程序计数器（PC，Program counter）记住下一条要执行的指令编号。通常每执行一条就加 1；JUMP 和 BR_FALSE 会把 PC 改到别的位置，if 和 while 就是这样实现的。回放的每一步都记下当时的 PC、栈、变量表和已有输出，所以可以随时退回去看。',
+        ),
+        example: T('BR_FALSE 11   // 弹出条件；为假就把 PC 改成 11\nJUMP 14       // 无条件把 PC 改成 14'),
+        exampleLanguage: 'c',
+      },
+    ],
     note: [
       {
         title: T('隐式操作数的位置'),
@@ -407,6 +715,54 @@ export const lessons: Lesson[] = [
     minutes: 15,
     icon: '◇',
     color: 'blue',
+    walkthrough: [
+      {
+        title: T('有了跳转，程序就不只往下走'),
+        body: T(
+          '实验 04 里，if 和 while 变成了标签与跳转。一长串带 goto 的指令，很难一眼看出会走哪条路。控制流（Control flow）说的就是“执行的先后路线”。把路线画成一张图，就清楚多了。',
+        ),
+      },
+      {
+        title: T('基本块：一口气执行完的一段'),
+        body: T(
+          '先把指令切成小段：每段从第一条进入，一路执行到最后一条，中间不会有别处跳进来，也不会中途跳出去。这样的一段叫基本块（Basic block）。切分规则很简单：程序的第一条、每个标签、每条跳转的下一条，都是一个新块的开始。',
+        ),
+        example: T(
+          'v0_x = 5\nt0 = v0_x < 3\nifFalse t0 goto L0   ← B0 到此结束\nprint 1              ← B1 开始：跳转的下一条\ngoto L1\nL0:                  ← B2 开始：标签\nprint 2\nL1:                  ← B3 开始：标签\nprint v0_x',
+        ),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('边：执行完一块，下一步去哪'),
+        body: T(
+          '块与块之间画箭头，表示“这块执行完，下一步可能去哪”。条件跳转有两条边：条件为真（true）和为假（false）；goto 是一条无条件边（jump）；块末没有跳转时，顺着落到下一块（next）。箭头从 A 指向 B 时，A 是 B 的前驱（Predecessor），B 是 A 的后继（Successor）。这些块和边合起来，就是控制流图（CFG，Control flow graph）。',
+        ),
+        example: 'B0 —true→  B1\nB0 —false→ B2\nB1 —jump→  B3\nB2 —next→  B3',
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('if 的形状：分开，再汇合'),
+        body: T(
+          'if / else 在图上像一个菱形：条件块分出两条边，两个分支各走各的，最后汇合到同一个块，比如上例的 B3。一次运行只会走其中一条，但图上两条都要画，因为换一个输入，就可能走另一条。',
+        ),
+      },
+      {
+        title: T('while 的形状：回边'),
+        body: T(
+          'while 先在条件块里判断：为真就进入循环体，循环体末尾的 goto 跳回条件块再判断一次；为假就离开循环。这条从循环体指回条件块的边叫回边（Back edge）。条件检查总比循环体多执行一次：最后一次检查失败，才会离开。',
+        ),
+        example: T(
+          'int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\nB0: v0_i = 0\nB1: L0: t0 = v0_i < 3; ifFalse t0 goto L1\nB2: t1 = v0_i + 1; v0_i = t1; goto L0   ← 回边 B2 → B1\nB3: L1: print v0_i',
+        ),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('图画出所有可能，回放只走这一次'),
+        body: T(
+          '控制流图画出所有可能的路线，不管这次运行走没走。回放时，页面按虚拟机的真实执行一块一块前进，高亮这次实际经过的边。没经过的块不代表永远到不了，只是这次的输入没有走到那里。',
+        ),
+      },
+    ],
     note: [
       {
         title: T('基本块：连续执行的一小段代码'),
@@ -459,6 +815,54 @@ export const lessons: Lesson[] = [
     minutes: 18,
     icon: '⋈',
     color: 'purple',
+    walkthrough: [
+      {
+        title: T('回到优化：汇合处该信哪条路？'),
+        body: T(
+          '实验 05 的常量传播，在直线代码里从上往下读一遍就行。可是在 if 的汇合块里，变量的值可能来自两条路：一条路上 value = 7，另一条路上 value = 9，汇合以后就不能说它一定是 7。编译器不知道运行时会走哪条路，只能同时考虑所有可能到达这里的路。在控制流图上推算“每个位置能确定什么”，就叫数据流分析（Dataflow analysis）。',
+        ),
+      },
+      {
+        title: T('在每个块的入口和出口记下“事实”'),
+        body: T(
+          '分析为每个基本块记两张表：入口处的 IN 和出口处的 OUT。表里写的是关于每个变量的“事实”，分三档：⊥ 表示还没有信息（比如这条路还没分析到）；一个常数 c 表示确定就是这个值；⊤ 表示可能是不同的值，确定不了。从 IN 出发，按顺序处理块里的指令，就得到 OUT，做法和实验 05 一样。',
+        ),
+        example: T('B0 的 IN：  x = ⊤（还没赋值，值不确定）\n  v0_x = 5\nB0 的 OUT： x = 5'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('汇合：把几条路的事实合在一起'),
+        body: T(
+          '一个块的 IN，由它所有前驱的 OUT 合并而来。规则是：都给出 7，合并后还是 7；一个给 7、一个给 9，就合并成 ⊤；某条路还是 ⊥（还没信息），先不算它。这样得到的结论对每一条路都成立，所以是安全的。',
+        ),
+        example: T('7 和 7 → 7\n7 和 9 → ⊤\n⊥ 和 7 → 7\n⊤ 和 7 → ⊤'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('条件已知时，只走得通的那条边'),
+        body: T(
+          '如果条件本身就能算出来，比如 x = 5 时 x < 3 一定为假，那么真分支根本到不了。分析只启用“为假”那条边，真分支的块一直是 ⊥，被判定为不可达，它的事实也不会混进汇合处。这叫条件常量传播（Conditional constant propagation）。条件算不出来时，两条边都要启用。',
+        ),
+        example: T('int x = 5;\nif (x < 3) { print(1); } else { print(2); }\nprint(x);\n\n// 优化后只剩：\n// print 2\n// print 5'),
+        exampleLanguage: 'c',
+      },
+      {
+        title: T('循环：反复计算，直到不再变化'),
+        body: T(
+          '循环头有两个前驱：循环前的入口，和循环体末尾的回边。第一轮分析循环头时，回边那条路还是 ⊥，只看到 i = 0。分析完循环体，回边带来 i = 1；第二轮再合并：0 和 1 不同，变成 ⊤。只要还有事实在变，就再算一轮，直到所有块都不再改变。这个不再变化的状态叫不动点（Fixed point）。事实只会从 ⊥ 变成常数、再变成 ⊤，不会往回变，所以分析一定会停下来。',
+        ),
+        example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\n\n第 1 轮 循环头：i = 0（回边还没信息）\n第 2 轮 循环头：0 和 1 合并 → ⊤\n第 3 轮 没有任何变化：到达不动点'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('反过来问：这个值以后还会被读吗？'),
+        body: T(
+          '删除无用写入，需要另一种分析：变量当前的值如果以后可能被读到，它就是活跃的（Live）。这要从程序末尾往前推，叫后向分析（Backward analysis）；常量传播顺着执行方向推，叫前向分析（Forward analysis）。一个块出口的活跃变量，是所有后继入口活跃变量的并集：只要有一条路会读，就算活跃。写入一个不活跃的变量，删掉也不影响结果。',
+        ),
+        example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\n循环头入口：i 活跃（条件和 print 都要读它）'),
+        exampleLanguage: 'text',
+      },
+    ],
     note: [
       {
         title: T('合并事实，需要同时考虑多条路径'),
