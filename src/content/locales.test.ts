@@ -97,6 +97,8 @@ async function labs() {
 const CONTENT = {
   lessons: () => import('./lessons'),
   learning: () => import('./learning'),
+  glossary: () => import('./glossary'),
+  recap: () => import('./recap'),
   assembly: () => import('./assembly'),
   assemblyReading: () => import('./assembly-reading'),
   automata: () => import('./automata'),

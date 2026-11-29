@@ -3972,6 +3972,94 @@ tr.highlight-row td {
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
+/* “Before you start”: earlier terms this reading leans on, and the ones it explains itself. */
+.reading-page .reading-recap {
+  margin: 0 0 36px;
+  padding: 15px 19px 4px;
+  background: #f6f9f1;
+  border: 1px solid #dfe7d6;
+  border-radius: 6px;
+}
+.reading-page .reading-recap h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.reading-page .reading-recap > p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #5f6d5b;
+}
+.reading-recap dl {
+  margin: 0;
+}
+.reading-recap dl > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 18px;
+  padding: 9px 0;
+  border-top: 1px solid #e3eadb;
+}
+.reading-recap dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.reading-recap dt small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.reading-recap dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #5f6d5b;
+}
+.reading-recap .recap-link {
+  white-space: nowrap;
+}
+.reading-page .reading-recap > p.recap-new {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid #e3eadb;
+  font-size: 13px;
+  color: #7c8973;
+}
+.walkthrough li p.recap-return {
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  .reading-page .reading-recap {
+    padding: 13px 14px 2px;
+  }
+  /* One line for the name, then the definition with its link running on, so eight terms stay short. */
+  .reading-recap dl > div {
+    display: block;
+    padding: 8px 0;
+  }
+  .reading-recap dt small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .reading-recap dd {
+    display: inline;
+    line-height: 1.75;
+  }
+  .reading-recap .recap-link {
+    margin-left: 6px;
+  }
+  .reading-recap .recap-link .text-button {
+    padding: 5px 0;
+  }
+  .recap-return .text-button {
+    min-height: 40px;
+  }
+}
 /* Read-only code snippets styled like an IDE editor tab (see CodeBlock.tsx). */
 .ide-snippet {
   margin: 0;

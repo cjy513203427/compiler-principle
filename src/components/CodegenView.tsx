@@ -228,7 +228,7 @@ export function CodegenView({ result, step }: { result: Compilation; step: numbe
 
       <label className="codegen-fold">
         <input type="checkbox" checked={fold} onChange={(change) => setFold(change.target.checked)} />
-        {T('折叠安全检查（范围、溢出、除零）')}
+        {T('折叠安全检查（范围、算术溢出、除零）')}
       </label>
 
       {!late ? (

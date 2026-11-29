@@ -109,7 +109,7 @@ describe('lowering, call graph and effect summaries', () => {
     const summaries = summarizeEffects(lowered, buildCallGraph(lowered));
     expect(summaries.neg.pure).toBe(true);
     expect(summaries.half.pure).toBe(true);
-    expect(summaries.twice.reasons).toContain('加减乘可能溢出');
+    expect(summaries.twice.reasons).toContain('加减乘可能算术溢出');
     expect(summaries.cut.reasons).toContain('除法可能除零');
     expect(summaries[MAIN_FUNCTION].prints).toBe(true);
   });

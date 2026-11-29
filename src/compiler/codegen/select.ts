@@ -37,7 +37,7 @@ export const ruleNames: Record<string, string> = {
   'idiv-const': T('常量除数省去除零检查'), 'cmp-set': 'xor + cmp + setcc', 'cmp-jcc': T('cmp + 反条件跳转（融合）'),
   'test-je': 'test + je', 'const-true': T('条件恒真：不产生指令'), 'const-false': T('条件恒假：jmp'),
   'mov': T('mov 寄存器复制'), 'mov-imm': T('mov 32 位立即数'), 'movabs': T('movabs 64 位立即数'), 'xor-zero': T('xor 清零'),
-  'target': T('结果直接写入变量的寄存器'), 'print': T('rdi 传参 + call'), 'range': T('安全整数范围检查'), 'overflow': T('jo 检查 64 位溢出'),
+  'target': T('结果直接写入变量的寄存器'), 'print': T('rdi 传参 + call'), 'range': T('安全整数范围检查'), 'overflow': T('jo 检查 64 位算术溢出'),
   'div-zero': T('test + je 除零检查'), 'swap': T('常量在左：交换比较方向'), 'jmp': 'jmp', 'label': T('标签'),
 };
 const opNames: Record<string, string> = { '+': 'Add', '-': 'Sub', '*': 'Mul', '/': 'Div', '<': 'Lt', '<=': 'Le', '>': 'Gt', '>=': 'Ge', '==': 'Eq', '!=': 'Ne' };

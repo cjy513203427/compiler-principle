@@ -12,7 +12,7 @@ test('code generation replays tiling, register constraints and x86-64 execution'
   await expect(page.locator('.codegen-tree code')).toHaveText('Print(Add(Add(v0_a, v1_b), 10))');
   await expect(page.getByLabel('选中的指令模式')).toContainText('lea');
   await expect(page.getByLabel('指令选择得到的虚拟寄存器代码')).toContainText('条安全检查');
-  await page.getByLabel('折叠安全检查（范围、溢出、除零）').uncheck();
+  await page.getByLabel('折叠安全检查（范围、算术溢出、除零）').uncheck();
   await expect(page.getByLabel('指令选择得到的虚拟寄存器代码')).toContainText('movabs r11, 9007199254740991');
 
   await page.getByRole('button', { name: '看最终结果' }).click();

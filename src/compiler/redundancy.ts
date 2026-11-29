@@ -189,7 +189,7 @@ function hoistLoop(code: Instruction[], label: string): { code: Instruction[]; r
     if (definitions.get(instruction.dest) !== 1) { record('blocked', T('{#0} 有多处赋值，搬走其中一处会改变其他路径看到的值。', instruction.dest)); continue; }
     if (liveAtHeader.has(instruction.dest)) { record('blocked', T('进入循环头时 {#0} 的旧值还会被读取。', instruction.dest)); continue; }
     if (mayTrap(instruction)) {
-      if (!inHeader) { record('trap', T('不变，但可能溢出或除零。它在循环体里，零轮循环时不会执行，也可能排在 print 之后；外提会凭空报错或改变输出顺序。')); continue; }
+      if (!inHeader) { record('trap', T('不变，但可能发生算术溢出或除零。它在循环体里，零轮循环时不会执行，也可能排在 print 之后；外提会凭空报错或改变输出顺序。')); continue; }
       if (blockedTrap) { record('trap', T('不变，但循环条件里更早的可能报错的计算留在原处；外提它会改变报错的先后。')); continue; }
     }
     hoisted.add(index);

@@ -23,6 +23,7 @@ import { defaultOptions, lessons, presets } from './lessons';
 import { lrPresets } from './lr';
 import { minimizationPresets } from './minimize';
 import { copyPresets } from './outssa';
+import { readerTexts, usesOf, withoutEnglish } from './term-match';
 
 const CJK = /[一-鿿]/;
 /** Every Chinese string reachable from an analysis result; code, IR and numbers carry none. */
@@ -121,15 +122,20 @@ function panelTexts() {
   return byLab;
 }
 
-// Readings add English names in brackets inside a term, e.g. 稠密（Dense）分析; drop them before matching.
-const withoutEnglish = (text: string) => text.replace(/（[\x20-\x7e]+）/g, '');
+let replayCache: ReturnType<typeof labOutputs> | undefined;
+let panelCache: ReturnType<typeof panelTexts> | undefined;
+const labOutputsOnce = () => (replayCache ??= labOutputs());
+const panelTextsOnce = () => (panelCache ??= panelTexts());
 
 describe('glossary', () => {
-  it('points every term at the lab whose walkthrough explains it', () => {
+  it('points every term at the lab and step whose walkthrough first explains it', () => {
     for (const entry of glossary) {
       const lesson = lessons.find((item) => item.id === entry.lab);
-      const reading = (lesson?.walkthrough ?? []).map((step) => `${step.title}\n${step.body}`).join('\n');
-      expect(withoutEnglish(reading), `${entry.term} → ${entry.lab}`).toContain(entry.term);
+      const steps = (lesson?.walkthrough ?? []).map((step) => withoutEnglish(`${step.title}\n${step.body}`));
+      const first = steps.findIndex((step) => step.includes(entry.term));
+      expect(first, `${entry.term} → ${entry.lab}`).toBeGreaterThanOrEqual(0);
+      // Recaps link to this step, so it must be the step where a reader first meets the term.
+      expect(first + 1, `${entry.term} → ${entry.lab} step`).toBe(entry.step);
     }
   });
 
@@ -148,9 +154,8 @@ describe('glossary', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  // What a reader of a lab sees: intro, walkthrough, summary notes, the common pitfall, the recall check,
-  // what the lab's panels print for every preset, and the panels' own labels. The implementation limits are left out on purpose:
-  // they are written for readers who want to look ahead.
+  // What a reader of a lab sees: its notebook texts (see readerTexts; the implementation limits are left
+  // out on purpose), what the lab's panels print for every preset, and the panels' own labels.
   // None of it should lean on a term that only a later lab explains. Each allowed early use says why it
   // is fine; stale entries fail too, so the list stays honest.
   const allowedEarlyUses: Record<string, string> = {
@@ -184,45 +189,37 @@ describe('glossary', () => {
   it('does not use a term in a lab before the lab that explains it', { timeout: 120_000 }, () => {
     const position = (lab: string) => lessons.findIndex((lesson) => lesson.id === lab);
     const found = new Set<string>();
-    const replay = labOutputs();
-    const panels = panelTexts();
+    const replay = labOutputsOnce();
+    const panels = panelTextsOnce();
     lessons.forEach((lesson, here) => {
       const text = withoutEnglish(
-        [
-          ...(replay[lesson.id] ?? []),
-          ...(panels[lesson.id] ?? []),
-          lesson.intro,
-          ...(lesson.walkthrough ?? []).flatMap((step) => [step.title, step.body]),
-          ...lesson.note.flatMap((note) => [note.title, note.body]),
-          lesson.misconception,
-          lesson.challenge,
-          lesson.answer,
-          lesson.quiz.question,
-          ...lesson.quiz.options,
-          lesson.quiz.explain,
-        ].join('\n'),
+        [...(replay[lesson.id] ?? []), ...(panels[lesson.id] ?? []), ...readerTexts(lesson)].join('\n'),
       );
       // A match inside a longer term that is already explained (溢出 in 算术溢出) does not count.
       const known = glossary.filter((entry) => position(entry.lab) <= here);
       for (const entry of [...glossary, ...abbreviations]) {
         if (position(entry.lab) <= here || everydayWords.has(entry.term)) continue;
-        for (let at = text.indexOf(entry.term); at >= 0; at = text.indexOf(entry.term, at + 1)) {
-          // An English term only counts as a whole word: SSA, not the SSA in SSAOpt.
-          const letter = /[A-Za-z]/;
-          const before = letter.test(entry.term[0]) && letter.test(text[at - 1] ?? '');
-          const after = letter.test(entry.term.at(-1)!) && letter.test(text[at + entry.term.length] ?? '');
-          if (before || after) continue;
-          const covered = known.some(
-            (other) =>
-              other.term.length > entry.term.length &&
-              other.term.includes(entry.term) &&
-              text.slice(at - other.term.indexOf(entry.term), at - other.term.indexOf(entry.term) + other.term.length) ===
-                other.term,
-          );
-          if (!covered) found.add(`${lesson.id} ${entry.term}`);
-        }
+        if (usesOf(text, entry.term, known).length) found.add(`${lesson.id} ${entry.term}`);
       }
     });
     expect([...found].sort()).toEqual(Object.keys(allowedEarlyUses).sort());
+  });
+
+  // Lab 17 gives 溢出 its register meaning (Spill). From there on, a value that leaves the safe
+  // integer range is called 算术溢出 (or 整数溢出), so a reader never has to guess which one is meant.
+  // Next to 除零 the arithmetic meaning is certain, which makes it a cheap check.
+  it('says 算术溢出 for arithmetic overflow once 溢出 also means a spill', { timeout: 120_000 }, () => {
+    const from = lessons.findIndex((lesson) => lesson.id === 'regalloc');
+    const replay = labOutputsOnce();
+    const panels = panelTextsOnce();
+    const bare: string[] = [];
+    for (const lesson of lessons.slice(from)) {
+      const text = [...(replay[lesson.id] ?? []), ...(panels[lesson.id] ?? []), ...readerTexts(lesson), lesson.limit].join('\n');
+      for (const match of text.matchAll(/(?<!算术|整数)溢出/g)) {
+        const around = text.slice(Math.max(0, match.index - 4), match.index + 6);
+        if (around.includes('除零')) bare.push(`${lesson.id}: …${around}…`);
+      }
+    }
+    expect(bare).toEqual([]);
   });
 });

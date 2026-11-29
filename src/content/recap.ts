@@ -1,0 +1,58 @@
+import type { Stage } from '../compiler/model';
+import { glossary, type GlossaryEntry } from './glossary';
+
+/**
+ * Terms an earlier lab explains and a lab's notebook leans on, so a reader who starts in the middle
+ * (from the search, a learning route or a shared link) can recall them first. Picked by hand, at most
+ * eight, keyed by the glossary's standard English name so every language resolves the same entries.
+ * recap.test.ts checks that each one is really used in the lab and explained in an earlier lab.
+ */
+const picks: Record<Stage, string[]> = {
+  lex: [],
+  parse: ['Token'],
+  semantic: ['Expression', 'Syntax analysis (parsing)', 'Statement', 'Declaration'],
+  ir: ['Expression', 'Declaration', 'Scope', 'Binding'],
+  optimize: ['Literal', 'Safe integer range'],
+  vm: ['Operand', 'Label', 'Jump'],
+  cfg: ['Intermediate representation (IR)', 'Label', 'Jump', 'Virtual machine (VM)'],
+  dataflow: ['Constant propagation', 'Basic block', 'Predecessor', 'Successor', 'Control-flow graph (CFG)', 'Back edge', 'Loop header'],
+  dominance: ['Predecessor', 'Successor', 'Control-flow graph (CFG)', 'Back edge', 'Loop header', 'Dataflow analysis', 'Fixed point'],
+  automata: ['Scanner', 'Token', 'Finite automaton', 'Keyword', 'Identifier', 'Longest match'],
+  grammar: ['Token', 'Grammar', 'Recursive descent', 'Left associativity', 'Stack', 'Fixed point', 'Nondeterministic finite automaton', 'Backtracking'],
+  lr: ['Grammar', 'Stack', 'Deterministic finite automaton', 'Production', 'Start symbol', 'Conflict', 'Left recursion'],
+  ssa: ['Stack', 'Predecessor', 'Back edge', 'Static', 'Live', 'Dominance', 'Dominator tree', 'Dominance frontier'],
+  minimize: ['Scanner', 'Token', 'Longest match', 'Empty string', 'Accepting state', 'Nondeterministic finite automaton', 'Deterministic finite automaton', 'Subset construction'],
+  outssa: ['Temporary', 'Label', 'Jump', 'Bytecode', 'Predecessor', 'Successor', 'Static single assignment (SSA)', 'Phi function'],
+  functions: ['Recursion', 'Scope', 'Arithmetic overflow', 'Bytecode', 'Stack', 'Operand stack', 'Program counter (PC)', 'Local-variable table'],
+  regalloc: ['Arithmetic overflow', 'Three-address code', 'Stack', 'Basic block', 'Live'],
+  schedule: ['Arithmetic overflow', 'Observable behavior', 'Basic block', 'Register', 'Spill', 'Stack slot'],
+  cse: ['Arithmetic overflow', 'Three-address code', 'Basic block', 'Loop header', 'Fact', 'Fixed point', 'Forward analysis', 'Natural loop'],
+  gc: ['Stack', 'Register'],
+  ssaopt: ['Fact', 'Conditional constant propagation', 'Fixed point', 'Live', 'Static single assignment (SSA)', 'Phi function', 'Parallel copy', 'Interference graph'],
+  codegen: ['Safe integer range', 'Three-address code', 'Post-order traversal', 'Live', 'Stack frame', 'Register', 'Spill', 'Interference graph'],
+  interproc: ['Recursion', 'Arithmetic overflow', 'Intermediate representation (IR)', 'Conditional constant propagation', 'Function', 'Parameter', 'Argument', 'Return value'],
+};
+
+const byName = new Map(glossary.map((entry) => [entry.english, entry]));
+
+/** Each lab's recap, in the order the labs explain the terms. */
+export const recaps = Object.fromEntries(
+  Object.entries(picks).map(([stage, names]) => [
+    stage,
+    names
+      .map((name) => {
+        const entry = byName.get(name);
+        if (!entry) throw new Error(`recap ${stage}: no glossary entry named ${name}`);
+        return entry;
+      })
+      .sort((a, b) => glossary.indexOf(a) - glossary.indexOf(b)),
+  ]),
+) as Record<Stage, GlossaryEntry[]>;
+
+/** The terms a lab explains for the first time, in the order its walkthrough meets them. */
+export const newTerms = Object.fromEntries(
+  Object.keys(picks).map((stage) => [
+    stage,
+    glossary.filter((entry) => entry.lab === stage).sort((a, b) => a.step - b.step),
+  ]),
+) as Record<Stage, GlossaryEntry[]>;

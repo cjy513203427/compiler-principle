@@ -226,7 +226,7 @@ export function summarizeEffects(program: PProgram, graph: CallGraph): Record<st
         try { evaluateBinary(instruction.operator, instruction.left.value, instruction.right.value); return false; } catch { return true; }
       });
       if (unsafe.some((instruction) => instruction.op === 'binary' && instruction.operator === '/')) reasons.push(T('除法可能除零'));
-      if (unsafe.some((instruction) => instruction.op === 'binary' && instruction.operator !== '/')) reasons.push(T('加减乘可能溢出'));
+      if (unsafe.some((instruction) => instruction.op === 'binary' && instruction.operator !== '/')) reasons.push(T('加减乘可能算术溢出'));
       const loops = code.some((instruction, index) => (instruction.op === 'jump' || instruction.op === 'branch') && (labels.get(instruction.target) ?? Infinity) < index);
       if (loops) reasons.push(T('含循环，可能不终止'));
       if (recursive) reasons.push(T('处在递归环里，调用深度可能达到上限'));

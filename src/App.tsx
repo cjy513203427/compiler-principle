@@ -77,6 +77,8 @@ import {
 } from './state';
 import type { SearchTarget } from './content/search';
 import { noteAnchor, readingAnchor } from './content/search-anchors';
+import type { GlossaryEntry } from './content/glossary';
+import { newTerms, recaps } from './content/recap';
 import type { AssemblyTopic } from './compiler/assembly/model';
 
 const AssemblyAppendix = lazy(() => import('./components/AssemblyAppendix'));
@@ -84,6 +86,7 @@ const GlossaryView = lazy(() => import('./components/GlossaryView'));
 const loadSearch = () => import('./components/SearchDialog');
 const SearchDialog = lazy(loadSearch);
 type AssemblyJump = { topic: AssemblyTopic; panel: 'guide' | 'lab' | 'reading' | 'recall'; key: number };
+type RecapReturn = { from: Stage; to: Stage; index: number };
 const initial = readUrl(window.location.search);
 const stageNames: Record<Stage, string> = {
   lex: T('词法分析'),
@@ -212,6 +215,8 @@ export default function App() {
   const [landing, setLanding] = useState('');
   const [glossaryJump, setGlossaryJump] = useState<{ query: string; key: number }>();
   const [assemblyJump, setAssemblyJump] = useState<AssemblyJump>();
+  // Set when a recap sends the reader to an earlier step, so that step offers the way back.
+  const [recapReturn, setRecapReturn] = useState<RecapReturn>();
   const jumps = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -413,6 +418,7 @@ export default function App() {
   function navigate(next: Route, nextPanel: 'lab' | 'reading' | 'recall' = 'lab') {
     setGlossaryJump(undefined);
     setAssemblyJump(undefined);
+    setRecapReturn(undefined);
     setLanding('');
     let base = source;
     let pendingDraft = draft;
@@ -477,7 +483,11 @@ export default function App() {
     setSearchMounted(true);
     setSearchOpen(true);
   }
-  function openSearchHit(target: SearchTarget) {
+  function recallTerm(from: Stage, entry: GlossaryEntry) {
+    openTarget({ route: entry.lab, panel: 'reading', anchor: readingAnchor.step(entry.step - 1) });
+    setRecapReturn({ from, to: entry.lab, index: entry.step - 1 });
+  }
+  function openTarget(target: SearchTarget) {
     setSearchOpen(false);
     const key = ++jumps.current;
     if (target.route === 'glossary') {
@@ -1268,7 +1278,15 @@ export default function App() {
                   </div>
                 </>
               )}
-              {panel === 'reading' && <Reading lesson={lesson} navigate={navigate} />}
+              {panel === 'reading' && (
+                <Reading
+                  lesson={lesson}
+                  navigate={navigate}
+                  onRecall={(entry) => recallTerm(lesson.id, entry)}
+                  back={recapReturn?.to === lesson.id ? recapReturn : undefined}
+                  onBack={(from) => openTarget({ route: from, panel: 'reading', anchor: readingAnchor.recap })}
+                />
+              )}
               {panel === 'recall' && (
                 <Recall
                   key={lesson.id}
@@ -1621,7 +1639,7 @@ export default function App() {
             open={searchOpen}
             notes={notebook.notes}
             onClose={() => setSearchOpen(false)}
-            onOpen={openSearchHit}
+            onOpen={openTarget}
           />
         </Suspense>
       )}
@@ -1870,7 +1888,67 @@ function Home({
     </>
   );
 }
-function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage) => void }) {
+/** Terms earlier labs explain that this reading leans on, and the ones it explains itself. */
+function Recap({ lesson, onRecall }: { lesson: Lesson; onRecall: (entry: GlossaryEntry) => void }) {
+  const recap = recaps[lesson.id];
+  const own = newTerms[lesson.id];
+  // English pages show the standard English name, as the glossary does.
+  const name = (entry: GlossaryEntry) => (LOCALE === 'en' ? entry.english : entry.term);
+  return (
+    <section className="reading-recap" id={readingAnchor.recap} tabIndex={-1} aria-labelledby="reading-recap-title">
+      <h3 id="reading-recap-title">{T('开始之前')}</h3>
+      {recap.length ? (
+        <>
+          <p>{T('这一站会直接用到下面几个前面讲过的词。忘了也没关系：每个词后面都标着讲它的那一步，点一下就能回去重读。')}</p>
+          <dl>
+            {recap.map((entry, index) => {
+              const home = lessons.find((item) => item.id === entry.lab)!;
+              return (
+                <div key={entry.english}>
+                  <dt id={`reading-recap-term-${index}`}>
+                    {name(entry)}
+                    {LOCALE !== 'en' && entry.english !== entry.term && <small lang="en">{entry.english}</small>}
+                  </dt>
+                  <dd>{entry.definition}</dd>
+                  <dd className="recap-link">
+                    <button
+                      className="text-button"
+                      aria-describedby={`reading-recap-term-${index}`}
+                      onClick={() => onRecall(entry)}
+                    >
+                      {T('{#0} · 第 {#1} 步', T('实验 {#0}', home.number), entry.step)} →
+                    </button>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      ) : (
+        <p>{T('这是第一站，不需要任何基础，也不需要读过原书。')}</p>
+      )}
+      <p className="recap-new">
+        {T('这一站会新讲 {#0} 个词：{#1}。读到时会当场解释，读完都能在术语表里查到。', own.length, own.map(name).join(T('、')))}
+      </p>
+    </section>
+  );
+}
+
+function Reading({
+  lesson,
+  navigate,
+  onRecall,
+  back,
+  onBack,
+}: {
+  lesson: Lesson;
+  navigate: (stage: Stage) => void;
+  onRecall: (entry: GlossaryEntry) => void;
+  /** Present when a recap in another lab sent the reader to one of this lab's steps. */
+  back?: RecapReturn;
+  onBack: (from: Stage) => void;
+}) {
+  const from = back && lessons.find((item) => item.id === back.from);
   return (
     <article className="reading-page">
       <div className="reading-lead">
@@ -1884,6 +1962,7 @@ function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage
           </h2>
         </div>
       </div>
+      <Recap lesson={lesson} onRecall={onRecall} />
       {lesson.walkthrough && (
         <section className="walkthrough" aria-label={T('一步一步读懂')}>
           <p className="walkthrough-lead">
@@ -1901,6 +1980,13 @@ function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage
                     language={item.exampleLanguage || (lesson.id === 'automata' ? 'regex' : 'grammar')}
                     title={T('示例')}
                   />
+                )}
+                {from && back.index === index && (
+                  <p className="recap-return">
+                    <button className="text-button" onClick={() => onBack(from.id)}>
+                      {T('← 读完了，回到实验 {#0}「{#1}」', from.number, from.title)}
+                    </button>
+                  </p>
                 )}
               </li>
             ))}

@@ -7,6 +7,8 @@ export const readingAnchor = {
   note: (index: number) => `reading-note-${index + 1}`,
   misconception: 'reading-misconception',
   limit: 'reading-limit',
+  /** The “before you start” recap at the top of a reading. */
+  recap: 'reading-recap',
 };
 export const glossaryAnchor = (index: number) => `glossary-term-${index + 1}`;
 export const noteAnchor = (id: string) => `note-text-${id}`;
