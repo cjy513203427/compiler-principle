@@ -309,7 +309,7 @@ export function DominanceView({ result, step }: { result: Compilation; step: num
                       ].join(', '),
                     )}
                   </span>
-                  <p>{T('φ 按进入这里的前驱边选择对应版本；这里尚未分配版本名。')}</p>
+                  <p>{T('φ 看刚从哪条前驱边进来，就选那条路上赋的值；本页还没有给这些值起新名字。')}</p>
                 </div>
               ))}
             </>
@@ -318,7 +318,7 @@ export function DominanceView({ result, step }: { result: Compilation; step: num
           )}
           <p className="dom-scope">
             {T(
-              '这里只求迭代支配边界，没有活跃性裁剪，候选可能多余。完整 SSA 仍需沿支配树重命名、补齐 φ 输入与校验；可继续到实验 13「静态单赋值」观察这些步骤与执行。本页只展示候选。',
+              '本页只列出可能需要 φ 的候选块，没有排除之后不再被读到的变量，所以候选可能多余。给每处赋值起新名字、填好每个 φ 的来源并核对结果，是实验 13「静态单赋值」的工作。',
             )}
           </p>
         </section>

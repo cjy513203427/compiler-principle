@@ -85,7 +85,7 @@ export function optimizeControlFlow(
   steps.push({
     title: T('跨块传播与折叠'),
     detail: T(
-      '数据流分析算了 {#0} 轮才稳定，据此替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖本次 VM 走过的路径。',
+      '数据流分析算了 {#0} 轮才稳定，据此替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖程序这一次实际运行走过的路径。',
       analysis.iterations,
       replacements,
       folds,

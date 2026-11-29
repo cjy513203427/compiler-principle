@@ -274,7 +274,7 @@ function Warnings({
       ))}
       {analysis.rewrite && (
         <div className="g-rewrite">
-          <p>{T('可以按标准办法改写：A → A α | β 变成 A → β A′，A′ → α A′ | ε。')}</p>
+          <p>{T('可以按标准办法改写：A → A α | β 变成 A → β A′，A′ → α A′ | ε。α、β 代表任意一串符号，A′ 是新加的名字。')}</p>
           <CodeBlock code={analysis.rewrite} language="grammar" title={T('改写后.ll')} />
           <button
             className="button secondary"

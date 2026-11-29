@@ -103,7 +103,7 @@ export function analyze(ast: Program): Analysis {
       const type = expression(node.value);
       if (type !== symbol.type)
         fail(node, T('不能把 {#0} 赋给 {#1} 变量「{#2}」。', type, symbol.type, node.name));
-      record(node, T('赋值类型检查通过：{#0} ← {#1}。', symbol.type, type), symbol.key);
+      record(node, T('赋值类型检查通过：把 {#0} 值赋给 {#1} 变量。', type, symbol.type), symbol.key);
     } else {
       expression(node.value);
       record(node, T('print 的参数检查完成。'));

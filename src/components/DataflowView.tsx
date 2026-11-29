@@ -212,7 +212,7 @@ export function DataflowView({
         <summary>{T('③ 向后看：原始 CFG 的活跃变量')}</summary>
         <p>
           {T(
-            'OUT 是各后继 IN 的并集；IN = USE ∪ (OUT − DEF)。这里保守考虑原始图的全部结构边，不把“本次未执行”当作死代码。',
+            'OUT 是各后继 IN 的并集；IN = USE ∪ (OUT − DEF)。这里保守地考虑原始图里的所有边，不会因为某条路这次没走，就把那里的代码当成没用。',
           )}
         </p>
         <div className="dataflow-formula">

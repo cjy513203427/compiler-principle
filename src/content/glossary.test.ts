@@ -176,6 +176,10 @@ describe('glossary', () => {
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
   const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突']);
+  // The abbreviation in an English name, e.g. AST in Abstract syntax tree (AST), belongs to that term's lab.
+  const abbreviations = glossary.flatMap((entry) =>
+    [...entry.english.matchAll(/\(([A-Z]{2,})\)/g)].map((match) => ({ lab: entry.lab, term: match[1] })),
+  );
 
   it('does not use a term in a lab before the lab that explains it', { timeout: 120_000 }, () => {
     const position = (lab: string) => lessons.findIndex((lesson) => lesson.id === lab);
@@ -200,9 +204,14 @@ describe('glossary', () => {
       );
       // A match inside a longer term that is already explained (溢出 in 算术溢出) does not count.
       const known = glossary.filter((entry) => position(entry.lab) <= here);
-      for (const entry of glossary) {
+      for (const entry of [...glossary, ...abbreviations]) {
         if (position(entry.lab) <= here || everydayWords.has(entry.term)) continue;
         for (let at = text.indexOf(entry.term); at >= 0; at = text.indexOf(entry.term, at + 1)) {
+          // An English term only counts as a whole word: SSA, not the SSA in SSAOpt.
+          const letter = /[A-Za-z]/;
+          const before = letter.test(entry.term[0]) && letter.test(text[at - 1] ?? '');
+          const after = letter.test(entry.term.at(-1)!) && letter.test(text[at + entry.term.length] ?? '');
+          if (before || after) continue;
           const covered = known.some(
             (other) =>
               other.term.length > entry.term.length &&

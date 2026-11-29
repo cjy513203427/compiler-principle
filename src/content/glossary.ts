@@ -78,6 +78,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'dataflow', term: T('数据流分析'), english: 'Dataflow analysis', definition: T('不运行程序，在控制流图上推算每个位置能确定什么的方法。') },
   { lab: 'dataflow', term: T('静态'), english: 'Static', definition: T('不运行程序、只看代码得出的结论，对任何输入都成立；运行一次看到的结果只代表那一次。') },
   { lab: 'dataflow', term: T('事实'), english: 'Fact', definition: T('分析在某个位置对变量得出的结论：⊥（还没信息）、确定的常数，或 ⊤（不确定）。') },
+  { lab: 'dataflow', term: T('保守'), english: 'Conservative', definition: T('宁可说“确定不了”，也不给出可能出错的结论：分析结果对每条路径都成立，代价是有时不够精确。') },
   { lab: 'dataflow', term: T('条件常量传播'), english: 'Conditional constant propagation', definition: T('传播常量的同时判断分支条件，只沿着走得通的边传播。') },
   { lab: 'dataflow', term: T('不动点'), english: 'Fixed point', definition: T('反复计算，直到结果不再变化时的状态。') },
   { lab: 'dataflow', term: T('活跃'), english: 'Live', definition: T('变量当前的值以后还可能被读到，它就是活跃的。') },

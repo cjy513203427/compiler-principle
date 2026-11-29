@@ -26,7 +26,7 @@ export const codegenLesson: Lesson = {
   english: 'Instruction selection & code generation',
   question: T('同一句 a + b + 10，为什么能翻译成好几种机器指令？'),
   intro:
-    T('把三地址代码翻译成真实 CPU（x86-64）的汇编指令。同一段计算可以有好几种翻译，这里尽量选用指令更少的那种；还要遵守机器的规矩，比如除法只能用固定的寄存器，调用函数会改掉一部分寄存器。最后在模拟器上执行，与原虚拟机对照。不熟悉汇编，可以先看侧栏的汇编速查。'),
+    T('把三地址代码翻译成真实 CPU 的汇编指令，目标是常见台式机和服务器使用的 x86-64 指令集。同一段计算可以有好几种翻译，这里尽量选用指令更少的那种；还要遵守机器的规矩，比如除法只能用固定的寄存器，调用函数会改掉一部分寄存器。最后在模拟器上执行，与原虚拟机对照。不熟悉汇编，可以先看侧栏的汇编速查。'),
   chapter: '08',
   minutes: 28,
   icon: '⚙',
@@ -34,7 +34,7 @@ export const codegenLesson: Lesson = {
   walkthrough: [
     {
       title: T('先认识汇编的样子'),
-      body: T('汇编（Assembly）是机器指令的文字写法，一行通常是一条指令：先写操作，再写操作数。rax、rbx 这样的名字是寄存器，也就是 CPU 内部数量很少、读写最快的存储位置；直接写在指令里的数字叫立即数（Immediate）；[rbp - 8] 这样带方括号的写法表示一个内存位置，前面的 QWORD PTR 说明一次读写 8 个字节。cmp 比较两个数，结果不放进寄存器，而是记在标志位（Flags）里，紧跟着的条件跳转（如 jge）再根据标志位决定跳不跳。不熟悉汇编时，可以先翻侧栏的“编译中的汇编速查”。'),
+      body: T('汇编（Assembly）是机器指令的文字写法，一行通常是一条指令：先写操作，再写操作数。rax、rbx 这样的名字是寄存器，也就是 CPU 内部数量很少、读写最快的存储位置；直接写在指令里的数字叫立即数（Immediate）；[rbp - 8] 这样带方括号的写法表示一个内存位置，前面的 QWORD PTR 说明一次读写 8 个字节。cmp 比较两个数，结果不放进寄存器，而是记在标志位（Flags）里，紧跟着的条件跳转（如 jge）再根据标志位决定跳不跳。回放里会看到三个标志位：ZF 表示结果是否为 0，SF 表示结果是否为负，OF 表示是否溢出，1 是“是”，0 是“否”。不熟悉汇编时，可以先翻侧栏的“编译中的汇编速查”。'),
       example: T('mov rax, 10                    ; rax ← 10，10 是立即数\nadd rax, rbx                   ; rax ← rax + rbx\nmov QWORD PTR [rbp - 8], rax   ; 把 rax 存进内存\ncmp rax, 20                    ; 比较，结果记在标志位\njge .L0                        ; 若 rax ≥ 20 就跳到 .L0'),
       exampleLanguage: 'asm',
     },
@@ -58,13 +58,13 @@ export const codegenLesson: Lesson = {
     },
     {
       title: T('语言的语义决定额外的检查'),
-      body: T('原书第 08 讲里，C 编译器 clang 打开优化（-O2）后，只用一条 leal 10(%rdi,%rsi), %eax 就完成了三数相加；这是 AT&T 写法，相当于 Intel 写法的 lea eax, [rdi + rsi + 10]。这在 C 里成立，是因为 C 的有符号整数溢出属于未定义行为（Undefined behavior）：标准不规定溢出以后会怎样，编译器就可以假设它不会发生，不必检查中间结果。本项目的语言规定每一步结果都必须在安全整数范围 ±(2^53 − 1) 之内（见实验 03），否则报错；可 64 位寄存器装得下比 2^53 大得多的数，CPU 并不会报错。所以每次加、减、乘之后都要和 r11 里的上限比较，乘法先看 jo（溢出就跳转），除法前用 test 检查除数是不是 0。0 − x 不会越界，不需要检查。'),
+      body: T('原书第 08 讲里，C 编译器 clang 打开优化（-O2）后，只用一条 leal 10(%rdi,%rsi), %eax 就完成了三数相加；这是 clang 默认输出的 AT&T 写法：寄存器前加 %，结果写在最后。换成本页用的 Intel 写法就是 lea eax, [rdi + rsi + 10]。这在 C 里成立，是因为 C 的有符号整数溢出属于未定义行为（Undefined behavior）：标准不规定溢出以后会怎样，编译器就可以假设它不会发生，不必检查中间结果。本项目的语言规定每一步结果都必须在安全整数范围 ±(2^53 − 1) 之内（见实验 03），否则报错；可 64 位寄存器装得下比 2^53 大得多的数，CPU 并不会报错。所以每次加、减、乘之后都要和 r11 里的上限比较，乘法先看 jo（溢出就跳转），除法前用 test 检查除数是不是 0。0 − x 不会越界，不需要检查。'),
       example: 'lea rax, [rbx + rcx]\nmovabs r11, 9007199254740991\ncmp rax, r11\njg .Ltrap_range\nneg r11\ncmp rax, r11\njl .Ltrap_range',
       exampleLanguage: 'text',
     },
     {
       title: T('固定寄存器与调用约定：预着色'),
-      body: T('调用约定（Calling convention）是函数调用双方事先约好的规矩：参数放在哪、返回值放在哪、调用以后哪些寄存器可能被改掉。本项目沿用 Linux 等系统通用的 System V AMD64 约定。其中调用者保存（caller-saved）寄存器，被调函数可以随意改写，调用者之后还要用，就得自己想办法保存；被调者保存（callee-saved）寄存器，被调函数要用就必须先保存、返回前恢复，所以它们的值能跨过调用。具体到这里：cqo / idiv 固定读写 rax 和 rdx；print 的参数按约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图，这叫预着色（Precoloring）：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
+      body: T('调用约定（Calling convention）是函数调用双方事先约好的规矩：参数放在哪、返回值放在哪、调用以后哪些寄存器可能被改掉。本项目沿用 Linux 等系统通用的 System V AMD64 约定（AMD64 是 x86-64 的另一个名字）。其中调用者保存（caller-saved）寄存器，被调函数可以随意改写，调用者之后还要用，就得自己想办法保存；被调者保存（callee-saved）寄存器，被调函数要用就必须先保存、返回前恢复，所以它们的值能跨过调用。具体到这里：cqo / idiv 固定读写 rax 和 rdx；print 的参数按约定放进 rdi；每次 call 之后，rax、rcx、rdx、rsi、rdi、r8–r11 这 9 个 caller-saved 寄存器内容都不再可靠。分配器把这些物理寄存器当作“已经着好色”的节点放进干涉图，这叫预着色（Precoloring）：跨 call 仍活跃的值和全部 caller-saved 寄存器连边，只能分到 rbx、r12–r15 这些 callee-saved 寄存器，或者溢出到栈。'),
       example: T('mov rdi, rbx          ; 参数固定在 rdi\ncall __mc_print_int   ; 之后 rax rcx rdx rsi rdi r8–r11 都未知\nlea rbx, [rbx + 1]    ; total 跨调用，只能留在 callee-saved 的 rbx'),
       exampleLanguage: 'text',
     },

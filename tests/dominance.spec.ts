@@ -70,7 +70,7 @@ test('frontiers and iterated phi sites remain clearly marked as candidates, with
   await expect(page.locator('.dom-frontier-result')).toContainText('DF(B1) = { B3 }');
   await page.getByLabel('φ 候选的变量').selectOption('v1_value');
   await expect(page.locator('.dom-phi-result')).toContainText('{ B3 }');
-  await expect(page.locator('.dom-frontier-panel')).toContainText('没有活跃性裁剪');
+  await expect(page.locator('.dom-frontier-panel')).toContainText('没有排除之后不再被读到的变量');
   await page.getByLabel('选择一个观察角度').selectOption('dom-loop');
   await page.getByRole('button', { name: '看最终结果' }).click();
   await page.getByRole('button', { name: '支配边界与 φ 候选', exact: true }).click();
