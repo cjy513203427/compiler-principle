@@ -52,13 +52,18 @@ function memoryValue(state: Snapshot, address: bigint, bytes: number): bigint | 
   }
   return value;
 }
+type Panel = 'guide' | 'lab' | 'reading' | 'cards' | 'real' | 'recall';
+
 export default function AssemblyAppendix({
+  jump,
   headingRef,
   notebook,
   onNote,
   onComplete,
   storageError,
 }: {
+  /** Set when the site search opens a topic here; a new key opens it again. */
+  jump?: { topic: AssemblyTopic; panel: Panel; key: number };
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   notebook: Notebook;
   onNote: (id: AssemblyNoteId, text: string) => void;
@@ -72,7 +77,7 @@ export default function AssemblyAppendix({
   const [step, setStep] = useState(initial.step);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [panel, setPanel] = useState<'guide' | 'lab' | 'reading' | 'cards' | 'real' | 'recall'>(
+  const [panel, setPanel] = useState<Panel>(
     () => (wantsExperiment(window.location.search) ? 'lab' : 'guide'),
   );
   const flagNames = {
@@ -147,21 +152,27 @@ export default function AssemblyAppendix({
         container.scrollTop = Math.max(0, top - 40);
     }
   }, [state.pc, execution]);
-  function choose(next: AssemblyTopic) {
+  function choose(next: AssemblyTopic, nextPanel: Panel = 'lab', replace = false) {
     const p = defaultParameters(next);
     setTopic(next);
     setParameters(p);
     setDraft(draftOf(p));
     setStep(0);
     setPlaying(false);
-    setPanel('lab');
+    setPanel(nextPanel);
     setError('');
     setQuiz(undefined);
     setReference(false);
     setShareStatus('');
     setShareFallback('');
-    history.pushState(null, '', assemblyShareUrl(location.href, next, p, 0));
+    const url = assemblyShareUrl(location.href, next, p, 0);
+    if (replace) history.replaceState(null, '', url);
+    else history.pushState(null, '', url);
   }
+  useEffect(() => {
+    // The app has already pushed ?lab=assembly for this visit; only the topic is filled in.
+    if (jump) choose(jump.topic, jump.panel, true);
+  }, [jump]);
   function edit<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((previous) => ({ ...previous, [key]: value }));
     setPlaying(false);

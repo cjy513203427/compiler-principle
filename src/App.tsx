@@ -75,9 +75,15 @@ import {
   type Notebook,
   type NoteId,
 } from './state';
+import type { SearchTarget } from './content/search';
+import { noteAnchor, readingAnchor } from './content/search-anchors';
+import type { AssemblyTopic } from './compiler/assembly/model';
 
 const AssemblyAppendix = lazy(() => import('./components/AssemblyAppendix'));
 const GlossaryView = lazy(() => import('./components/GlossaryView'));
+const loadSearch = () => import('./components/SearchDialog');
+const SearchDialog = lazy(loadSearch);
+type AssemblyJump = { topic: AssemblyTopic; panel: 'guide' | 'lab' | 'reading' | 'recall'; key: number };
 const initial = readUrl(window.location.search);
 const stageNames: Record<Stage, string> = {
   lex: T('词法分析'),
@@ -200,6 +206,13 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [storageError, setStorageError] = useState(false);
   const [shareFallback, setShareFallback] = useState('');
+  // The search dialog loads on first use and then stays mounted, so the last query is kept.
+  const [searchMounted, setSearchMounted] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [landing, setLanding] = useState('');
+  const [glossaryJump, setGlossaryJump] = useState<{ query: string; key: number }>();
+  const [assemblyJump, setAssemblyJump] = useState<AssemblyJump>();
+  const jumps = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -296,6 +309,42 @@ export default function App() {
     return () => window.removeEventListener('keydown', escape);
   }, [narrow, menuOpen]);
   useEffect(() => {
+    // “/” outside a text field, or Ctrl / ⌘ + K anywhere, opens the site search.
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const typing = !!target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
+      const combo = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k';
+      if (!slash && !combo) return;
+      event.preventDefault();
+      openSearch();
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
+  useEffect(() => {
+    // A search hit lands on a section that may still be loading (the glossary is a separate chunk).
+    if (!landing) return;
+    let tries = 0;
+    let timer = 0;
+    const land = () => {
+      const target = document.getElementById(landing);
+      if (!target) {
+        if (++tries < 40) timer = window.setTimeout(land, 50);
+        else setLanding('');
+        return;
+      }
+      target.scrollIntoView({ block: target instanceof HTMLTextAreaElement ? 'center' : 'start' });
+      target.focus({ preventScroll: true });
+      target.classList.add('search-landing');
+      window.setTimeout(() => target.classList.remove('search-landing'), 2400);
+      setLanding('');
+    };
+    timer = window.setTimeout(land, 30);
+    return () => clearTimeout(timer);
+  }, [landing]);
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(notebook));
       setStorageError(false);
@@ -361,7 +410,10 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
-  function navigate(next: Route, nextPanel: 'lab' | 'reading' = 'lab') {
+  function navigate(next: Route, nextPanel: 'lab' | 'reading' | 'recall' = 'lab') {
+    setGlossaryJump(undefined);
+    setAssemblyJump(undefined);
+    setLanding('');
     let base = source;
     let pendingDraft = draft;
     if (kindOf(route) !== kindOf(next)) {
@@ -419,6 +471,29 @@ export default function App() {
     );
     window.scrollTo({ top: 0, behavior: 'instant' });
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+  }
+  function openSearch() {
+    setMenuOpen(false);
+    setSearchMounted(true);
+    setSearchOpen(true);
+  }
+  function openSearchHit(target: SearchTarget) {
+    setSearchOpen(false);
+    const key = ++jumps.current;
+    if (target.route === 'glossary') {
+      navigate('glossary');
+      setGlossaryJump({ query: target.query, key });
+      setLanding(target.anchor);
+    } else if (target.route === 'assembly') {
+      navigate('assembly');
+      setAssemblyJump({ topic: target.topic, panel: target.panel, key });
+    } else if (target.route === 'notes') {
+      navigate('notes');
+      setLanding(target.anchor);
+    } else {
+      navigate(target.route, target.panel);
+      if (target.anchor) setLanding(target.anchor);
+    }
   }
   function languageHref(target: Locale) {
     const baseUrl = new URL(localePath('/', target), window.location.origin).href;
@@ -681,9 +756,26 @@ export default function App() {
                         : T('编译器基础'))}
             </strong>
           </div>
-          <span className="local-badge">
-            <span className="status-dot" /> {T('本地实验室')}
-          </span>
+          <div className="topbar-tools">
+            <button
+              className="search-button"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="/ Control+K Meta+K"
+              onClick={openSearch}
+              onPointerEnter={() => void loadSearch()}
+              onFocus={() => void loadSearch()}
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15">
+                <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <path d="m11 11 3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              {T('搜索')}
+              <kbd aria-hidden="true">/</kbd>
+            </button>
+            <span className="local-badge">
+              <span className="status-dot" /> {T('本地实验室')}
+            </span>
+          </div>
         </header>
         <main id="main" tabIndex={-1}>
           {route === 'home' && (
@@ -692,6 +784,7 @@ export default function App() {
           {route === 'assembly' && (
             <Suspense fallback={<p role="status">{T('正在打开汇编附录…')}</p>}>
               <AssemblyAppendix
+                jump={assemblyJump}
                 headingRef={heading}
                 notebook={notebook}
                 onNote={updateNote}
@@ -709,7 +802,11 @@ export default function App() {
                 headingRef={heading}
               />
               <Suspense fallback={<p role="status">{T('正在打开术语表…')}</p>}>
-                <GlossaryView onOpenReading={(stage) => navigate(stage, 'reading')} />
+                <GlossaryView
+                  key={glossaryJump?.key ?? 0}
+                  initialQuery={glossaryJump?.query}
+                  onOpenReading={(stage) => navigate(stage, 'reading')}
+                />
               </Suspense>
             </>
           )}
@@ -1276,6 +1373,7 @@ export default function App() {
                     </div>
                     <p>{item.challenge}</p>
                     <textarea
+                      id={noteAnchor(item.id)}
                       aria-label={T('{#0}的笔记', item.title)}
                       placeholder={T('用自己的话解释一次……')}
                       maxLength={20000}
@@ -1306,6 +1404,7 @@ export default function App() {
                     </div>
                     <p>{item.challenge}</p>
                     <textarea
+                      id={noteAnchor(item.noteId)}
                       aria-label={T('{#0}的附录笔记', item.title)}
                       placeholder={T('留下你对指令和状态的理解……')}
                       maxLength={20000}
@@ -1516,6 +1615,16 @@ export default function App() {
       <div className="toast" role="status" aria-live="polite">
         {notice}
       </div>
+      {searchMounted && (
+        <Suspense fallback={null}>
+          <SearchDialog
+            open={searchOpen}
+            notes={notebook.notes}
+            onClose={() => setSearchOpen(false)}
+            onOpen={openSearchHit}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -1782,8 +1891,8 @@ function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage
               T('从你已经做过的实验出发，每一步只多走一点。读完再看下面的三条小结。')}
           </p>
           <ol>
-            {lesson.walkthrough.map((item) => (
-              <li key={item.title}>
+            {lesson.walkthrough.map((item, index) => (
+              <li key={item.title} id={readingAnchor.step(index)} tabIndex={-1}>
                 <h4>{item.title}</h4>
                 <p>{item.body}</p>
                 {item.example && (
@@ -1800,17 +1909,17 @@ function Reading({ lesson, navigate }: { lesson: Lesson; navigate: (stage: Stage
       )}
       {lesson.walkthrough && <h3 className="walkthrough-summary">{T('小结：需要记住的三件事')}</h3>}
       {lesson.note.map((note, index) => (
-        <section key={note.title}>
+        <section key={note.title} id={readingAnchor.note(index)} tabIndex={-1}>
           <div className="reading-number">0{index + 1}</div>
           <h3>{note.title}</h3>
           <p>{note.body}</p>
         </section>
       ))}
-      <aside className="misconception">
+      <aside className="misconception" id={readingAnchor.misconception} tabIndex={-1}>
         <strong>{T('一个容易混淆的地方')}</strong>
         <p>{lesson.misconception}</p>
       </aside>
-      <section>
+      <section id={readingAnchor.limit} tabIndex={-1}>
         <h3>{T('这个实验的边界')}</h3>
         <p>{lesson.limit}</p>
       </section>

@@ -380,8 +380,19 @@ pre {
   color: #c8d0c0;
 }
 .topbar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 500;
   color: #50614f;
+}
+.topbar > div:first-child {
+  min-width: 0;
+}
+.topbar-tools {
+  flex-shrink: 0;
+  margin-left: 12px;
 }
 .local-badge {
   display: flex;
@@ -395,6 +406,61 @@ pre {
 }
 .menu-button {
   display: none;
+}
+.search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+  font-size: 13px;
+  color: #50614f;
+  background: #fff;
+  border: 1px solid #d6dfcf;
+  border-radius: 18px;
+}
+.search-button:hover {
+  border-color: #b9c9ad;
+  background: #f4f8ee;
+}
+.search-button svg {
+  flex-shrink: 0;
+  color: #728d5f;
+}
+.search-button kbd {
+  min-width: 20px;
+  padding: 0 5px;
+  font: 600 11px/18px var(--mono);
+  text-align: center;
+  color: #7c8c70;
+  background: #f1f5ea;
+  border: 1px solid #dfe7d6;
+  border-radius: 4px;
+}
+/* Where a search hit lands: a short, quiet highlight; the focus ring stays for keyboard users. */
+.search-landing {
+  scroll-margin-top: 18px;
+  animation: search-landing 2.4s ease-out;
+}
+[id^='reading-'],
+[id^='glossary-term-'],
+[id^='note-text-'] {
+  scroll-margin-top: 18px;
+}
+[id^='reading-']:focus:not(:focus-visible),
+[id^='glossary-term-']:focus:not(:focus-visible) {
+  outline: none;
+}
+@keyframes search-landing {
+  0%,
+  45% {
+    background-color: #eef5dd;
+    box-shadow: 0 0 0 6px #eef5dd;
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
 }
 main {
   max-width: 1480px;
@@ -2697,6 +2763,13 @@ tr.highlight-row td {
   .local-badge {
     font-size: 12px;
     padding: 3px 8px;
+  }
+  .search-button {
+    min-height: 40px;
+    padding: 4px 13px;
+  }
+  .search-button kbd {
+    display: none;
   }
   .topbar {
     font-size: 12px;

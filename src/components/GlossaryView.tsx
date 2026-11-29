@@ -2,13 +2,21 @@ import { useId, useMemo, useState } from 'react';
 import type { Stage } from '../compiler/model';
 import { glossary } from '../content/glossary';
 import { lessons } from '../content/lessons';
+import { glossaryAnchor } from '../content/search-anchors';
 import { LOCALE, T } from '../i18n';
 import '../styles-glossary.css';
 
 const MAX_QUERY = 40;
 
-export default function GlossaryView({ onOpenReading }: { onOpenReading: (stage: Stage) => void }) {
-  const [query, setQuery] = useState('');
+export default function GlossaryView({
+  initialQuery = '',
+  onOpenReading,
+}: {
+  /** Set when the site search opens a term here. */
+  initialQuery?: string;
+  onOpenReading: (stage: Stage) => void;
+}) {
+  const [query, setQuery] = useState(initialQuery.slice(0, MAX_QUERY));
   const searchId = useId();
   const needle = query.trim().toLocaleLowerCase();
   const groups = useMemo(
@@ -62,7 +70,7 @@ export default function GlossaryView({ onOpenReading }: { onOpenReading: (stage:
           </header>
           <dl>
             {entries.map((entry) => (
-              <div key={entry.term}>
+              <div key={entry.term} id={glossaryAnchor(glossary.indexOf(entry))} tabIndex={-1}>
                 <dt>
                   {/* English pages show the standard English name; catalog entries for terms may be UI labels. */}
                   {LOCALE === 'en' ? entry.english : entry.term}
