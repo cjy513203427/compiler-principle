@@ -90,7 +90,11 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'dominance', step: 2, term: T('支配'), english: 'Dominance', definition: T('从入口到 B 的每一条路径都经过 A，就说 A 支配 B。') },
   { lab: 'dominance', step: 4, term: T('直接支配者'), english: 'Immediate dominator', definition: T('除了自己以外，离一个块最近的支配者。') },
   { lab: 'dominance', step: 4, term: T('支配树'), english: 'Dominator tree', definition: T('把每个块挂在它的直接支配者下面得到的树。') },
+  { lab: 'dominance', step: 5, term: 'latch', english: 'Loop latch', definition: T('循环里沿回边跳回循环头的那个块：回边就是 latch → header。') },
   { lab: 'dominance', step: 5, term: T('自然循环'), english: 'Natural loop', definition: T('由回边 latch → header（header 支配 latch）倒着收集到的块组成的循环。') },
+  { lab: 'dominance', step: 5, term: 'preheader', english: 'Loop preheader', definition: T('循环外唯一通向循环头的块，而且它只通向循环头，所以进入循环之前一定先经过它。') },
+  { lab: 'dominance', step: 5, term: 'exiting block', english: 'Exiting block', definition: T('循环里有边跳出循环的块，比如 while 的条件块：条件为假时从这里离开循环。') },
+  { lab: 'dominance', step: 5, term: 'exit block', english: 'Exit block', definition: T('离开循环后第一个到达的块，它在循环外。') },
   { lab: 'dominance', step: 6, term: T('支配边界'), english: 'Dominance frontier', definition: T('A 支配它的某个前驱、却不严格支配它本身的那些块，也就是不同路径的值相遇的地方。') },
   { lab: 'dominance', step: 6, term: T('严格支配'), english: 'Strict dominance', definition: T('支配，并且不是同一个块。') },
 

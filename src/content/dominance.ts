@@ -51,9 +51,9 @@ export const dominanceLesson: Lesson = {
     {
       title: T('自然循环：回边的终点支配起点'),
       body: T(
-        '实验 07 把循环体指回条件的边叫回边。准确的判断是：对边 latch → header，如果 header 支配 latch，它就是回边；header 是循环头，latch 是回到循环头的那个块。从 latch 沿前驱倒着找，到 header 为止，找到的块就是循环成员，它们组成一个自然循环（Natural loop）。循环外唯一通向循环头的块叫 preheader，离开循环后到达的块叫 exit block。',
+        '实验 07 把循环体指回条件的边叫回边。准确的判断是：对边 latch → header，如果 header 支配 latch，它就是回边；header 是循环头，latch 是回到循环头的那个块。从 latch 沿前驱倒着找，到 header 为止，找到的块就是循环成员，它们组成一个自然循环（Natural loop）。循环外唯一通向循环头的块叫 preheader。离开循环时，跳出前所在的循环成员叫 exiting block，跳出后到达的循环外的块叫 exit block。',
       ),
-      example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\nheader：B1（条件）\nlatch：B2（循环体），回边 B2 → B1\n循环成员：{ B1, B2 }\npreheader：B0    exit block：B3'),
+      example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\nheader：B1（条件）\nlatch：B2（循环体），回边 B2 → B1\n循环成员：{ B1, B2 }\npreheader：B0\nexiting block：B1，条件为假时 B1 → B3\nexit block：B3'),
       exampleLanguage: 'text',
     },
     {
