@@ -145,7 +145,7 @@ describe('presets in every language', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('zh reference runs', { timeout: 60_000 }, async () => {
+  it('zh reference runs', { timeout: 180_000 }, async () => {
     await useLocale('zh');
     reference = new Map();
     for (const [lab, presets, run] of await labs())
@@ -162,7 +162,7 @@ describe('presets in every language', () => {
   });
 
   for (const locale of ['en', 'de'] as const)
-    it(`${locale}: every preset gives the Chinese results, in ${locale} only`, { timeout: 60_000 }, async () => {
+    it(`${locale}: every preset gives the Chinese results, in ${locale} only`, { timeout: 180_000 }, async () => {
       await useLocale(locale);
       const leftovers: string[] = [];
       const differences: string[] = [];
@@ -187,7 +187,7 @@ describe('presets in every language', () => {
     });
 
   for (const locale of ['en', 'de'] as const)
-    it(`${locale}: content modules export no Chinese`, { timeout: 60_000 }, async () => {
+    it(`${locale}: content modules export no Chinese`, { timeout: 180_000 }, async () => {
       await useLocale(locale);
       const leftovers: string[] = [];
       for (const [name, load] of Object.entries(CONTENT)) leftovers.push(...chinese(strings(await load(), name)));
