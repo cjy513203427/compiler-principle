@@ -7,6 +7,7 @@ import {
 } from './regalloc';
 import { presets } from '../content/lessons';
 import { regallocPresets } from '../content/regalloc';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const prepare = (source: string) => {
@@ -61,8 +62,7 @@ describe('register allocation keeps behaviour', () => {
   });
 
   it('matches the VM on seeded random programs with loops, copies and traps', () => {
-    let seed = 20261122;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(20261122);
     for (let round = 0; round < 40; round++) {
       const names = Array.from({ length: 3 + random(4) }, (_, index) => `v${index}`);
       const expression = (depth: number): string => {

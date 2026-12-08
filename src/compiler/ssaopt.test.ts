@@ -3,6 +3,7 @@ import { compile } from './index';
 import { compareAllSsaOptRuns, coalesceCopies, optimizeSSA, runSCCP } from './ssaopt';
 import { presets } from '../content/lessons';
 import { ssaOptPresets } from '../content/ssaopt';
+import { seededRandom } from '../testing/random';
 
 const rawOptions = { fold: false, propagate: false, dead: false };
 
@@ -113,11 +114,7 @@ describe('SSA optimization (SCCP, copy propagation, sparse DCE) and conservative
   });
 
   it('preserves exact behavior on 60 seeded random programs with branches, loops, swaps and traps', () => {
-    let seed = 20261126;
-    const rand = (limit: number) => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed % limit;
-    };
+    const rand = seededRandom(20261126);
     const vars = ['a', 'b', 'c'];
     const ops = ['+', '-', '*', '/'];
 

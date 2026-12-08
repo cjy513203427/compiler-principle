@@ -9,6 +9,7 @@ import {
 } from './schedule';
 import { presets } from '../content/lessons';
 import { schedulePresets } from '../content/schedule';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const reg = (index: number) => ({ kind: 'register' as const, index });
@@ -131,8 +132,7 @@ describe('scheduling keeps behaviour', () => {
     for (const { code } of [...presets, ...schedulePresets]) verify(code);
   });
   it('matches the VM on seeded random programs', () => {
-    let seed = 7;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(7);
     for (let round = 0; round < 30; round++) {
       const names = Array.from({ length: 3 + random(4) }, (_, index) => `v${index}`);
       const expression = (depth: number): string => depth <= 0 || random(3) === 0

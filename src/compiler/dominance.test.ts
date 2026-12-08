@@ -4,6 +4,7 @@ import { compile } from './index';
 import type { ControlFlowGraph } from './cfg';
 import { dominancePresets } from '../content/dominance';
 import { defaultOptions } from '../content/lessons';
+import { seededRandom } from '../testing/random';
 
 function graph(count: number, pairs: [number, number][]): ControlFlowGraph {
   return {
@@ -210,13 +211,12 @@ describe('dominance on structural CFGs', () => {
     expect(large.dominators.B149).toHaveLength(150);
   });
   it('agrees with independent exhaustive simple-path intersections on varied small graphs', () => {
-    let seed = 31;
+    const random = seededRandom(31);
     for (let sample = 0; sample < 36; sample++) {
       const pairs: [number, number][] = [];
       for (let a = 0; a < 6; a++)
         for (let b = 0; b < 6; b++) {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          if (seed % 5 === 0) pairs.push([a, b]);
+          if (random(5) === 0) pairs.push([a, b]);
         }
       const g = graph(6, pairs),
         result = analyzeDominance(g),

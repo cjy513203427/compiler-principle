@@ -4,6 +4,7 @@ import { compile } from './index';
 import { instructionText } from './ir';
 import { presets } from '../content/lessons';
 import type { Instruction, Operand, Value } from './model';
+import { seededRandom } from '../testing/random';
 
 type Binary = Extract<Instruction, { op: 'binary' }>;
 const ref = (name: string): Operand => ({ kind: 'ref', name });
@@ -87,11 +88,7 @@ describe('algebra in the optimizer', () => {
       .toContain('t3 = v0_x * 1');
   });
   it('matches the unoptimized program on random identities, including x = 0, under every option combination', () => {
-    let seed = 20261208;
-    const random = (n: number) => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed % n;
-    };
+    const random = seededRandom(20261208);
     const operators = ['+', '-', '*', '/', '<', '<=', '>', '>=', '==', '!='];
     const operands = ['x', 'y', '0', '1', '2'];
     for (let trial = 0; trial < 40; trial++) {
@@ -106,7 +103,9 @@ describe('algebra in the optimizer', () => {
       const source = `int x = ${start}; int y = ${random(3)}; int i = 0; while (i < 2) { x = x + ${step}; i = i + 1; } ${lines.join(' ')}`;
       for (let flags = 0; flags < 16; flags++) {
         const result = compile(source, { fold: !!(flags & 1), propagate: !!(flags & 2), dead: !!(flags & 4), algebra: !!(flags & 8) });
-        expect(result.diagnostic, source).toBeUndefined();
+        // A division by zero (0 / 0, or x / x with x = 0) comes back as a 'vm' diagnostic and is compared below;
+        // any other stage would mean the program did not compile.
+        if (result.diagnostic?.stage !== 'vm') expect(result.diagnostic, source).toBeUndefined();
         expect(result.execution!.output, source).toEqual(result.baseline!.output);
         expect(result.execution!.error?.message, source).toBe(result.baseline!.error?.message);
       }

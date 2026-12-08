@@ -11,6 +11,7 @@ import { regallocPresets } from '../content/regalloc';
 import { ssaOptPresets } from '../content/ssaopt';
 import { redundancyPresets } from '../content/redundancy';
 import { outSsaPresets } from '../content/outssa';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: true, propagate: true, dead: true };
 const prepare = (source: string) => {
@@ -68,8 +69,7 @@ describe('code generation keeps behaviour', () => {
   });
 
   it('matches the VM on seeded random programs with loops, comparisons, big constants and traps', () => {
-    let seed = 20261126;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(20261126);
     const constants = ['0', '1', '7', '3000000000', '9007199254740991', '2147483647', '2147483648'];
     for (let round = 0; round < 60; round++) {
       const names = Array.from({ length: 3 + random(4) }, (_, index) => `v${index}`);

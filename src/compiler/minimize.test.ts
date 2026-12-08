@@ -3,6 +3,7 @@ import { analyzeMinimization, completeMachine, DEAD, distinguishStates, minimize
 import { dfaNext, scan, type Dfa } from './automata';
 import { minimizationPresets } from '../content/minimize';
 import { automataPresets } from '../content/automata';
+import { seededRandom } from '../testing/random';
 
 const analyze = (source: string) => {
   const outcome = analyzeMinimization(source);
@@ -142,8 +143,7 @@ describe('lexer DFA minimization', () => {
   });
 
   it('agrees with independent table filling on generated automata, including minimality', () => {
-    let seed = 123456;
-    const random = (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+    const random = seededRandom(123456);
     for (let example = 0; example < 35; example++) {
       const count = 2 + random(6);
       const dfa = fixture(Array.from({ length: count }, () => [undefined, 0, 1][random(3)]),

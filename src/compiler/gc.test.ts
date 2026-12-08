@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeGc, parseHeap, type GcAnalysis } from './gc';
 import { gcPresets } from '../content/gc';
+import { seededRandom } from '../testing/random';
 
 const preset = (id: string) => gcPresets.find((item) => item.id === id)!.code;
 function run(text: string): GcAnalysis {
@@ -105,8 +106,7 @@ describe('garbage collection', () => {
 
   it('every preset and seeded random heap keeps the invariants', () => {
     for (const item of gcPresets) verify(run(item.code));
-    let seed = 5;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(5);
     for (let round = 0; round < 80; round++) {
       const names = Array.from({ length: 3 + random(8) }, (_, index) => `o${index}`);
       const lines = [`heap ${names.length * 8}`, `request ${1 + random(6)}`, `root ${names.filter(() => random(3) === 0).join(', ') || names[0]}`];

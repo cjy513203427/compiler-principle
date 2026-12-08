@@ -5,6 +5,7 @@ import { referencedVariables } from './dataflow';
 import { analyzeRedundancy, expressionKey } from './redundancy';
 import { redundancyPresets } from '../content/redundancy';
 import { presets } from '../content/lessons';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const analyze = (source: string) => {
@@ -118,8 +119,7 @@ describe('common subexpressions and loop-invariant code motion', () => {
   });
 
   it('holds on seeded random programs with branches, zero-trip loops and divisions', () => {
-    let seed = 99;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(99);
     for (let round = 0; round < 60; round++) {
       const names = ['a', 'b', 'c', 'd'].slice(0, 2 + random(3));
       const atom = () => random(2) ? names[random(names.length)] : String(random(4));

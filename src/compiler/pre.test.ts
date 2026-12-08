@@ -4,6 +4,7 @@ import { instructionText } from './ir';
 import { compareVmExecutions } from './outssa';
 import { prePresets } from '../content/pre';
 import { presets } from '../content/lessons';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const preset = (id: string) => prePresets.find((item) => item.id === id)!.code;
@@ -119,10 +120,7 @@ describe('partial redundancy elimination and global value numbering', () => {
   });
 
   it('holds on seeded random programs with branches, loops, division by zero and overflow', () => {
-    let seed = 2026;
-    // Math.imul keeps the product exact (a plain float product passes 2^53 and drops its low bits); the low bits
-    // of a power-of-two LCG still cycle quickly, so draw from the high ones.
-    const random = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    const random = seededRandom(2026);
     const pick = <T,>(list: T[]) => list[random(list.length)];
     const names = ['a', 'b', 'c', 'd'];
     // Most writes go to x and y, which no expression reads, so computations stay available across blocks.

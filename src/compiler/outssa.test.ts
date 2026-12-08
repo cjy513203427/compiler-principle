@@ -4,6 +4,7 @@ import { analyzeCopyExperiment, compareVmExecutions, lowerSSA, scheduleParallelC
 import { compareSSA, executeSSA } from './ssa';
 import { presets } from '../content/lessons';
 import { copyPresets, outSsaPresets } from '../content/outssa';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const analyze = (source: string) => {
@@ -57,8 +58,7 @@ describe('parallel-copy scheduling', () => {
   });
 
   it('matches an independent simultaneous-assignment oracle for generated permutations and fanouts', () => {
-    let seed = 842;
-    const random = (limit: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % limit; };
+    const random = seededRandom(842);
     for (let count = 2; count <= 12; count++) for (let example = 0; example < 20; example++) {
       const sources = Array.from({ length: count }, (_, index) => index);
       for (let i = count - 1; i > 0; i--) {

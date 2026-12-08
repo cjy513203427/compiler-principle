@@ -9,6 +9,7 @@ import {
   type AttributeOrder,
 } from './attribute';
 import { attributePresets } from '../content/attribute';
+import { seededRandom } from '../testing/random';
 
 const preset = (id: string) => attributePresets.find((p) => p.id === id)!.code;
 function analyze(source: string, order?: AttributeOrder): AttributeAnalysis {
@@ -221,11 +222,7 @@ describe('evaluation orders', () => {
   });
 
   it('matches direct evaluation on random expressions', () => {
-    let seed = 7;
-    const random = (n: number) => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed % n;
-    };
+    const random = seededRandom(7);
     type Tree = number | { op: '+' | '-' | '*'; left: Tree; right: Tree };
     const build = (depth: number): Tree =>
       depth === 0 || random(3) === 0

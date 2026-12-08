@@ -4,6 +4,7 @@ import { instructionText } from './ir';
 import { compareVmExecutions } from './outssa';
 import { loopOptPresets } from '../content/loopopt';
 import { presets } from '../content/lessons';
+import { seededRandom } from '../testing/random';
 
 const options = { fold: false, propagate: false, dead: false };
 const preset = (id: string) => loopOptPresets.find((item) => item.id === id)!.code;
@@ -144,10 +145,7 @@ describe('induction variables, strength reduction and loop inversion', () => {
   });
 
   it('holds on seeded random loops with large factors, nested loops, zero trips and trapping conditions', () => {
-    let seed = 2026;
-    // Math.imul keeps the product exact (a plain float product passes 2^53 and drops its low bits); the low bits
-    // of a power-of-two LCG still cycle quickly, so draw from the high ones.
-    const random = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    const random = seededRandom(2026);
     const factors = ['2', '3', '-4', '1000', '1000000000000', '4503599627370496', '0', '1'];
     let reducedAny = 0;
     let keptAny = 0;

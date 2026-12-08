@@ -7,6 +7,7 @@ import {
 import { functionPresets } from '../content/functions';
 import { interprocPresets } from '../content/interproc';
 import { instructionText } from './ir';
+import { seededRandom } from '../testing/random';
 
 const analyze = (source: string): InterprocAnalysis => {
   const result = analyzeInterproc(source);
@@ -36,10 +37,12 @@ describe('every version behaves like the function VM', () => {
   });
 
   it('holds on seeded random programs with calls, loops, prints, recursion and traps', () => {
-    let seed = 2611;
-    const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const random = seededRandom(2611);
     let traps = 0, inlined = 0, folded = 0, minic = 0;
-    for (let round = 0; round < 60; round++) {
+    // Half the call arguments are x, so fewer calls fold than with constants only; 120 rounds keep every count
+    // below well clear of its floor (this seed and seeds 1-11 give at least 37 traps, 342 inlined, 17 folded and
+    // 20 minic).
+    for (let round = 0; round < 120; round++) {
       const count = 2 + random(3);
       const lines: string[] = [];
       const recursive = random(3) === 0;

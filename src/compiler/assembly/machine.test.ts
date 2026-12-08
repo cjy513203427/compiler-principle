@@ -3,6 +3,7 @@ import { arithmeticFlags, runAssembly } from './machine';
 import { buildProgram } from './programs';
 import { defaultParameters } from '../../content/assembly';
 import { ARRAY_BASE, type AssemblyTopic, reg, imm } from './model';
+import { seededRandom } from '../../testing/random';
 
 function run(topic: AssemblyTopic, changes = {}) {
   return runAssembly(buildProgram(topic, { ...defaultParameters(topic), ...changes }));
@@ -39,12 +40,13 @@ describe('x86-64 teaching execution', () => {
     expect(run('branch', { a: 2147483647, b: -1 }).result).toBe(0n);
   });
   it('agrees with independent integer arithmetic for varied 32-bit inputs', () => {
-    let seed = 19;
+    // Two successive raw states always differ in parity, so a + b was always odd; build each word from two
+    // top-bit halves instead.
+    const random = seededRandom(19);
+    const word = () => random(65536) * 65536 + random(65536);
     for (let i = 0; i < 80; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const a = seed;
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const b = seed;
+      const a = word();
+      const b = word();
       expect(run('arithmetic', { a, b }).result).toBe(BigInt((a + b) >>> 0));
       expect(run('branch', { a, b, unsigned: true }).result).toBe(a < b ? 1n : 0n);
       expect(run('branch', { a, b, unsigned: false }).result).toBe((a | 0) < (b | 0) ? 1n : 0n);
