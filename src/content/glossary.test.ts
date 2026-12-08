@@ -55,6 +55,8 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   cse: (r) => [r.redundancy],
   loopopt: (r) => [r.loopopt],
   pre: (r) => [r.pre],
+  irforms: (r) => [r.irforms],
+  pdg: (r) => [r.pdg],
   ssaopt: (r) => [r.ssaopt],
   codegen: (r) => [r.codegen, r.codegenSweep],
 };
@@ -89,6 +91,8 @@ function labOutputs() {
       redundancy: true,
       loopopt: true,
       pre: true,
+      irforms: true,
+      pdg: true,
       registers: defaultRegisterSettings,
       codegen: defaultCodegenSettings,
     });
@@ -125,6 +129,8 @@ const panelFiles: Record<string, string> = {
   'LoopOptView.tsx': 'loopopt',
   'PreView.tsx': 'pre',
   'ContextFreeView.tsx': 'contextfree',
+  'IrFormsView.tsx': 'irforms',
+  'PdgView.tsx': 'pdg',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

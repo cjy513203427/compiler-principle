@@ -14,13 +14,15 @@ import { scheduleAllocation, sweepSchedules } from './schedule';
 import { analyzeRedundancy } from './redundancy';
 import { analyzeLoopOptimization } from './loopopt';
 import { analyzePartialRedundancy } from './pre';
+import { analyzeIrForms } from './irforms';
+import { analyzePdg } from './pdg';
 import { optimizeSSA } from './ssaopt';
 import { generateCode, sweepCodegen, type CodegenSettings } from './codegen';
 import { CompileError, type Diagnostic, type OptimizationOptions } from './model';
 export * from './model';
 export { tokenize, parse, analyze, generateIR, optimize, generateBytecode, execute };
 
-export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; loopopt?: boolean; pre?: boolean; codegen?: CodegenSettings } = {}) {
+export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; loopopt?: boolean; pre?: boolean; irforms?: boolean; pdg?: boolean; codegen?: CodegenSettings } = {}) {
   let lex: ReturnType<typeof tokenize> | undefined;
   let syntax: ReturnType<typeof parse> | undefined;
   let semantic: ReturnType<typeof analyze> | undefined;
@@ -46,6 +48,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
   let redundancy: ReturnType<typeof analyzeRedundancy> | undefined;
   let loopopt: ReturnType<typeof analyzeLoopOptimization> | undefined;
   let pre: ReturnType<typeof analyzePartialRedundancy> | undefined;
+  let irforms: ReturnType<typeof analyzeIrForms> | undefined;
+  let pdg: ReturnType<typeof analyzePdg> | undefined;
   let ssaopt: ReturnType<typeof optimizeSSA> | undefined;
   let codegen: ReturnType<typeof generateCode> | undefined;
   let codegenSweep: ReturnType<typeof sweepCodegen> | undefined;
@@ -70,6 +74,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     if (settings.redundancy) redundancy = analyzeRedundancy(ir, dominance);
     if (settings.loopopt) loopopt = analyzeLoopOptimization(ir, dominance, dataflow);
     if (settings.pre) pre = analyzePartialRedundancy(ir, dominance, ssa);
+    if (settings.irforms) irforms = analyzeIrForms(source, syntax.ast, semantic, ir, baselineBytecode, baseline);
+    if (settings.pdg) pdg = analyzePdg(source, syntax.ast, ir, cfg, reaching, baselineBytecode, baseline);
     if (settings.codegen) {
       // Both inputs are checked against the original program, not against each other.
       const irs = { raw: ir, optimized: optimization.at(-1)!.instructions };
@@ -126,6 +132,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     redundancy,
     loopopt,
     pre,
+    irforms,
+    pdg,
     ssaopt,
     codegen,
     codegenSweep,

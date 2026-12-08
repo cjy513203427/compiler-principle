@@ -25,7 +25,9 @@ export type Stage =
   | 'attribute'
   | 'loopopt'
   | 'pre'
-  | 'contextfree';
+  | 'contextfree'
+  | 'irforms'
+  | 'pdg';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

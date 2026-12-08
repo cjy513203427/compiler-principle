@@ -14,6 +14,8 @@ import { interprocPresets } from './content/interproc';
 import { attributePresets } from './content/attribute';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { irFormsPresets } from './content/irforms';
+import { pdgPresets } from './content/pdg';
 import { contextFreePresets } from './content/contextfree';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -154,6 +156,22 @@ it('restores the loop optimization and partial redundancy labs with bounded inpu
   expect(readUrl('?lab=pre&code=' + 'a'.repeat(2001)).source).toBe(prePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
     .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
+});
+it('opens the IR levels lab with its preset and a bounded Mini C program', () => {
+  expect(readUrl('?lab=irforms')).toMatchObject({ route: 'irforms', source: irFormsPresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'irforms', irFormsPresets[4].code, 5, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'irforms', source: irFormsPresets[4].code, step: 5 });
+  expect(readUrl('?lab=irforms&code=' + 'a'.repeat(2001)).source).toBe(irFormsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { irforms: 'DAG' }, completed: ['irforms'] }))
+    .toEqual({ version: 1, notes: { irforms: 'DAG' }, completed: ['irforms'] });
+});
+it('opens the program dependence graph lab with its preset and a bounded Mini C program', () => {
+  expect(readUrl('?lab=pdg')).toMatchObject({ route: 'pdg', source: pdgPresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'pdg', pdgPresets[1].code, 7, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'pdg', source: pdgPresets[1].code, step: 7 });
+  expect(readUrl('?lab=pdg&code=' + 'a'.repeat(2001)).source).toBe(pdgPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { pdg: '切片' }, completed: ['pdg'] }))
+    .toEqual({ version: 1, notes: { pdg: '切片' }, completed: ['pdg'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

@@ -465,7 +465,7 @@ function Conflicts({ analysis }: { analysis: GrammarAnalysis }) {
   );
 }
 
-export function ParseTree({ nodes, step, active }: { nodes: TreeNode[]; step: number; active?: number }) {
+export function ParseTree({ nodes, step, active, label }: { nodes: TreeNode[]; step: number; active?: number; label?: string }) {
   const render = (node: TreeNode) => {
     const children = node.children
       .map((id) => nodes[id])
@@ -490,7 +490,7 @@ export function ParseTree({ nodes, step, active }: { nodes: TreeNode[]; step: nu
     );
   };
   return (
-    <ul className="g-tree" aria-label={T('解析树')}>
+    <ul className="g-tree" aria-label={label ?? T('解析树')}>
       {render(nodes[0])}
     </ul>
   );

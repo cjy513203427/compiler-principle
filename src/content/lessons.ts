@@ -18,6 +18,8 @@ import { interprocLesson } from './interproc';
 import { attributeLesson } from './attribute';
 import { loopOptLesson, loopOptPresets } from './loopopt';
 import { preLesson, prePresets } from './pre';
+import { irFormsLesson, irFormsPresets } from './irforms';
+import { pdgLesson, pdgPresets } from './pdg';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -493,7 +495,7 @@ export const lessons: Lesson[] = [
       {
         title: T('IR 是编译阶段之间的接口'),
         body: T(
-          '表达式树适合表达结构，线性指令便于逐条执行和分析。真实编译器可能使用多种抽象层次的 IR；这里采用单一、无分支的教学格式，便于看到完整转换。',
+          '表达式树适合表达结构，线性指令便于逐条执行和分析。真实编译器往往从高到低用好几种 IR，一层层往下翻译；实验 28 会把本项目用到的几种排在一起对照。',
         ),
       },
     ],
@@ -949,6 +951,8 @@ export const lessons: Lesson[] = [
   loopOptLesson,
   preLesson,
   contextFreeLesson,
+  irFormsLesson,
+  pdgLesson,
 ];
 export const flowPresets = [
   {
@@ -1114,5 +1118,7 @@ export const presets = [
   ...loopOptPresets,
   ...prePresets,
   ...ssaOptPresets,
+  ...irFormsPresets,
+  ...pdgPresets,
 ];
 export const defaultOptions = { fold: true, propagate: true, dead: true, algebra: true };

@@ -41,6 +41,8 @@ import { schedulePresets } from './content/schedule';
 import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { irFormsPresets } from './content/irforms';
+import { pdgPresets } from './content/pdg';
 import { ssaOptPresets, SCCP_REFERENCE, SSA_OPT_REFERENCE, LOST_COPY_REFERENCE } from './content/ssaopt';
 import { codegenPresets, TILING_REFERENCE, SYSV_ABI_REFERENCE, INTEL_SDM_REFERENCE } from './content/codegen';
 import { CodegenSettingsFieldset } from './components/CodegenView';
@@ -123,6 +125,8 @@ const stageNames: Record<Stage, string> = {
   attribute: T('属性计算'),
   loopopt: T('强度削减与循环倒置'),
   pre: T('部分冗余消除与全局值编号'),
+  irforms: T('中间代码的层次与形态'),
+  pdg: T('程序依赖图'),
   contextfree: T('上下文无关文法'),
 };
 type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree';
@@ -268,11 +272,13 @@ export default function App() {
   const needsRedundancy = route === 'cse';
   const needsLoopOpt = route === 'loopopt';
   const needsPre = route === 'pre';
+  const needsIrForms = route === 'irforms';
+  const needsPdg = route === 'pdg';
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, irforms: needsIrForms, pdg: needsPdg, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsIrForms, needsPdg, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -323,7 +329,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -492,6 +498,10 @@ export default function App() {
               ? loopOptPresets[0].code
               : next === 'pre'
               ? prePresets[0].code
+              : next === 'irforms'
+              ? irFormsPresets[0].code
+              : next === 'pdg'
+              ? pdgPresets[0].code
               : next === 'ssaopt'
               ? ssaOptPresets[0].code
               : next === 'codegen'
@@ -1705,6 +1715,8 @@ export default function App() {
                   <p>{T('第 25 个实验于 2026-12-07 通过缓存脚本单页重读原书第 07 讲：循环优化中的归纳变量与强度折减（j = 2 * i 示例）和循环反转（while 改成 do…while）。取值区间证明、倒置条件和三版本执行对照是本项目的约定；同一次重读还给第 05 个实验补了代数化简、给第 08 个实验补了可达定义。')}</p>
                   <p>{T('第 26 个实验于 2026-12-08 从本地缓存重读原书第 07 讲：值编号的本地与全局两种（w、x、y、z 示例）、部分冗余消除（x + 4 示例）和代码提升。在没算过的入边上补算、拆分关键边、不让可能报错的计算越过输出，以及在 SSA 上沿支配树做值编号，是本项目的做法，未另找外部资料核对；没有实现懒惰代码移动和代码提升。')}</p>
                   <p>{T('第 27 个实验于 2026-12-08 从本地缓存重读原书第 03 讲的上下文无关文法一节：EBNF 与产生式、文法的四个组成部分、正则文法与上下文无关文法的关系、“上下文无关”的含义、最左推导与最右推导。原书说正则文法就是线性文法、并以 X -> aYb 为例，这里按通行定义改正为右线性或左线性文法；歧义按龙书第 2 版第 4.2 节补充，未另找外部资料核对。')}</p>
+                  <p>{T('第 28 个实验于 2026-12-08 从本地缓存重读原书第 06 讲：IR 按抽象层次分成 HIR、MIR、LIR（鲸书的分法），用于解释执行的 P-code，IR 的线性、树、DAG 与程序依赖图几种数据结构。语法树、三地址代码、字节码与 x86-64 汇编的四层对照，以及从树直接生成栈式字节码，是本项目的做法；三元式、四元式、逆波兰式与 DAG 的构造按通行写法补充，未另找外部资料核对。')}</p>
+                  <p>{T('第 29 个实验于 2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖与控制依赖、节点之海）和它列出的参考论文名 The Program Dependence Graph and its Use in Optimization。后支配、按后支配树计算控制依赖和程序切片按该论文与 Weiser 的程序切片的通行定义实现，未另找外部资料核对；节点按语句划分、只画先写后读的数据依赖、在虚拟机上核对切片，是本项目的做法。')}</p>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1848,7 +1860,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'irforms', 'pdg', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -1926,6 +1938,10 @@ function Home({
                               ? T('归纳变量 / 强度削减 / 循环倒置')
                               : item.id === 'pre'
                               ? T('补算 / 关键边 / 全局值编号')
+                              : item.id === 'irforms'
+                              ? T('HIR / MIR / LIR / 三元式 / DAG')
+                              : item.id === 'pdg'
+                              ? T('后支配 / 控制依赖 / 程序切片')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2117,7 +2133,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'pre' || lesson.id === 'contextfree'
+            lesson.id === 'pre' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
               : lesson.id === 'attribute' || lesson.id === 'loopopt'
               ? '2026-12-07'
@@ -2225,6 +2241,12 @@ function Reading({
         )}
         {lesson.id === 'contextfree' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 03 讲的上下文无关文法一节（EBNF 与产生式、文法的四个组成部分、正则文法是上下文无关文法的子集、为什么叫“上下文无关”、最左推导与最右推导）。原书把正则文法等同于线性文法，本实验按通行定义改为：正则文法是右线性或左线性文法，线性文法比它宽。歧义原书未讲，按龙书第 2 版第 4.2 节的通行定义补充，未另找外部资料核对；EBNF 的改写方式与解析树计数是本项目的做法。')}</small>
+        )}
+        {lesson.id === 'irforms' && (
+          <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 06 讲（IR 的用途与 HIR、MIR、LIR 三个层次、lower、P-code、IR 的呈现格式、线性结构、树、DAG、b = (2 + a) + a * 3 的冗余子树、foo 与 fun1 示例）。三元式、四元式和逆波兰式原书只在小结里点名，按通行写法补充；DAG 的构造方法按龙书第 2 版第 8.5 节的通行做法实现，未另找外部资料核对。')}</small>
+        )}
+        {lesson.id === 'pdg' && (
+          <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖和控制依赖、Java 与 JavaScript 编译器用类似的结构、节点之海）及其参考资料 The Program Dependence Graph and its Use in Optimization。后支配、沿后支配树计算控制依赖和程序切片按 Ferrante 等人与 Weiser 的通行定义实现，未另找外部资料核对；语句级节点和虚拟机核对是本项目的做法。')}</small>
         )}
         {lesson.id === 'pre' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 07 讲（值编号与全局值编号、w、x 的例子、部分冗余消除与 x + 4 的例子、代码提升）。在没算过的入边上补算、拆分关键边、可能报错的计算不越过输出和其他可能报错的指令，以及沿支配树、遇到回边就当作新值的值编号，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</small>

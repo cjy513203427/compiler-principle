@@ -16,6 +16,8 @@ import { schedulePresets } from './content/schedule';
 import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { irFormsPresets } from './content/irforms';
+import { pdgPresets } from './content/pdg';
 import { gcPresets } from './content/gc';
 import { ssaOptPresets } from './content/ssaopt';
 import { normalizeRegisterSettings, type RegisterSettings } from './compiler/regalloc';
@@ -64,6 +66,10 @@ export function readUrl(search: string) {
         ? loopOptPresets[0].code
         : route === 'pre'
         ? prePresets[0].code
+        : route === 'irforms'
+        ? irFormsPresets[0].code
+        : route === 'pdg'
+        ? pdgPresets[0].code
         : route === 'ssaopt'
         ? ssaOptPresets[0].code
         : route === 'codegen'

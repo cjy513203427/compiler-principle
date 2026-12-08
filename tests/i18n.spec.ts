@@ -28,6 +28,8 @@ const LABS = [
   'attribute',
   'loopopt',
   'pre',
+  'irforms',
+  'pdg',
   'contextfree',
 ];
 const NAMES = {

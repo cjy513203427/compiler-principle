@@ -25,9 +25,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'middle',
     title: T('程序表示与调用'),
     description: T(
-      '从分支和数据流走到 SSA，在 SSA 上做稀疏优化与复制合并，再看消除 φ 与专用函数调用栈，最后跨函数分析效果、传播常量与内联。',
+      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，最后跨函数分析效果、传播常量与内联。',
     ),
-    stages: ['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'functions', 'interproc'],
+    stages: ['irforms', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'interproc'],
   },
   {
     id: 'backend',
@@ -46,10 +46,10 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   semantic: { before: ['parse'], after: ['ir'] },
   ir: { before: ['semantic'], after: ['optimize', 'cfg'] },
   optimize: { before: ['ir'], after: ['vm', 'dataflow'] },
-  vm: { before: ['ir'], after: ['cfg', 'functions'] },
+  vm: { before: ['ir'], after: ['irforms', 'cfg', 'functions'] },
   cfg: { before: ['ir', 'vm'], after: ['dataflow', 'dominance'] },
   dataflow: { before: ['cfg'], after: ['cse', 'ssa', 'regalloc'] },
-  dominance: { before: ['cfg'], after: ['ssa', 'cse'] },
+  dominance: { before: ['cfg'], after: ['pdg', 'ssa', 'cse'] },
   automata: { before: ['lex'], after: ['minimize'] },
   grammar: { before: ['parse'], after: ['lr'] },
   lr: { before: ['grammar'], after: ['contextfree', 'attribute', 'semantic'] },
@@ -68,4 +68,6 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   loopopt: { before: ['cse', 'dataflow'], after: ['pre', 'regalloc', 'codegen'] },
   pre: { before: ['cse', 'ssa', 'outssa'], after: ['regalloc', 'ssaopt'] },
   contextfree: { before: ['lr', 'automata'], after: ['attribute', 'grammar'] },
+  irforms: { before: ['vm', 'ir'], after: ['cfg', 'codegen'] },
+  pdg: { before: ['dominance', 'dataflow'], after: ['ssa', 'schedule'] },
 };

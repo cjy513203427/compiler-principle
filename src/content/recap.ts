@@ -34,6 +34,8 @@ const picks: Record<Stage, string[]> = {
   attribute: ['Abstract syntax tree (AST)', 'Recursive descent', 'Semantic analysis', 'Symbol table', 'Type checking', 'Post-order traversal', 'Production', 'Reduce'],
   loopopt: ['Safe integer range', 'Jump', 'Bytecode', 'Conditional constant propagation', 'Dominance', 'Natural loop', 'Loop-invariant code motion'],
   contextfree: ['Extended Backus–Naur form (EBNF)', 'Regular expression (regex)', 'Nondeterministic finite automaton', 'Subset construction', 'Production', 'Start symbol', 'Rightmost derivation', 'Ambiguity'],
+  irforms: ['Abstract syntax tree (AST)', 'Three-address code', 'Temporary', 'Post-order traversal', 'Bytecode', 'Basic block', 'Value numbering', 'Assembly'],
+  pdg: ['Basic block', 'Successor', 'Control-flow graph (CFG)', 'Back edge', 'Reaching definitions', 'Dominance', 'Immediate dominator', 'Dominator tree'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],
 };
 

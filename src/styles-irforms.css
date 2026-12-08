@@ -1,0 +1,134 @@
+.irforms-view .irf-phases {
+  margin-bottom: 12px;
+}
+.irf-ladder {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.irf-ladder > * {
+  min-width: 0;
+}
+.irf-tree {
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.irf-tree:focus-visible,
+.irf-dag-scroll:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.irf-listing .code-row code {
+  white-space: pre-wrap;
+}
+.irf-empty {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.irf-table td,
+.irf-table th {
+  white-space: nowrap;
+}
+.irf-ref {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #fbe9cf;
+}
+.irf-dag-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.irf-dag-layout > * {
+  min-width: 0;
+}
+.irf-dag-scroll {
+  overflow: auto;
+  max-height: 480px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfaf7;
+}
+.irf-dag {
+  display: block;
+}
+.irf-edge {
+  stroke: #8f8676;
+  stroke-width: 1.4;
+}
+.irf-node rect {
+  fill: white;
+  stroke: #b9ab94;
+  stroke-width: 1.2;
+}
+.irf-node.op rect {
+  fill: #fdf4e6;
+}
+.irf-node.leaf rect {
+  fill: #eef4fb;
+  stroke: #9fb6cf;
+}
+.irf-node.const rect {
+  fill: #f1f6ea;
+  stroke: #a9c08d;
+}
+.irf-node.fresh rect {
+  stroke-dasharray: 4 3;
+}
+.irf-node.current rect {
+  stroke: #c26a1d;
+  stroke-width: 2.4;
+}
+.irf-node text {
+  font-family: var(--mono);
+  font-size: 12px;
+  fill: #2b2b2b;
+}
+.irf-node text.irf-names {
+  font-size: 11px;
+  fill: #6b5a43;
+  /* A halo in the background colour keeps the names readable where an edge crosses them. */
+  paint-order: stroke;
+  stroke: #fbfaf7;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.irf-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.irf-summary dt {
+  color: var(--muted);
+}
+.irf-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .irf-ladder {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .irf-dag-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .irf-ladder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .irf-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .irf-summary dd {
+    margin-bottom: 6px;
+  }
+}
+/* Narrow screens scroll the tables sideways instead of stacking header text one character per line. */
+.irforms-view .loopopt-table th {
+  white-space: nowrap;
+}

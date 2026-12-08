@@ -1,0 +1,186 @@
+.pdg-view .pdg-phases {
+  margin-bottom: 12px;
+}
+/* Narrow screens scroll the tables sideways instead of stacking header text one character per line. */
+.pdg-view .loopopt-table th {
+  white-space: nowrap;
+}
+.pdg-table td {
+  vertical-align: top;
+}
+.pdg-table td small {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.pdg-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pdg-table td.pdg-wrap {
+  min-width: 10em;
+  white-space: normal;
+}
+.pdg-table tr.pdg-dropped td {
+  color: var(--muted);
+}
+.pdg-table tr.pdg-dropped code {
+  text-decoration: line-through;
+  text-decoration-color: #b9ab94;
+}
+.pdg-table tr.pdg-kept td:first-child {
+  box-shadow: inset 3px 0 0 #c26a1d;
+}
+.pdg-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.pdg-facts dt,
+.pdg-summary dt {
+  color: var(--muted);
+}
+.pdg-facts dd,
+.pdg-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pdg-walk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.pdg-walk li {
+  padding: 3px 8px;
+  border: 1px solid #e2b98d;
+  border-radius: 6px;
+  background: #fdf4e6;
+}
+.pdg-walk li:not(:last-child)::after {
+  content: ' ↑';
+  color: var(--muted);
+}
+.pdg-walk li.stop {
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.pdg-graph-scroll {
+  overflow: auto;
+  max-height: 560px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfaf7;
+}
+.pdg-graph-scroll:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.pdg-graph {
+  display: block;
+}
+.pdg-node rect {
+  fill: white;
+  stroke: #b9ab94;
+  stroke-width: 1.2;
+}
+.pdg-node.if rect,
+.pdg-node.while rect {
+  fill: #fdf4e6;
+}
+.pdg-node.print rect {
+  fill: #eef4fb;
+  stroke: #9fb6cf;
+}
+.pdg-node.entry rect {
+  fill: #f1f6ea;
+  stroke: #a9c08d;
+}
+.pdg-node.kept rect {
+  stroke: #8f6a3f;
+  stroke-width: 1.8;
+}
+.pdg-node.criterion rect {
+  stroke: #c26a1d;
+  stroke-width: 2.8;
+}
+.pdg-node.off {
+  opacity: 0.35;
+}
+.pdg-node text {
+  font-family: var(--mono);
+  font-size: 12px;
+  fill: #2b2b2b;
+}
+.pdg-control path {
+  fill: none;
+  stroke: #6f6658;
+  stroke-width: 1.4;
+}
+.pdg-data path {
+  fill: none;
+  stroke: #c26a1d;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+}
+.pdg-control text {
+  font-family: var(--mono);
+  font-size: 10px;
+  fill: #6b5a43;
+  /* A halo in the background colour keeps labels readable where they cross a line. */
+  paint-order: stroke;
+  stroke: #fbfaf7;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.pdg-node text.pdg-writes {
+  font-size: 11px;
+  fill: #b05a12;
+}
+.pdg-control.off,
+.pdg-data.off {
+  opacity: 0.18;
+}
+.pdg-slice-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.pdg-slice-layout > * {
+  min-width: 0;
+}
+.pdg-listing .code-row code {
+  white-space: pre-wrap;
+}
+.pdg-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.pdg-summary ul {
+  margin: 0;
+  padding-left: 18px;
+}
+@media (max-width: 1100px) {
+  .pdg-slice-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .pdg-facts,
+  .pdg-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pdg-summary dd {
+    margin-bottom: 6px;
+  }
+}
