@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { compile, type Instruction } from './index';
-import { analyzeConstants, analyzeLiveness, joinFact, sameFact } from './dataflow';
+import { analyzeConstants, analyzeLiveness, analyzeReachingDefinitions, joinFact, referencedVariables, sameFact } from './dataflow';
+import { evaluateBinary } from './operations';
 import { optimizeControlFlow } from './global-optimizer';
 import { instructionText } from './ir';
-import { defaultOptions, dataflowPresets, flowPresets } from '../content/lessons';
+import { defaultOptions, dataflowPresets, flowPresets, presets } from '../content/lessons';
 const run = (code: string) => compile(code, defaultOptions);
 const printFact = (result: ReturnType<typeof run>, name: string) => {
   const index = result.ir!.map((i) => i.op === 'print').lastIndexOf(true);
@@ -140,13 +141,14 @@ describe('global transformations and liveness', () => {
     expect(Object.values(live.output).some((values) => values.includes('v0_value'))).toBe(true);
   });
   it('preserves calculated behavior under every option combination for generated nested programs', () => {
-    for (let flags = 0; flags < 8; flags++)
+    for (let flags = 0; flags < 16; flags++)
       for (let limit = 0; limit <= 5; limit++) {
         const source = `int i = 0; int sum = 0; while (i < ${limit}) { if (i < 2) { sum = sum + 10; } else { sum = sum + i; } i = i + 1; } print(sum); print(i);`;
         const result = compile(source, {
           fold: !!(flags & 1),
           propagate: !!(flags & 2),
           dead: !!(flags & 4),
+          algebra: !!(flags & 8),
         });
         const expected = [
           Array.from({ length: limit }, (_, i) => (i < 2 ? 10 : i)).reduce((sum, x) => sum + x, 0),
@@ -196,5 +198,80 @@ describe('global transformations and liveness', () => {
     expect(live.input.B0).toEqual(['v0_x']);
     expect(live.output.B0).toEqual(['v0_x']);
     expect(live.input.Exit).toEqual([]);
+  });
+});
+
+/** Runs the IR directly and reports, for every executed read, the index of the write it saw. */
+function observedReads(code: Instruction[], limit = 3000) {
+  const labels = new Map(code.flatMap((instruction, index) => (instruction.op === 'label' ? [[instruction.name, index] as const] : [])));
+  const values = new Map<string, number | boolean>();
+  const writer = new Map<string, number>();
+  const reads: { index: number; variable: string; writer: number }[] = [];
+  const value = (operand: { kind: 'constant'; value: number | boolean } | { kind: 'ref'; name: string }) =>
+    operand.kind === 'constant' ? operand.value : values.get(operand.name)!;
+  let pc = 0;
+  for (let steps = 0; pc < code.length && steps < limit; steps++) {
+    const instruction = code[pc];
+    for (const variable of new Set(referencedVariables(instruction)))
+      reads.push({ index: pc, variable, writer: writer.get(variable)! });
+    try {
+      if (instruction.op === 'move') values.set(instruction.dest, value(instruction.value));
+      else if (instruction.op === 'binary')
+        values.set(instruction.dest, evaluateBinary(instruction.operator, value(instruction.left), value(instruction.right)));
+    } catch {
+      break; // a run-time error ends the program, as in the VM
+    }
+    if ('dest' in instruction) writer.set(instruction.dest, pc);
+    if (instruction.op === 'jump') pc = labels.get(instruction.target)!;
+    else if (instruction.op === 'branch' && value(instruction.condition) === false) pc = labels.get(instruction.target)!;
+    else pc++;
+  }
+  return reads;
+}
+
+describe('reaching definitions', () => {
+  it('names the assignments each read may see, and the one that permits constant propagation', () => {
+    const result = run(dataflowPresets.find((preset) => preset.id === 'reaching-defs')!.code);
+    const reaching = result.reaching!;
+    expect(reaching.converged).toBe(true);
+    const at = (variable: string, line: string) => {
+      const index = result.ir!.findIndex((instruction) => instructionText(instruction) === line);
+      const use = reaching.uses.find((item) => item.index === index && item.variable === variable)!;
+      return use.definitions.map((id) => instructionText(result.ir![reaching.definitions.find((d) => d.id === id)!.index]));
+    };
+    expect(at('v0_x', 'print v0_x')).toEqual(['v0_x = 1', 'v0_x = 2']);
+    expect(at('v0_x', 't3 = v0_x + v1_y')).toEqual(['v0_x = 1', 'v0_x = 2']);
+    expect(at('v1_y', 't3 = v0_x + v1_y')).toEqual(['v1_y = 5']);
+    expect(at('v2_n', 't0 = v2_n < 3')).toEqual(['v2_n = 0', 'v2_n = t2']);
+    // GEN keeps the last write of a block; KILL holds the other writes of the same variables.
+    const entry = reaching.graph.blocks[0].id;
+    expect(reaching.gen[entry]).toEqual(['d0', 'd1', 'd2']);
+    expect(reaching.kill[entry].map((id) => reaching.definitions.find((d) => d.id === id)!.variable)).toEqual(['v0_x', 'v2_n']);
+  });
+  it('lets a later assignment in the same block hide an earlier one', () => {
+    const result = run('int x = 1; x = 2; print(x);');
+    const use = result.reaching!.uses.find((item) => item.variable === 'v0_x')!;
+    expect(use.definitions).toEqual(['d1']);
+    expect(result.reaching!.gen.B0).toEqual(['d1']);
+    expect(analyzeReachingDefinitions(result.ir!)).toEqual(result.reaching);
+  });
+  it('never misses the write a run actually reads, for every preset and generated loop', () => {
+    const sources = [
+      ...presets.map((preset) => preset.code),
+      ...[0, 1, 2, 4].map((limit) => `int i = 0; int sum = 0; while (i < ${limit}) { if (i < 2) { sum = sum + 10; } else { sum = sum + i; } i = i + 1; } print(sum); print(i);`),
+    ];
+    let checked = 0;
+    for (const source of sources) {
+      const result = run(source);
+      if (!result.ir || !result.reaching) continue;
+      const { reaching } = result;
+      const definitionAt = new Map(reaching.definitions.map((definition) => [definition.index, definition.id]));
+      for (const read of observedReads(result.ir)) {
+        const use = reaching.uses.find((item) => item.index === read.index && item.variable === read.variable)!;
+        expect(use.definitions, `${source}: #${read.index} ${read.variable}`).toContain(definitionAt.get(read.writer));
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
   });
 });

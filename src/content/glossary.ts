@@ -59,8 +59,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'optimize', step: 1, term: T('优化'), english: 'Optimization', definition: T('在不改变可观察行为的前提下改写代码，让它少做事。') },
   { lab: 'optimize', step: 1, term: T('可观察行为'), english: 'Observable behavior', definition: T('程序在外面看得到的效果：输出了什么、按什么顺序，以及会不会报错、在哪里报错。') },
   { lab: 'optimize', step: 2, term: T('常量传播'), english: 'Constant propagation', definition: T('把已知的常数值直接代进用到它的地方。') },
+  { lab: 'optimize', step: 4, term: T('代数化简'), english: 'Algebraic simplification', definition: T('按 x * 1 = x、x - x = 0 这类代数恒等式改写运算；恒等式必须对每个可能的值都成立，所以 x / x 不能化成 1。') },
   { lab: 'optimize', step: 3, term: T('常量折叠'), english: 'Constant folding', definition: T('在编译时就把常数运算算好，比如把 2 * 3 写成 6。') },
-  { lab: 'optimize', step: 5, term: T('无用代码删除'), english: 'Dead code elimination', definition: T('删掉结果没人读、删了也不影响可观察行为的指令；可能报错的运算要保留。') },
+  { lab: 'optimize', step: 6, term: T('无用代码删除'), english: 'Dead code elimination', definition: T('删掉结果没人读、删了也不影响可观察行为的指令；可能报错的运算要保留。') },
 
   { lab: 'vm', step: 1, term: T('虚拟机'), english: 'Virtual machine (VM)', definition: T('用程序模拟出来的一台计算机，有自己的一套指令。') },
   { lab: 'vm', step: 1, term: T('字节码'), english: 'Bytecode', definition: T('虚拟机执行的指令。') },
@@ -86,6 +87,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'dataflow', step: 6, term: T('活跃'), english: 'Live', definition: T('变量当前的值以后还可能被读到，它就是活跃的。') },
   { lab: 'dataflow', step: 6, term: T('前向分析'), english: 'Forward analysis', definition: T('顺着执行方向推算的分析，比如常量传播。') },
   { lab: 'dataflow', step: 6, term: T('后向分析'), english: 'Backward analysis', definition: T('从程序末尾往前推算的分析，比如活跃变量分析。') },
+  { lab: 'dataflow', step: 7, term: T('可达定义'), english: 'Reaching definitions', definition: T('某处读变量时，哪些赋值写下的值可能还在：从这条赋值出发，至少有一条路走到这里，途中没有再给同一个变量赋值。') },
 
   { lab: 'dominance', step: 2, term: T('支配'), english: 'Dominance', definition: T('从入口到 B 的每一条路径都经过 A，就说 A 支配 B。') },
   { lab: 'dominance', step: 4, term: T('直接支配者'), english: 'Immediate dominator', definition: T('除了自己以外，离一个块最近的支配者。') },
@@ -223,4 +225,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'attribute', step: 7, term: T('语法制导翻译'), english: 'Syntax-directed translation (SDT)', definition: T('在解析的同时执行附在产生式上的规则或动作，用来算属性、填符号表或生成中间代码。') },
   { lab: 'attribute', step: 7, term: T('S 属性文法'), english: 'S-attributed grammar', definition: T('只有综合属性的属性文法；LR 每次规约时就能把属性算出来。') },
   { lab: 'attribute', step: 7, term: T('L 属性文法'), english: 'L-attributed grammar', definition: T('继承属性只用父节点的继承属性和左边兄弟的属性；从左往右一遍就能算完。') },
+  { lab: 'loopopt', step: 2, term: T('归纳变量'), english: 'Induction variable', definition: T('在循环里每轮按固定步长变化的变量，比如 i = i + 1 里的 i，以及由它乘常数得到的 2 * i。') },
+  { lab: 'loopopt', step: 3, term: T('强度削减'), english: 'Strength reduction', definition: T('把较贵的运算换成较便宜的，比如把循环里每轮的 2 * i 换成每轮加 2；原书叫强度折减。') },
+  { lab: 'loopopt', step: 5, term: T('循环倒置'), english: 'Loop inversion', definition: T('把 while 循环改成先检查一次、再在末尾检查是否跳回的 do…while 形状，每轮少执行一次跳转；原书叫循环反转。') },
+  { lab: 'pre', step: 2, term: T('部分冗余消除'), english: 'Partial redundancy elimination (PRE)', definition: T('把只在部分路径上算过的计算补到没算过的路径上，让汇合处的那次变成每条路径都算过、可以直接复用的重复。') },
+  { lab: 'pre', step: 5, term: T('全局值编号'), english: 'Global value numbering (GVN)', definition: T('在整个函数里做的值编号：通常在 SSA 上沿支配树查表，复用支配当前位置、值相同的计算。') },
 ];

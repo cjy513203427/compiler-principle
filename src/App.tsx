@@ -39,6 +39,8 @@ import { FunctionsView } from './components/FunctionsView';
 import { regallocPresets, REGALLOC_REFERENCE } from './content/regalloc';
 import { schedulePresets } from './content/schedule';
 import { redundancyPresets } from './content/redundancy';
+import { loopOptPresets } from './content/loopopt';
+import { prePresets } from './content/pre';
 import { ssaOptPresets, SCCP_REFERENCE, SSA_OPT_REFERENCE, LOST_COPY_REFERENCE } from './content/ssaopt';
 import { codegenPresets, TILING_REFERENCE, SYSV_ABI_REFERENCE, INTEL_SDM_REFERENCE } from './content/codegen';
 import { CodegenSettingsFieldset } from './components/CodegenView';
@@ -116,6 +118,8 @@ const stageNames: Record<Stage, string> = {
   codegen: T('指令选择与代码生成'),
   interproc: T('跨过程分析与内联'),
   attribute: T('属性计算'),
+  loopopt: T('强度削减与循环倒置'),
+  pre: T('部分冗余消除与全局值编号'),
 };
 type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute';
 // Rules and grammar labs keep their own input instead of a Mini C program.
@@ -248,11 +252,13 @@ export default function App() {
   const allocationSettings = usesRegisters ? registers : undefined;
   const needsSchedule = route === 'schedule';
   const needsRedundancy = route === 'cse';
+  const needsLoopOpt = route === 'loopopt';
+  const needsPre = route === 'pre';
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -299,7 +305,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -463,6 +469,10 @@ export default function App() {
               ? schedulePresets[0].code
               : next === 'cse'
               ? redundancyPresets[0].code
+              : next === 'loopopt'
+              ? loopOptPresets[0].code
+              : next === 'pre'
+              ? prePresets[0].code
               : next === 'ssaopt'
               ? ssaOptPresets[0].code
               : next === 'codegen'
@@ -479,7 +489,7 @@ export default function App() {
     setDraft(nextSource === base ? pendingDraft : nextSource);
     const nextOptions =
       next === 'vm' && route !== 'optimize'
-        ? { fold: false, propagate: false, dead: false }
+        ? { fold: false, propagate: false, dead: false, algebra: false }
         : options;
     setOptions(nextOptions);
     setRoute(next);
@@ -1017,12 +1027,13 @@ export default function App() {
                               { key: 'fold', label: T('常量折叠') },
                               { key: 'propagate', label: T('常量传播') },
                               { key: 'dead', label: T('清理无用写入') },
+                              { key: 'algebra', label: T('代数化简') },
                             ] as const
                           ).map((option) => (
                             <label key={option.key}>
                               <input
                                 type="checkbox"
-                                checked={options[option.key]}
+                                checked={!!options[option.key]}
                                 onChange={() => changeOptions(option.key)}
                               />
                               {option.label}
@@ -1187,7 +1198,7 @@ export default function App() {
                           )
                         ) : (
                           <ResultView
-                            key={`${lesson.id}:${source}:${usesRegisters ? `${registers.count}${registers.algorithm}` : ''}:${generation ? `${generation.pool}${generation.input}${+options.fold}${+options.propagate}${+options.dead}` : ''}`}
+                            key={`${lesson.id}:${source}:${usesRegisters ? `${registers.count}${registers.algorithm}` : ''}:${generation ? `${generation.pool}${generation.input}${+options.fold}${+options.propagate}${+options.dead}${+!!options.algebra}` : ''}`}
                             stage={lesson.id}
                             result={result}
                             source={source}
@@ -1658,6 +1669,8 @@ export default function App() {
                   <a href={INTERPROC_REFERENCE} target="_blank" rel="noreferrer">Cornell CS 6120 · Interprocedural Analysis ↗</a>
                   <a href={IPSCCP_REFERENCE} target="_blank" rel="noreferrer">LLVM · Interprocedural SCCP ↗</a>
                   <p>{T('第 24 个实验于 2026-12-07 通过缓存脚本单页重读原书第 04 讲的属性计算一节：S 属性与 I 属性、带标注的 AST、value 的属性文法和语法制导翻译。规则写法沿用原书示例，树用第 12 个实验的 SLR(1) 解析建出；S / L 属性文法、依赖图与拓扑排序按龙书第 2 版第 5 章的通行定义实现，未另找外部资料核对。')}</p>
+                  <p>{T('第 25 个实验于 2026-12-07 通过缓存脚本单页重读原书第 07 讲：循环优化中的归纳变量与强度折减（j = 2 * i 示例）和循环反转（while 改成 do…while）。取值区间证明、倒置条件和三版本执行对照是本项目的约定；同一次重读还给第 05 个实验补了代数化简、给第 08 个实验补了可达定义。')}</p>
+                  <p>{T('第 26 个实验于 2026-12-08 从本地缓存重读原书第 07 讲：值编号的本地与全局两种（w、x、y、z 示例）、部分冗余消除（x + 4 示例）和代码提升。在没算过的入边上补算、拆分关键边、不让可能报错的计算越过输出，以及在 SSA 上沿支配树做值编号，是本项目的做法，未另找外部资料核对；没有实现懒惰代码移动和代码提升。')}</p>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1801,7 +1814,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -1875,6 +1888,10 @@ function Home({
                               ? T('NFA / 子集构造 / 最长匹配')
                               : item.id === 'cse'
                               ? T('可用表达式 / 复用 / 循环外提')
+                              : item.id === 'loopopt'
+                              ? T('归纳变量 / 强度削减 / 循环倒置')
+                              : item.id === 'pre'
+                              ? T('补算 / 关键边 / 全局值编号')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2064,7 +2081,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'attribute'
+            lesson.id === 'pre'
+              ? '2026-12-08'
+              : lesson.id === 'attribute' || lesson.id === 'loopopt'
               ? '2026-12-07'
               : ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id)
                 ? '2026-11-18'
@@ -2164,6 +2183,12 @@ function Reading({
         )}
         {lesson.id === 'cse' && (
           <small>{T('概念来源：2026-11-22 通过缓存脚本单页重读原书第 07 讲（公共子表达式消除、值编号、可用表达式分析、循环不变代码外提）；异常安全的外提条件是本项目的约定。')}</small>
+        )}
+        {lesson.id === 'loopopt' && (
+          <small>{T('概念来源：2026-12-07 通过缓存脚本单页重读原书第 07 讲的循环优化部分（归纳变量与强度折减、j = 2 * i 示例、循环反转）。基本归纳变量的判定、取值区间的不越界证明和只在条件以一次比较结束时倒置，是本项目为保持输出与错误一致而定的约定，未另找外部资料核对。')}</small>
+        )}
+        {lesson.id === 'pre' && (
+          <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 07 讲（值编号与全局值编号、w、x 的例子、部分冗余消除与 x + 4 的例子、代码提升）。在没算过的入边上补算、拆分关键边、可能报错的计算不越过输出和其他可能报错的指令，以及沿支配树、遇到回边就当作新值的值编号，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</small>
         )}
         {lesson.id === 'gc' && (
           <small>{T('概念来源：2026-11-22 通过缓存脚本单页读取原书第 32 讲（可达性、标记-清除、标记-整理、停止-拷贝、引用计数与 Python 循环检测、三色标记）；堆模型为本项目的教学简化。')}</small>

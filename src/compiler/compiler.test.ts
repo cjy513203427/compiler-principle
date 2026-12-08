@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { compile, tokenize, parse, children, type AstNode } from './index';
+import { compile, tokenize, parse, children, type AstNode, type OptimizationOptions } from './index';
 import { instructionText } from './ir';
 import { presets, defaultOptions } from '../content/lessons';
 
 const noOptimization = { fold: false, propagate: false, dead: false };
-const run = (source: string, options = defaultOptions) => compile(source, options);
+const run = (source: string, options: OptimizationOptions = defaultOptions) => compile(source, options);
 describe('scanner and parser', () => {
   it('uses longest match and only then classifies keywords', () => {
     const { tokens } = tokenize('int integer = 123; // int x\nprint(integer);');
@@ -133,9 +133,9 @@ describe('IR, optimization and runtime', () => {
     expect(result.execution?.steps[3].stack).toEqual([7]);
     expect(result.execution?.steps[2].stack).toEqual([10, 3]); // snapshots are independent
   });
-  it('agrees with independently calculated results under all eight option combinations', () => {
-    for (let flags = 0; flags < 8; flags++) {
-      const options = { fold: !!(flags & 1), propagate: !!(flags & 2), dead: !!(flags & 4) };
+  it('agrees with independently calculated results under all sixteen option combinations', () => {
+    for (let flags = 0; flags < 16; flags++) {
+      const options = { fold: !!(flags & 1), propagate: !!(flags & 2), dead: !!(flags & 4), algebra: !!(flags & 8) };
       for (let a = -6; a <= 6; a++) {
         const b = a + 9;
         const c = 3;

@@ -16,6 +16,8 @@ import { ssaOptLesson, ssaOptPresets } from './ssaopt';
 import { codegenLesson } from './codegen';
 import { interprocLesson } from './interproc';
 import { attributeLesson } from './attribute';
+import { loopOptLesson, loopOptPresets } from './loopopt';
+import { preLesson, prePresets } from './pre';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
 export const CONTROL_FLOW_REFERENCE =
@@ -518,7 +520,7 @@ export const lessons: Lesson[] = [
     english: 'Optimization passes',
     question: T('少算几步，结果还能一样吗？'),
     intro: T(
-      '让程序少做些事，但输出和报错必须一模一样。三个开关可以分别打开：常量传播（把已知的值直接代进去）、常量折叠（提前算好常数运算）和清理无用写入（删掉没人读的结果）。比较改写前后的指令，再把两版程序都实际运行，核对输出。',
+      '让程序少做些事，但输出和报错必须一模一样。四个开关可以分别打开：常量传播（把已知的值直接代进去）、常量折叠（提前算好常数运算）、代数化简（按 x * 1 = x 这类恒等式改写）和清理无用写入（删掉没人读的结果）。比较改写前后的指令，再把两版程序都实际运行，核对输出。',
     ),
     chapter: '07',
     minutes: 12,
@@ -545,6 +547,14 @@ export const lessons: Lesson[] = [
           '2 * 3 两边都是常数，结果在编译时就能确定，不必等到运行时再算，直接写成 6，这叫常量折叠（Constant folding）。传播和折叠会接力：t0 变成常数 6 以后，又能传播给用到 t0 的地方，引出新的折叠。页面把这两步放在同一栏里。',
         ),
         example: T('v0_a = 2\nt0 = v0_a * 3\nv1_b = t0\nt1 = v1_b + 1\n\n传播并折叠后：\nt0 = 6\nv1_b = 6\nt1 = 7'),
+        exampleLanguage: 'text',
+      },
+      {
+        title: T('代数化简：不知道 x 也能少算一步'),
+        body: T(
+          '常量折叠要求两边都是常数。有些运算只有一边是常数，结果也已经确定：x * 1 就是 x，x + 0 就是 x，x * 0 一定是 0，x - x 一定是 0。按这类代数恒等式改写，叫代数化简（Algebraic simplification）。条件是对 x 的每一个可能的值都成立，包括让原程序报错的值：x / x 看起来是 1，可 x 为 0 时原程序会报除零错误，所以不能化简；0 / x 也一样。',
+        ),
+        example: T('t0 = v0_x * 1     →  t0 = v0_x\nt1 = v0_x - v0_x  →  t1 = 0\nt2 = v0_x / v0_x  保留：v0_x 可能为 0'),
         exampleLanguage: 'text',
       },
       {
@@ -580,6 +590,12 @@ export const lessons: Lesson[] = [
         ),
       },
       {
+        title: T('化简出常量，分支也跟着简化'),
+        body: T(
+          '传播会给化简创造机会：已知 one 是 1，x * one 先变成 x * 1，再化简成 x。化简也会反过来帮助传播：x - x 化成 0 以后，if (x - x == 0) 的条件就成了常量，不会走的分支可以删掉。有分支的程序里，这时要再做一次数据流分析，页面会说明一共做了几轮。',
+        ),
+      },
+      {
         title: T('从可观察行为反向看'),
         body: T(
           '清理从 print 和可能报错的算术操作出发，逆向追踪它们需要哪些值。若一个复制操作写入的值以后不再使用，就可以删除；如果它的输入仍被需要，则保留依赖。',
@@ -593,10 +609,10 @@ export const lessons: Lesson[] = [
       },
     ],
     misconception: T(
-      '指令更少并不等于实测运行更快。本页统计指令条数，没有进行 CPU 性能测试。',
+      '指令更少并不等于实测运行更快。本页统计指令条数，没有进行 CPU 性能测试。另一个误解是“数学上相等就能互换”：x / x 在数学上等于 1，可 x 为 0 时原程序会报错。化简必须对每一个可能的值都成立。',
     ),
     limit: T(
-      '支持直线代码与基于 CFG 的常量传播、分支简化和活跃性清理；没有 SSA、范围分析、浮点重排、CSE 或循环展开。',
+      '支持直线代码与基于 CFG 的常量传播、分支简化和活跃性清理；没有 SSA、范围分析、浮点重排、CSE 或循环展开。代数化简只用单条指令内的恒等式（x + 0、x - 0、x * 1、x / 1、x * 0、x - x，以及 x 和自己比较），不做重组：把 (x + 5) - 3 改成 x + 2，x 很大时原程序在 x + 5 处就超出安全整数范围，改写后却不报错。',
     ),
     challenge: T(
       '关闭常量传播后，为什么有些折叠消失了？再试试 int unused = 1 / 0;，解释它为何必须保留。',
@@ -863,6 +879,14 @@ export const lessons: Lesson[] = [
         example: T('int i = 0;\nwhile (i < 3) { i = i + 1; }\nprint(i);\n\n循环头入口：i 活跃（条件和 print 都要读它）'),
         exampleLanguage: 'text',
       },
+      {
+        title: T('顺着问：这个值是哪条赋值写的？'),
+        body: T(
+          '每条赋值叫一个定义（Definition）。在某处读 x，读到的值是哪条赋值写的？从某个定义出发，只要有一条路能走到这里、途中没有再给 x 赋值，就说这个定义能到达这里，这叫可达定义（Reaching definitions）。它和常量传播一样顺着执行方向推，是前向分析；合并时又和活跃变量一样取并集：任一条路带来，就算到达。块里最后写下的定义记作 GEN，被块里的赋值盖掉的同名旧定义记作 KILL，于是 OUT = GEN ∪ (IN − KILL)。读 x 时只有一条定义到达、而且写的是常数，就可以做常量传播；有两条以上，读到哪个值要看运行时走哪条路。',
+        ),
+        example: T('d0: x = 1\nif (…) { d1: x = 2 }\nprint(x)   // d0、d1 都可能到达\n\n常量传播：前向，按 ⊥ / 常数 / ⊤ 合并\n活跃变量：后向，取并集\n可达定义：前向，取并集'),
+        exampleLanguage: 'text',
+      },
     ],
     note: [
       {
@@ -888,7 +912,7 @@ export const lessons: Lesson[] = [
       '循环实际跑完后 i 等于 2，不代表常量分析一定能证明它等于 2。这里的分析只记“确定的常数”或“确定不了”，不追踪取值范围或循环次数；⊤ 是保守结论，不是计算错误。',
     ),
     limit: T(
-      '可变变量上的稠密条件常量传播与活跃性分析；不是 LLVM 的稀疏 SSA 实现。最多 200 轮，未收敛则保留原始 IR。中间回放最多记录 240 次处理，最后一步仍展示完整结果。没有范围分析、SSA 或通用等价证明。',
+      '可变变量上的稠密条件常量传播、活跃性分析与可达定义；不是 LLVM 的稀疏 SSA 实现。可达定义只用来展示每处读取可能来自哪些赋值，不参与改写。最多 200 轮，未收敛则保留原始 IR。中间回放最多记录 240 次处理，最后一步仍展示完整结果。没有范围分析、SSA 或通用等价证明。',
     ),
     challenge: T(
       '运行“两条路径相同常量”，找到汇合后的 value。把 else 中的 7 改成 9，解释静态事实为什么变成 ⊤，而本次实际输出仍可能是 7。',
@@ -921,6 +945,8 @@ export const lessons: Lesson[] = [
   codegenLesson,
   interprocLesson,
   attributeLesson,
+  loopOptLesson,
+  preLesson,
 ];
 export const flowPresets = [
   {
@@ -995,6 +1021,12 @@ export const dataflowPresets = [
     code: 'int value = 7;\nint dead = 99;\nint i = 0;\nwhile (i < 2) {\n  if (i == 1) {\n    print(value);\n  }\n  i = i + 1;\n}',
     prediction: T('关闭常量传播后，value 的写入还能删除吗？dead 与 i 呢？'),
   },
+  {
+    id: 'reaching-defs',
+    label: T('数据流 · 这个 x 是哪条赋值写的'),
+    code: 'int x = 1;\nint y = 5;\nint n = 0;\nwhile (n < 3) {\n  if (n < 1) {\n    x = 2;\n  }\n  print(x);\n  n = n + 1;\n}\nprint(x + y);',
+    prediction: T('最后的 x + y 里，x 可能来自哪几条赋值？y 呢？哪一个能做常量传播？'),
+  },
 ];
 export const presets = [
   {
@@ -1057,6 +1089,18 @@ export const presets = [
     code: 'int unused = 1 / 0;\nprint(42);',
     prediction: T('变量未被使用，除零指令能直接删掉吗？'),
   },
+  {
+    id: 'algebra',
+    label: T('代数化简 · 不知道 x 也能化简'),
+    code: 'int x = 1;\nint i = 0;\nwhile (i < 3) {\n  x = x * 2;\n  i = i + 1;\n}\nint a = x * 1;\nint b = a + 0;\nif (b - b == 0) {\n  print(b);\n} else {\n  print(0 - b);\n}',
+    prediction: T('循环结束后，x 不是编译时能确定的常数。x * 1、a + 0、b - b 还能化简吗？else 分支会怎样？'),
+  },
+  {
+    id: 'algebra-trap',
+    label: T('代数化简 · x / x 不能写成 1'),
+    code: 'int x = 3;\nint i = 0;\nwhile (i < 3) {\n  x = x - 1;\n  i = i + 1;\n}\nprint(x / x);',
+    prediction: T('循环结束后 x 等于 0。数学上 x / x 等于 1，优化器能把它写成 1 吗？'),
+  },
   ...flowPresets,
   ...dataflowPresets,
   ...dominancePresets,
@@ -1065,6 +1109,8 @@ export const presets = [
   ...regallocPresets,
   ...schedulePresets,
   ...redundancyPresets,
+  ...loopOptPresets,
+  ...prePresets,
   ...ssaOptPresets,
 ];
-export const defaultOptions = { fold: true, propagate: true, dead: true };
+export const defaultOptions = { fold: true, propagate: true, dead: true, algebra: true };

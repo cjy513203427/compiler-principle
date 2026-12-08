@@ -18,6 +18,8 @@ import { OutSsaView } from './OutSsaView';
 import { RegallocView } from './RegallocView';
 import { ScheduleView } from './ScheduleView';
 import { RedundancyView } from './RedundancyView';
+import { LoopOptView } from './LoopOptView';
+import { PreView } from './PreView';
 import { SsaOptView } from './SsaOptView';
 import { CodegenView } from './CodegenView';
 import type { OptimizationOptions } from '../compiler/model';
@@ -67,6 +69,10 @@ export function traceLength(result: Compilation, stage: Stage): number {
       return result.schedule?.frames.length || 0;
     case 'cse':
       return result.redundancy?.frames.length || 0;
+    case 'loopopt':
+      return result.loopopt?.frames.length || 0;
+    case 'pre':
+      return result.pre?.frames.length || 0;
     case 'ssaopt':
       return result.ssaopt?.frames.length || 0;
     case 'codegen':
@@ -119,6 +125,10 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
       return result.schedule?.frames[step]?.message || '';
     case 'cse':
       return result.redundancy?.frames[step]?.message || '';
+    case 'loopopt':
+      return result.loopopt?.frames[step]?.message || '';
+    case 'pre':
+      return result.pre?.frames[step]?.message || '';
     case 'ssaopt':
       return result.ssaopt?.frames[step]?.message || '';
     case 'codegen':
@@ -631,6 +641,8 @@ export function ResultView({
   if (stage === 'regalloc') return <RegallocView result={result} step={step} />;
   if (stage === 'schedule') return <ScheduleView result={result} step={step} />;
   if (stage === 'cse') return <RedundancyView result={result} step={step} />;
+  if (stage === 'loopopt') return <LoopOptView result={result} step={step} />;
+  if (stage === 'pre') return <PreView result={result} step={step} />;
   if (stage === 'ssaopt') return <SsaOptView result={result} step={step} />;
   if (stage === 'codegen') return <CodegenView result={result} step={step} />;
   if (stage === 'dataflow')

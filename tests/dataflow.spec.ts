@@ -78,3 +78,20 @@ test('proven unreachable arithmetic is removed while selected traps retain obser
   await expect(final).toContainText('/ 0');
   await expect(page.locator('.equivalence')).toContainText('两版程序的输出与错误一致');
 });
+test('reaching definitions name the assignments a read may see and follow the block picker', async ({ page }) => {
+  await page.goto('/?lab=dataflow');
+  await page.getByLabel('选择一个观察角度').selectOption('reaching-defs');
+  await page.getByRole('button', { name: '看最终结果' }).click();
+  const reaching = page.locator('.dataflow-reaching');
+  await reaching.locator('summary').click();
+  await expect(reaching).toContainText('OUT[B] = GEN[B] ∪ (IN[B] − KILL[B])');
+  const uses = reaching.locator('.dataflow-uses li');
+  // The final block reads x and y: x may come from two assignments, y only from the constant 5.
+  await expect(uses.filter({ hasText: '读 v0_x' })).toContainText('d0（#0 v0_x = 1）、d5（#8 v0_x = 2）');
+  await expect(uses.filter({ hasText: '读 v0_x' })).toContainText('2 条定义都可能到达');
+  await expect(uses.filter({ hasText: '读 v1_y' })).toContainText('常量传播可以把这里换成 5');
+  await page.getByLabel('检查分析基本块').selectOption('B0');
+  await expect(reaching.locator('h4')).toContainText('B0');
+  await expect(reaching).toContainText('这个块没有读取源变量');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

@@ -3,9 +3,11 @@ import {
   analyzeConstants,
   analyzeLiveness,
   operandFact,
+  type DataflowAnalysis,
   referencedVariables,
   transfer,
 } from './dataflow';
+import { algebraRecord, algebraSummary, simplifyAlgebra, type AlgebraRecord } from './algebra';
 import {
   constant,
   type Instruction,
@@ -36,60 +38,44 @@ export function optimizeControlFlow(
         instructions: original,
       },
     ];
-  const rewritten: Instruction[] = [];
+  // One round rewrites every block with the facts proven for the code it starts from. Algebra can
+  // turn an operation into a constant (x - x, x * 0) that the facts did not know; then the rewritten
+  // code is analysed again and rewritten once more, until a round simplifies nothing new.
+  let facts = analysis;
+  let rewritten: Instruction[] = [];
   let replacements = 0;
   let folds = 0;
-  for (const block of analysis.graph.blocks) {
-    const environment = { ...analysis.blocks[block.id].input };
-    const resolve = (operand: Operand): Operand => {
-      const fact = operandFact(operand, environment);
-      if (
-        options.propagate &&
-        operand.kind === 'ref' &&
-        fact?.kind === 'constant' &&
-        analysis.blocks[block.id].reachable
-      ) {
-        replacements++;
-        return constant(fact.value);
-      }
-      return operand;
-    };
-    for (const instruction of block.instructions) {
-      let updated = instruction;
-      if (instruction.op === 'move' || instruction.op === 'print')
-        updated = { ...instruction, value: resolve(instruction.value) };
-      else if (instruction.op === 'branch')
-        updated = { ...instruction, condition: resolve(instruction.condition) };
-      else if (instruction.op === 'binary') {
-        const left = resolve(instruction.left);
-        const right = resolve(instruction.right);
-        updated = { ...instruction, left, right };
-        if (options.fold && left.kind === 'constant' && right.kind === 'constant') {
-          try {
-            updated = {
-              op: 'move',
-              dest: instruction.dest,
-              value: constant(evaluateBinary(instruction.operator, left.value, right.value)),
-              nodeId: instruction.nodeId,
-            };
-            folds++;
-          } catch {
-            /* Keep the faulting operation in its original order. */
-          }
-        }
-      }
-      rewritten.push(updated);
-      transfer(instruction, environment);
-    }
+  let rounds = 0;
+  const records: AlgebraRecord[] = [];
+  for (;;) {
+    rounds++;
+    const round = rewriteRound(facts, options);
+    rewritten = round.code;
+    replacements += round.replacements;
+    folds += round.folds;
+    records.push(...round.records.filter((record) => record.after || !records.some((seen) => seen.before === record.before)));
+    if (!round.records.some((record) => record.after) || rounds >= MAX_ALGEBRA_ROUNDS) break;
+    const next = analyzeConstants(rewritten);
+    if (!next.converged) break;
+    facts = next;
   }
+  const detail = T(
+    '数据流分析算了 {#0} 轮才稳定，据此替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖程序这一次实际运行走过的路径。',
+    analysis.iterations,
+    replacements,
+    folds,
+  );
   steps.push({
-    title: T('跨块传播与折叠'),
-    detail: T(
-      '数据流分析算了 {#0} 轮才稳定，据此替换 {#1} 处常量，折叠 {#2} 个表达式。分析不依赖程序这一次实际运行走过的路径。',
-      analysis.iterations,
-      replacements,
-      folds,
-    ),
+    title: options.algebra ? T('跨块传播、折叠与代数化简') : T('跨块传播与折叠'),
+    detail: options.algebra
+      ? T(
+          '{#0}{#1}',
+          rounds > 1
+            ? T('{#0}化简出的常量又重新做了数据流分析和传播，共 {#1} 轮。', detail, rounds)
+            : detail,
+          algebraSummary(records),
+        )
+      : detail,
     instructions: rewritten,
   });
   let reachable = rewritten;
@@ -97,12 +83,12 @@ export function optimizeControlFlow(
   let simplified = 0;
   if (options.dead) {
     reachable = [];
-    for (const block of analysis.graph.blocks) {
-      if (!analysis.blocks[block.id].reachable) {
+    for (const block of facts.graph.blocks) {
+      if (!facts.blocks[block.id].reachable) {
         removedBlocks++;
         continue;
       }
-      const environment = { ...analysis.blocks[block.id].input };
+      const environment = { ...facts.blocks[block.id].input };
       block.instructions.forEach((instruction, index) => {
         const updated = rewritten[block.start + index];
         if (instruction.op === 'branch') {
@@ -181,4 +167,64 @@ export function optimizeControlFlow(
     instructions: final,
   });
   return steps;
+}
+
+const MAX_ALGEBRA_ROUNDS = 8;
+/** Rewrites the code the facts were computed for; its instructions are the blocks of analysis.graph. */
+function rewriteRound(analysis: DataflowAnalysis, options: OptimizationOptions) {
+  const rewritten: Instruction[] = [];
+  const records: AlgebraRecord[] = [];
+  let replacements = 0;
+  let folds = 0;
+  for (const block of analysis.graph.blocks) {
+    const environment = { ...analysis.blocks[block.id].input };
+    const resolve = (operand: Operand): Operand => {
+      const fact = operandFact(operand, environment);
+      if (
+        options.propagate &&
+        operand.kind === 'ref' &&
+        fact?.kind === 'constant' &&
+        analysis.blocks[block.id].reachable
+      ) {
+        replacements++;
+        return constant(fact.value);
+      }
+      return operand;
+    };
+    for (const instruction of block.instructions) {
+      let updated = instruction;
+      if (instruction.op === 'move' || instruction.op === 'print')
+        updated = { ...instruction, value: resolve(instruction.value) };
+      else if (instruction.op === 'branch')
+        updated = { ...instruction, condition: resolve(instruction.condition) };
+      else if (instruction.op === 'binary') {
+        const left = resolve(instruction.left);
+        const right = resolve(instruction.right);
+        const operands = { ...instruction, left, right };
+        updated = operands;
+        if (options.fold && left.kind === 'constant' && right.kind === 'constant') {
+          try {
+            updated = {
+              op: 'move',
+              dest: instruction.dest,
+              value: constant(evaluateBinary(instruction.operator, left.value, right.value)),
+              nodeId: instruction.nodeId,
+            };
+            folds++;
+          } catch {
+            /* Keep the faulting operation in its original order. */
+          }
+        }
+        if (options.algebra && updated === operands && analysis.blocks[block.id].reachable) {
+          const rewrite = simplifyAlgebra(operands);
+          const record = algebraRecord(operands, rewrite);
+          if (record) records.push(record);
+          if (rewrite) updated = rewrite.result;
+        }
+      }
+      rewritten.push(updated);
+      transfer(instruction, environment);
+    }
+  }
+  return { code: rewritten, records, replacements, folds };
 }

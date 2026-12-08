@@ -173,6 +173,27 @@ test('optimization switches preserve observable errors and VM source arithmetic 
   await expect(page.locator('.step-explanation')).toContainText('PRINT');
 });
 
+test('algebraic simplification has its own switch, keeps x / x and is shared', async ({ page }) => {
+  await page.goto('/?lab=optimize');
+  await page.getByLabel('选择一个观察角度').selectOption('algebra');
+  await expect(page.getByLabel('代数化简', { exact: true })).toBeChecked();
+  await page.getByRole('button', { name: '看最终结果' }).click();
+  const current = page.locator('.comparison>div').last();
+  await expect(current).not.toContainText('v0_x * 1');
+  await expect(current).not.toContainText('L2:');
+  await expect(page.locator('.equivalence')).toContainText('输出与错误一致');
+  await page.getByLabel('代数化简', { exact: true }).uncheck();
+  await page.getByRole('button', { name: '看最终结果' }).click();
+  await expect(current).toContainText('v0_x * 1');
+  await page.getByRole('button', { name: '分享实验', exact: false }).click();
+  expect(new URL(page.url()).searchParams.get('opt')).toBe('1110');
+  await page.getByLabel('代数化简', { exact: true }).check();
+  await page.getByLabel('选择一个观察角度').selectOption('algebra-trap');
+  await page.getByRole('slider', { name: '当前步骤' }).fill('1');
+  await expect(page.locator('.step-explanation')).toContainText('所以不能化成 1');
+  await expect(page.getByRole('alert')).toContainText('除数不能为 0');
+});
+
 test('recall, private notes, progress, export and import survive reload', async ({ page }) => {
   await page.goto('/?lab=lex');
   await page.getByRole('button', { name: '复述自测', exact: true }).click();

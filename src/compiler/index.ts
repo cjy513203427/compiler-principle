@@ -5,20 +5,22 @@ import { analyze } from './semantic';
 import { generateIR, optimize, hasControlFlow } from './ir';
 import { generateBytecode, execute } from './vm';
 import { buildCFG, traceCFG } from './cfg';
-import { analyzeConstants, analyzeLiveness } from './dataflow';
+import { analyzeConstants, analyzeLiveness, analyzeReachingDefinitions } from './dataflow';
 import { analyzeDominance } from './dominance';
 import { buildSSA } from './ssa';
 import { lowerSSA } from './outssa';
 import { allocateRegisters, sweepRegisters, type RegisterSettings } from './regalloc';
 import { scheduleAllocation, sweepSchedules } from './schedule';
 import { analyzeRedundancy } from './redundancy';
+import { analyzeLoopOptimization } from './loopopt';
+import { analyzePartialRedundancy } from './pre';
 import { optimizeSSA } from './ssaopt';
 import { generateCode, sweepCodegen, type CodegenSettings } from './codegen';
 import { CompileError, type Diagnostic, type OptimizationOptions } from './model';
 export * from './model';
 export { tokenize, parse, analyze, generateIR, optimize, generateBytecode, execute };
 
-export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; codegen?: CodegenSettings } = {}) {
+export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; loopopt?: boolean; pre?: boolean; codegen?: CodegenSettings } = {}) {
   let lex: ReturnType<typeof tokenize> | undefined;
   let syntax: ReturnType<typeof parse> | undefined;
   let semantic: ReturnType<typeof analyze> | undefined;
@@ -33,6 +35,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
   let baselineBytecode: ReturnType<typeof generateBytecode> | undefined;
   let dataflow: ReturnType<typeof analyzeConstants> | undefined;
   let liveness: ReturnType<typeof analyzeLiveness> | undefined;
+  let reaching: ReturnType<typeof analyzeReachingDefinitions> | undefined;
   let dominance: ReturnType<typeof analyzeDominance> | undefined;
   let ssa: ReturnType<typeof buildSSA> | undefined;
   let outssa: ReturnType<typeof lowerSSA> | undefined;
@@ -41,6 +44,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
   let schedule: ReturnType<typeof scheduleAllocation> | undefined;
   let scheduleSweep: ReturnType<typeof sweepSchedules> | undefined;
   let redundancy: ReturnType<typeof analyzeRedundancy> | undefined;
+  let loopopt: ReturnType<typeof analyzeLoopOptimization> | undefined;
+  let pre: ReturnType<typeof analyzePartialRedundancy> | undefined;
   let ssaopt: ReturnType<typeof optimizeSSA> | undefined;
   let codegen: ReturnType<typeof generateCode> | undefined;
   let codegenSweep: ReturnType<typeof sweepCodegen> | undefined;
@@ -51,6 +56,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     ir = generateIR(syntax.ast, semantic);
     dataflow = analyzeConstants(ir);
     liveness = analyzeLiveness(ir);
+    reaching = analyzeReachingDefinitions(ir);
     optimization = optimize(ir, options, dataflow);
     bytecode = generateBytecode(optimization.at(-1)!.instructions);
     execution = execute(bytecode);
@@ -62,6 +68,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     if (settings.outOfSSA) outssa = lowerSSA(ssa, dominance);
     if (settings.ssaOpt) ssaopt = optimizeSSA(ssa, dominance, dataflow);
     if (settings.redundancy) redundancy = analyzeRedundancy(ir, dominance);
+    if (settings.loopopt) loopopt = analyzeLoopOptimization(ir, dominance, dataflow);
+    if (settings.pre) pre = analyzePartialRedundancy(ir, dominance, ssa);
     if (settings.codegen) {
       // Both inputs are checked against the original program, not against each other.
       const irs = { raw: ir, optimized: optimization.at(-1)!.instructions };
@@ -107,6 +115,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     baselineBytecode,
     dataflow,
     liveness,
+    reaching,
     dominance,
     ssa,
     outssa,
@@ -115,6 +124,8 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     schedule,
     scheduleSweep,
     redundancy,
+    loopopt,
+    pre,
     ssaopt,
     codegen,
     codegenSweep,

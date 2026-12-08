@@ -152,7 +152,8 @@
   margin-bottom: 23px;
 }
 .dataflow-instructions summary,
-.dataflow-liveness summary {
+.dataflow-liveness summary,
+.dataflow-reaching summary {
   cursor: pointer;
   font-size: 13px;
   color: #63814e;
@@ -190,12 +191,14 @@
   color: #658249;
   border-color: #b7ce98;
 }
-.dataflow-liveness {
+.dataflow-liveness,
+.dataflow-reaching {
   border-top: 1px solid #e1e8d7;
   padding-top: 17px;
   margin-bottom: 24px;
 }
-.dataflow-liveness p {
+.dataflow-liveness p,
+.dataflow-reaching p {
   font-size: 13px;
   line-height: 1.95;
   color: #7b8e6a;
@@ -216,23 +219,55 @@
   line-height: 2;
   color: #6b8755;
 }
-.dataflow-liveness .table-scroll {
+.dataflow-liveness .table-scroll,
+.dataflow-reaching .table-scroll {
   max-height: 300px;
 }
-.dataflow-liveness table {
+.dataflow-liveness table,
+.dataflow-reaching table {
   table-layout: fixed;
   font-size: 13px;
 }
-.dataflow-liveness th:first-child {
+.dataflow-liveness th:first-child,
+.dataflow-reaching th:first-child {
   width: 70px;
 }
-.dataflow-liveness td {
+.dataflow-liveness td,
+.dataflow-reaching td {
   white-space: normal;
   vertical-align: top;
 }
-.dataflow-liveness td code {
+.dataflow-liveness td code,
+.dataflow-reaching td code {
   overflow-wrap: anywhere;
   font-size: 12px;
+}
+.dataflow-reaching h4 {
+  margin: 16px 0 8px;
+  font-size: 13px;
+}
+.dataflow-definitions,
+.dataflow-uses {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.dataflow-definitions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.dataflow-uses li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid #edf1e7;
+  overflow-wrap: anywhere;
+}
+.dataflow-uses small {
+  color: #63814e;
 }
 .dataflow-outcome {
   background: #eff5e6;

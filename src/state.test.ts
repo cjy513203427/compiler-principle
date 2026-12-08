@@ -12,6 +12,8 @@ import { ssaOptPresets } from './content/ssaopt';
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
 import { attributePresets } from './content/attribute';
+import { loopOptPresets } from './content/loopopt';
+import { prePresets } from './content/pre';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -88,11 +90,14 @@ it('restores SSA inputs and retains both old and new local notes', () => {
     .toEqual({ version: 1, notes: { lex: '旧笔记', ssa: '新笔记' }, completed: ['lex', 'ssa'] });
 });
 it('round-trips the current executable state without encoding private notes', () => {
-  const options = { fold: true, propagate: false, dead: true };
+  const options = { fold: true, propagate: false, dead: true, algebra: true };
   const code = 'int integer = 5;\nprint(integer); // & ?';
   const url = shareUrl('http://localhost:5173/?old=1#fragment', 'vm', code, 12, options);
+  expect(new URL(url).searchParams.get('opt')).toBe('1011');
   expect(readUrl(new URL(url).search)).toEqual({ route: 'vm', source: code, step: 12, options,
     registers: { count: 3, algorithm: 'color' }, codegen: { pool: 'full', input: 'raw' }, attributeOrder: 'graph' });
+  // Links made before the algebra switch carry three flags and keep their old result.
+  expect(readUrl('?lab=optimize&opt=111').options).toEqual({ fold: true, propagate: true, dead: true, algebra: false });
   expect(url).not.toContain('regs=');
   expect(url).not.toContain('pool=');
   expect(url).not.toContain('order=');
@@ -139,4 +144,13 @@ it('opens the attribute lab with its preset and a bounded evaluation order', () 
   expect(readUrl('?lab=attribute&code=' + 'a'.repeat(2001)).source).toBe(attributePresets[0].code);
   // Other labs never carry the order.
   expect(new URL(shareUrl('http://localhost:5173', 'lr', 'x', 0, defaultOptions, undefined, undefined, 'dfs')).searchParams.get('order')).toBeNull();
+});
+it('restores the loop optimization and partial redundancy labs with bounded inputs', () => {
+  expect(readUrl('?lab=loopopt').source).toBe(loopOptPresets[0].code);
+  expect(readUrl('?lab=pre').source).toBe(prePresets[0].code);
+  const shared = shareUrl('http://localhost:5173', 'pre', prePresets[4].code, 3, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'pre', source: prePresets[4].code, step: 3 });
+  expect(readUrl('?lab=pre&code=' + 'a'.repeat(2001)).source).toBe(prePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
+    .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
 });

@@ -1,0 +1,27 @@
+.loopopt-view { min-width: 0; }
+.loopopt-status { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 14px; background: #f7efe4; border: 1px solid #ead8bf; border-radius: 8px; font-size: 13px; }
+.loopopt-status span { color: #74583a; }
+.loopopt-card { min-width: 0; margin: 16px 0; padding: 18px; background: white; border: 1px solid var(--line); border-radius: 8px; }
+.loopopt-card h3 { font-size: 15px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.loopopt-card h4 { font-size: 13px; margin: 0 0 8px; }
+.loopopt-card p, .loopopt-card li { font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.loopopt-card code { overflow-wrap: anywhere; }
+.loopopt-card summary { padding: 8px 0; cursor: pointer; font-size: 14px; }
+.loopopt-card .figure-caption { font-size: 13px; line-height: 1.8; color: #6f6150; }
+.loopopt-table td, .loopopt-table th { font-size: 13px; vertical-align: top; }
+.loopopt-table th { white-space: normal; }
+.loopopt-table tr.current td { font-weight: 700; background: #fbf3e8; }
+.loopopt-table tr.current td:first-child::before { content: '▶ '; }
+.loopopt-yes { color: #1f6b3a; font-weight: 700; }
+.loopopt-no { color: #6b5f52; }
+/* The whole program stays visible, so a marked row is never hidden inside a scroll box. */
+.loopopt-rows { max-height: none; overflow-x: auto; }
+.loopopt-rows .code-row { font-size: 12px; gap: 8px; padding-left: 8px; padding-right: 8px; }
+.loopopt-rows .code-row code { overflow-wrap: anywhere; }
+.loopopt-rows .code-row > b { font-size: 11px; white-space: nowrap; }
+.loopopt-rows .code-row.outside { opacity: 0.65; }
+.loopopt-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.loopopt-columns > * { min-width: 0; }
+.loopopt-equivalence { background: #f8f3ec; }
+@media (max-width: 1100px) { .loopopt-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .loopopt-card { padding: 14px; } }

@@ -122,11 +122,12 @@ describe('control flow semantics and code generation', () => {
   it('preserves behavior under all flags and leaves IR unchanged when every transform is disabled', () => {
     const source =
       'int x = 0; if (true) { x = 2; } else { x = 5; } while (x < 4) { x = x + 1; } print(x);';
-    for (let flags = 0; flags < 8; flags++) {
+    for (let flags = 0; flags < 16; flags++) {
       const result = compile(source, {
         fold: !!(flags & 1),
         propagate: !!(flags & 2),
         dead: !!(flags & 4),
+        algebra: !!(flags & 8),
       });
       if (flags === 0)
         expect(result.optimization?.at(-1)?.instructions.map(instructionText)).toEqual(

@@ -22,7 +22,9 @@ export type Stage =
   | 'ssaopt'
   | 'codegen'
   | 'interproc'
-  | 'attribute';
+  | 'attribute'
+  | 'loopopt'
+  | 'pre';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
@@ -98,6 +100,8 @@ export interface OptimizationOptions {
   fold: boolean;
   propagate: boolean;
   dead: boolean;
+  /** Algebraic simplification (x * 1, x - x, ...). Off when absent, as in links made before it existed. */
+  algebra?: boolean;
 }
 export interface OptimizationStep {
   title: string;

@@ -1,6 +1,7 @@
 import { T } from '../i18n';
 import { evaluateBinary } from './operations';
 import { optimizeControlFlow } from './global-optimizer';
+import { algebraRecord, algebraSummary, simplifyAlgebra, type AlgebraRecord } from './algebra';
 import type { DataflowAnalysis } from './dataflow';
 import {
   constant,
@@ -113,6 +114,7 @@ export function optimize(
   if (hasControlFlow(original)) return optimizeControlFlow(original, options, facts);
   const linear = original as ValueInstruction[];
   const known = new Map<string, Value>();
+  const records: AlgebraRecord[] = [];
   let changes = 0;
   const resolve = (operand: Operand): Operand => {
     if (options.propagate && operand.kind === 'ref' && known.has(operand.name)) {
@@ -128,7 +130,8 @@ export function optimize(
     else {
       const left = resolve(instruction.left);
       const right = resolve(instruction.right);
-      updated = { ...instruction, left, right };
+      const operands = { ...instruction, left, right };
+      updated = operands;
       if (options.fold && left.kind === 'constant' && right.kind === 'constant') {
         try {
           updated = {
@@ -142,6 +145,13 @@ export function optimize(
           /* Keep potentially trapping arithmetic for runtime, including overflow. */
         }
       }
+      if (options.algebra && updated === operands) {
+        // After propagation, so a known 1 or 0 counts too: x * one becomes x * 1, then x.
+        const rewrite = simplifyAlgebra(operands);
+        const record = algebraRecord(operands, rewrite);
+        if (record) records.push(record);
+        if (rewrite) updated = rewrite.result;
+      }
     }
     // Kill old information on every write. This matters for mutable variables.
     known.delete(instruction.dest);
@@ -149,9 +159,10 @@ export function optimize(
       known.set(updated.dest, updated.value.value);
     return updated;
   });
+  const detail = T('替换已知常量，并计算合法的常量表达式。本轮发生 {#0} 次变换；每次赋值都会更新或清除旧常量信息。', changes);
   steps.push({
-    title: T('传播与折叠'),
-    detail: T('替换已知常量，并计算合法的常量表达式。本轮发生 {#0} 次变换；每次赋值都会更新或清除旧常量信息。', changes),
+    title: options.algebra ? T('传播、折叠与代数化简') : T('传播与折叠'),
+    detail: options.algebra ? T('{#0}{#1}', detail, algebraSummary(records)) : detail,
     instructions: transformed,
   });
   let final = transformed;

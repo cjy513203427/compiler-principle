@@ -51,6 +51,8 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   outssa: (r) => [r.outssa],
   regalloc: (r) => [r.regalloc, r.registerSweep],
   cse: (r) => [r.redundancy],
+  loopopt: (r) => [r.loopopt],
+  pre: (r) => [r.pre],
   ssaopt: (r) => [r.ssaopt],
   codegen: (r) => [r.codegen, r.codegenSweep],
 };
@@ -82,6 +84,8 @@ function labOutputs() {
       outOfSSA: true,
       ssaOpt: true,
       redundancy: true,
+      loopopt: true,
+      pre: true,
       registers: defaultRegisterSettings,
       codegen: defaultCodegenSettings,
     });
@@ -115,6 +119,8 @@ const panelFiles: Record<string, string> = {
   'CodegenView.tsx': 'codegen',
   'InterprocView.tsx': 'interproc',
   'AttributeView.tsx': 'attribute',
+  'LoopOptView.tsx': 'loopopt',
+  'PreView.tsx': 'pre',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

@@ -32,6 +32,8 @@ const picks: Record<Stage, string[]> = {
   codegen: ['Safe integer range', 'Three-address code', 'Post-order traversal', 'Live', 'Stack frame', 'Register', 'Spill', 'Interference graph'],
   interproc: ['Recursion', 'Arithmetic overflow', 'Intermediate representation (IR)', 'Conditional constant propagation', 'Function', 'Parameter', 'Argument', 'Return value'],
   attribute: ['Abstract syntax tree (AST)', 'Recursive descent', 'Semantic analysis', 'Symbol table', 'Type checking', 'Post-order traversal', 'Production', 'Reduce'],
+  loopopt: ['Safe integer range', 'Jump', 'Bytecode', 'Conditional constant propagation', 'Dominance', 'Natural loop', 'Loop-invariant code motion'],
+  pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],
 };
 
 const byName = new Map(glossary.map((entry) => [entry.english, entry]));

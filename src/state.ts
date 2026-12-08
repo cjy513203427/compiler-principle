@@ -14,6 +14,8 @@ import { functionPresets } from './content/functions';
 import { regallocPresets } from './content/regalloc';
 import { schedulePresets } from './content/schedule';
 import { redundancyPresets } from './content/redundancy';
+import { loopOptPresets } from './content/loopopt';
+import { prePresets } from './content/pre';
 import { gcPresets } from './content/gc';
 import { ssaOptPresets } from './content/ssaopt';
 import { normalizeRegisterSettings, type RegisterSettings } from './compiler/regalloc';
@@ -55,6 +57,10 @@ export function readUrl(search: string) {
         ? schedulePresets[0].code
         : route === 'cse'
         ? redundancyPresets[0].code
+        : route === 'loopopt'
+        ? loopOptPresets[0].code
+        : route === 'pre'
+        ? prePresets[0].code
         : route === 'ssaopt'
         ? ssaOptPresets[0].code
         : route === 'codegen'
@@ -83,10 +89,11 @@ export function readUrl(search: string) {
   const step = Math.max(0, Math.min(10000, Math.floor(Number(params.get('step')) || 0)));
   const flags = params.get('opt');
   const options: OptimizationOptions =
-    flags && /^[01]{3}$/.test(flags)
-      ? { fold: flags[0] === '1', propagate: flags[1] === '1', dead: flags[2] === '1' }
+    flags && /^[01]{3,4}$/.test(flags)
+      ? // Links from before the algebra switch carry three flags and keep their old result.
+        { fold: flags[0] === '1', propagate: flags[1] === '1', dead: flags[2] === '1', algebra: flags[3] === '1' }
       : route === 'vm'
-        ? { fold: false, propagate: false, dead: false }
+        ? { fold: false, propagate: false, dead: false, algebra: false }
         : defaultOptions;
   const registers = normalizeRegisterSettings(params.get('regs') ?? undefined, params.get('alloc'));
   const codegen = normalizeCodegenSettings(params.get('pool') ?? undefined, params.get('ir') ?? undefined);
@@ -109,7 +116,7 @@ export function shareUrl(
   url.searchParams.set('lab', route);
   url.searchParams.set('code', source);
   url.searchParams.set('step', String(step));
-  url.searchParams.set('opt', `${+options.fold}${+options.propagate}${+options.dead}`);
+  url.searchParams.set('opt', `${+options.fold}${+options.propagate}${+options.dead}${+!!options.algebra}`);
   if ((route === 'regalloc' || route === 'schedule') && registers) {
     url.searchParams.set('regs', String(registers.count));
     url.searchParams.set('alloc', registers.algorithm);

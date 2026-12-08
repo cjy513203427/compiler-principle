@@ -255,6 +255,7 @@ export function DataflowView({
               )}
         </p>
       </details>
+      <ReachingDefinitions result={result} blockId={blockId} showTemps={showTemps} />
       <div className="dataflow-outcome">
         <strong>
           {T(
@@ -285,5 +286,124 @@ export function DataflowView({
         </p>
       )}
     </div>
+  );
+}
+
+function ReachingDefinitions({
+  result,
+  blockId,
+  showTemps,
+}: {
+  result: Compilation;
+  blockId: string;
+  showTemps: boolean;
+}) {
+  const reaching = result.reaching!;
+  const ir = result.ir!;
+  const visible = new Set(
+    reaching.definitions
+      .filter((definition) => showTemps || definition.variable.startsWith('v'))
+      .map((definition) => definition.id),
+  );
+  const byId = new Map(reaching.definitions.map((definition) => [definition.id, definition]));
+  const list = (ids: string[]) => ids.filter((id) => visible.has(id)).join(', ') || '∅';
+  const label = (id: string) => {
+    const definition = byId.get(id)!;
+    return T('{#0}（#{#1} {#2}）', id, definition.index, instructionText(ir[definition.index]));
+  };
+  const uses = reaching.uses.filter(
+    (use) => use.block === blockId && (showTemps || use.variable.startsWith('v')),
+  );
+  return (
+    <details className="dataflow-reaching">
+      <summary>{T('④ 顺着看：哪些赋值能到达这里（可达定义）')}</summary>
+      <p>
+        {T(
+          '每条赋值是一个定义，编号 d0、d1……。一个定义能到达某处，是指从它出发至少有一条路走到这里，途中没有再给同一个变量赋值。和活跃变量一样考虑原始图里的所有边，不看条件；合并取并集：任一条路带来，就算到达。',
+        )}
+      </p>
+      <div className="dataflow-formula">
+        <code>IN[B] = ⋃ OUT[predecessor]</code>
+        <code>OUT[B] = GEN[B] ∪ (IN[B] − KILL[B])</code>
+      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{T('基本块')}</th>
+              <th>GEN</th>
+              <th>KILL</th>
+              <th>IN</th>
+              <th>OUT</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reaching.graph.blocks.map((item) => (
+              <tr key={item.id} className={item.id === blockId ? 'highlight-row' : ''}>
+                <td>{item.id}</td>
+                <td>
+                  <code>{list(reaching.gen[item.id])}</code>
+                </td>
+                <td>
+                  <code>{list(reaching.kill[item.id])}</code>
+                </td>
+                <td>
+                  <code>{list(reaching.input[item.id])}</code>
+                </td>
+                <td>
+                  <code>{list(reaching.output[item.id])}</code>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="dataflow-definitions" aria-label={T('定义编号')}>
+        {reaching.definitions
+          .filter((definition) => visible.has(definition.id))
+          .map((definition) => (
+            <li key={definition.id}>
+              <code>{definition.id}</code> #{definition.index}{' '}
+              <code>{instructionText(ir[definition.index])}</code>
+            </li>
+          ))}
+      </ul>
+      <h4>{T('{#0} 里读到的变量可能来自哪里', blockId)}</h4>
+      {uses.length ? (
+        <ul className="dataflow-uses">
+          {uses.map((use) => {
+            const only = use.definitions.length === 1 ? ir[byId.get(use.definitions[0])!.index] : undefined;
+            const constant = only?.op === 'move' && only.value.kind === 'constant' ? only.value.value : undefined;
+            return (
+              <li key={`${use.index}:${use.variable}`}>
+                <code>
+                  #{use.index} {instructionText(ir[use.index])}
+                </code>
+                <span>
+                  {use.definitions.length
+                    ? T('读 {#0} ← {#1}', use.variable, use.definitions.map(label).join(T('、')))
+                    : T('读 {#0}：没有定义到达', use.variable)}
+                </span>
+                {constant !== undefined && (
+                  <small>
+                    {T('只有一条定义到达，写的是常数 {#0}：常量传播可以把这里换成 {#0}。', String(constant))}
+                  </small>
+                )}
+                {use.definitions.length > 1 && (
+                  <small>{T('{#0} 条定义都可能到达：这里读到哪个值，要看运行时走哪条路。', use.definitions.length)}</small>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="figure-caption">{T('这个块没有读取源变量。')}</p>
+      )}
+      <p className="figure-caption">
+        {reaching.converged
+          ? T('{#0} 轮 · 已收敛。', reaching.iterations)
+          : T('{#0} 轮 · 未完成。', reaching.iterations)}
+      </p>
+    </details>
   );
 }

@@ -26,6 +26,8 @@ const LABS = [
   'codegen',
   'interproc',
   'attribute',
+  'loopopt',
+  'pre',
 ];
 const NAMES = {
   en: {

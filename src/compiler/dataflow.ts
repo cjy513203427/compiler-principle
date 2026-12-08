@@ -246,6 +246,122 @@ export function analyzeConstants(
   };
 }
 
+/** One assignment: it defines its variable, until another assignment to it kills it. */
+export interface Definition {
+  id: string;
+  index: number;
+  variable: string;
+}
+export interface ReachingUse {
+  index: number;
+  block: string;
+  variable: string;
+  /** Definitions of the variable that reach this read along some path. */
+  definitions: string[];
+}
+export interface ReachingAnalysis {
+  graph: ControlFlowGraph;
+  definitions: Definition[];
+  gen: Record<string, string[]>;
+  kill: Record<string, string[]>;
+  input: Record<string, string[]>;
+  output: Record<string, string[]>;
+  uses: ReachingUse[];
+  iterations: number;
+  converged: boolean;
+}
+/**
+ * Reaching definitions: a forward may-analysis. A definition reaches a point if some path from it
+ * to the point does not assign its variable again, so the join is the union of the predecessors.
+ * Like liveness it considers every edge of the original graph, without evaluating conditions.
+ */
+export function analyzeReachingDefinitions(instructions: Instruction[]): ReachingAnalysis {
+  const graph = buildCFG(instructions);
+  const definitions: Definition[] = [];
+  const definitionAt = new Map<number, Definition>();
+  instructions.forEach((instruction, index) => {
+    if (!('dest' in instruction)) return;
+    const definition = { id: `d${definitions.length}`, index, variable: instruction.dest };
+    definitions.push(definition);
+    definitionAt.set(index, definition);
+  });
+  const byVariable = new Map<string, string[]>();
+  for (const definition of definitions)
+    byVariable.set(definition.variable, [...(byVariable.get(definition.variable) ?? []), definition.id]);
+  const variableOf = new Map(definitions.map((definition) => [definition.id, definition.variable]));
+  const gen: Record<string, Set<string>> = {};
+  const kill: Record<string, Set<string>> = {};
+  for (const block of graph.blocks) {
+    const last = new Map<string, string>();
+    for (let index = block.start; index < block.end; index++) {
+      const definition = definitionAt.get(index);
+      if (definition) last.set(definition.variable, definition.id);
+    }
+    gen[block.id] = new Set(last.values());
+    kill[block.id] = new Set(
+      [...last.keys()].flatMap((name) => byVariable.get(name)!.filter((id) => !gen[block.id].has(id))),
+    );
+  }
+  const input: Record<string, Set<string>> = {};
+  const output: Record<string, Set<string>> = {};
+  for (const block of graph.blocks) {
+    input[block.id] = new Set();
+    output[block.id] = new Set(gen[block.id]);
+  }
+  const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+  let iterations = 0;
+  let converged = false;
+  for (let pass = 1; pass <= MAX_ANALYSIS_PASSES; pass++) {
+    iterations = pass;
+    let changed = false;
+    for (const block of graph.blocks) {
+      const nextIn = new Set(
+        graph.edges.filter((edge) => edge.to === block.id).flatMap((edge) => [...output[edge.from]]),
+      );
+      const nextOut = new Set([...gen[block.id], ...[...nextIn].filter((id) => !kill[block.id].has(id))]);
+      if (!same(nextIn, input[block.id]) || !same(nextOut, output[block.id])) changed = true;
+      input[block.id] = nextIn;
+      output[block.id] = nextOut;
+    }
+    if (!changed) {
+      converged = true;
+      break;
+    }
+  }
+  const order = (set: Set<string>) => [...set].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const uses: ReachingUse[] = [];
+  for (const block of graph.blocks) {
+    const reaching = new Set(input[block.id]);
+    for (let index = block.start; index < block.end; index++) {
+      for (const variable of new Set(referencedVariables(instructions[index])))
+        uses.push({
+          index,
+          block: block.id,
+          variable,
+          definitions: order(new Set([...reaching].filter((id) => variableOf.get(id) === variable))),
+        });
+      const definition = definitionAt.get(index);
+      if (definition) {
+        for (const id of byVariable.get(definition.variable)!) reaching.delete(id);
+        reaching.add(definition.id);
+      }
+    }
+  }
+  const sorted = (record: Record<string, Set<string>>) =>
+    Object.fromEntries(graph.blocks.map((block) => [block.id, order(record[block.id])]));
+  return {
+    graph,
+    definitions,
+    gen: sorted(gen),
+    kill: sorted(kill),
+    input: sorted(input),
+    output: sorted(output),
+    uses,
+    iterations,
+    converged,
+  };
+}
+
 export interface LivenessAnalysis {
   graph: ControlFlowGraph;
   input: Record<string, string[]>;
