@@ -22,6 +22,7 @@ import { normalizeRegisterSettings, type RegisterSettings } from './compiler/reg
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
 import { attributePresets } from './content/attribute';
+import { contextFreePresets } from './content/contextfree';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -51,6 +52,8 @@ export function readUrl(search: string) {
         ? interprocPresets[0].code
         : route === 'attribute'
         ? attributePresets[0].code
+        : route === 'contextfree'
+        ? contextFreePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

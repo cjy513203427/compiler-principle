@@ -28,6 +28,7 @@ const LABS = [
   'attribute',
   'loopopt',
   'pre',
+  'contextfree',
 ];
 const NAMES = {
   en: {

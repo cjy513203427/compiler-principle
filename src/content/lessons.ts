@@ -18,6 +18,7 @@ import { interprocLesson } from './interproc';
 import { attributeLesson } from './attribute';
 import { loopOptLesson, loopOptPresets } from './loopopt';
 import { preLesson, prePresets } from './pre';
+import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
 export const CONTROL_FLOW_REFERENCE =
@@ -241,7 +242,7 @@ export const lessons: Lesson[] = [
       {
         title: T('文法：写下“一个表达式由什么组成”'),
         body: T(
-          '解析器按一套规则组装树，这套规则叫文法（Grammar）。本实验的表达式文法分成几层，越往下的层越先算。每一层都说：我由下一层的东西组成，中间可以用本层的运算符连接。( … )* 表示括号里的部分可以重复零次或多次。加减式上面还有比较（<、<= 等）和相等（==、!=）两层，所以 a + 1 < b 会先算加法。',
+          '解析器按一套规则组装树，这套规则叫文法（Grammar）。本实验的表达式文法分成几层，越往下的层越先算。每一层都说：我由下一层的东西组成，中间可以用本层的运算符连接。( … )* 表示括号里的部分可以重复零次或多次。这种可以用 * 写重复的格式叫扩展巴科斯范式（EBNF）。加减式上面还有比较（<、<= 等）和相等（==、!=）两层，所以 a + 1 < b 会先算加法。',
         ),
         example: T(
           '加减式 → 乘除式 ( (+ | -) 乘除式 )*\n乘除式 → 一元式 ( (* | /) 一元式 )*\n一元式 → - 一元式 | 基本式\n基本式 → 数字 | 名字 | ( 表达式 )',
@@ -947,6 +948,7 @@ export const lessons: Lesson[] = [
   attributeLesson,
   loopOptLesson,
   preLesson,
+  contextFreeLesson,
 ];
 export const flowPresets = [
   {

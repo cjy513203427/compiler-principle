@@ -70,6 +70,7 @@ async function labs() {
     gc: (await import('../compiler/gc')).analyzeGc,
     copies: (await import('../compiler/outssa')).analyzeCopyExperiment,
     attribute: (await import('../compiler/attribute')).analyzeAttributes,
+    contextfree: (await import('../compiler/contextfree')).analyzeContextFree,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -95,6 +96,7 @@ async function labs() {
     ['gc', (await import('./gc')).gcPresets, own.gc],
     ['copies', (await import('./outssa')).copyPresets, own.copies],
     ['attribute', (await import('./attribute')).attributePresets, own.attribute],
+    ['contextfree', (await import('./contextfree')).contextFreePresets, own.contextfree],
   ];
   return lists;
 }
@@ -107,6 +109,7 @@ const CONTENT = {
   recap: () => import('./recap'),
   assembly: () => import('./assembly'),
   attribute: () => import('./attribute'),
+  contextfree: () => import('./contextfree'),
   assemblyReading: () => import('./assembly-reading'),
   automata: () => import('./automata'),
   codegen: () => import('./codegen'),

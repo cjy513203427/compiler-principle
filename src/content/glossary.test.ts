@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compile, type Compilation } from '../compiler';
 import { analyzeAttributes } from '../compiler/attribute';
 import { analyzeAutomata } from '../compiler/automata';
+import { analyzeContextFree } from '../compiler/contextfree';
 import { defaultCodegenSettings } from '../compiler/codegen';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -16,6 +17,7 @@ import { extractMessages } from '../i18n/extract';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
+import { contextFreePresets } from './contextfree';
 import { functionPresets } from './functions';
 import { gcPresets } from './gc';
 import { glossary } from './glossary';
@@ -67,6 +69,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['gc', gcPresets, analyzeGc],
   ['interproc', [...interprocPresets, ...functionPresets], analyzeInterproc],
   ['attribute', attributePresets, analyzeAttributes],
+  ['contextfree', contextFreePresets, analyzeContextFree],
 ];
 
 /**
@@ -121,6 +124,7 @@ const panelFiles: Record<string, string> = {
   'AttributeView.tsx': 'attribute',
   'LoopOptView.tsx': 'loopopt',
   'PreView.tsx': 'pre',
+  'ContextFreeView.tsx': 'contextfree',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

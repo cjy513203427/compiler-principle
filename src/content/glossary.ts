@@ -33,6 +33,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'parse', step: 2, term: T('操作数'), english: 'Operand', definition: T('参与一次运算的值：2 + 3 里的 2 和 3。') },
   { lab: 'parse', step: 2, term: T('抽象语法树'), english: 'Abstract syntax tree (AST)', definition: T('表示程序结构的树：叶子是数字和名字，节点是运算，越深的运算越先算；括号、分号这些外壳不成为节点。') },
   { lab: 'parse', step: 3, term: T('文法'), english: 'Grammar', definition: T('描述“一段程序由哪些部分、按什么方式组成”的一组规则。') },
+  { lab: 'parse', step: 3, term: T('扩展巴科斯范式'), english: 'Extended Backus–Naur form (EBNF)', definition: T('写文法的常用格式：左边是名字，右边可以用 * 表示重复零次或多次、+ 表示至少一次、? 表示可有可无，再用括号分组。') },
   { lab: 'parse', step: 4, term: T('递归'), english: 'Recursion', definition: T('函数直接或绕一圈间接地调用到自己。解析括号里的表达式、实验 16 的阶乘函数都会用到。') },
   { lab: 'parse', step: 4, term: T('递归下降'), english: 'Recursive descent', definition: T('给文法的每一层写一个函数、函数顺着文法一层层往下调用的解析方法。') },
   { lab: 'parse', step: 5, term: T('左结合'), english: 'Left associativity', definition: T('同一级的运算从左往右结合：10 - 3 - 2 是 (10 - 3) - 2。') },
@@ -125,6 +126,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lr', step: 3, term: T('最右推导'), english: 'Rightmost derivation', definition: T('每次都展开最右边那个名字的推导；把规约的顺序倒过来就是它。') },
   { lab: 'lr', step: 5, term: T('项目'), english: 'Item', definition: T('在产生式右边加一个点、标出已经认出多少的写法，如 add -> add · + mul。') },
   { lab: 'lr', step: 7, term: 'SLR(1)', english: 'Simple LR(1)', definition: T('点走到末尾时，只有下一个 Token 在左边名字的 FOLLOW 集合里才规约的 LR 分析方法。') },
+  { lab: 'lr', step: 8, term: T('歧义'), english: 'Ambiguity', definition: T('同一串 Token 能按文法拼成两棵不同的解析树；有歧义的文法会让 LR 分析表的同一格里出现两种动作。') },
 
   { lab: 'ssa', step: 1, term: T('静态单赋值'), english: 'Static single assignment (SSA)', definition: T('每个名字在代码里只在一处被赋值的写法；变量每被赋值一处就换一个版本名。') },
   { lab: 'ssa', step: 2, term: 'φ', english: 'Phi function', definition: T('放在汇合块开头的特殊赋值，按“刚从哪个前驱来”选出对应的版本。') },
@@ -230,4 +232,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'loopopt', step: 5, term: T('循环倒置'), english: 'Loop inversion', definition: T('把 while 循环改成先检查一次、再在末尾检查是否跳回的 do…while 形状，每轮少执行一次跳转；原书叫循环反转。') },
   { lab: 'pre', step: 2, term: T('部分冗余消除'), english: 'Partial redundancy elimination (PRE)', definition: T('把只在部分路径上算过的计算补到没算过的路径上，让汇合处的那次变成每条路径都算过、可以直接复用的重复。') },
   { lab: 'pre', step: 5, term: T('全局值编号'), english: 'Global value numbering (GVN)', definition: T('在整个函数里做的值编号：通常在 SSA 上沿支配树查表，复用支配当前位置、值相同的计算。') },
+
+  { lab: 'contextfree', step: 2, term: T('上下文无关文法'), english: 'Context-free grammar', definition: T('由有限个非终结符、有限个终结符、有限条产生式和一个开始符号组成的文法；每条产生式的左边只有一个非终结符，展开时不看它两边是什么。') },
+  { lab: 'contextfree', step: 4, term: T('句型'), english: 'Sentential form', definition: T('推导过程中的每一行：从开始符号出发、可能还夹着非终结符的一串符号。') },
+  { lab: 'contextfree', step: 4, term: T('最左推导'), english: 'Leftmost derivation', definition: T('每一步都展开最左边那个非终结符的推导；LL 解析就按这个顺序展开。') },
+  { lab: 'contextfree', step: 6, term: T('线性文法'), english: 'Linear grammar', definition: T('每条产生式的右边最多只有一个非终结符的文法。') },
+  { lab: 'contextfree', step: 6, term: T('右线性文法'), english: 'Right-linear grammar', definition: T('线性文法里，右边的非终结符总在最右端，如 A -> a B；可以直接画成 NFA。') },
+  { lab: 'contextfree', step: 6, term: T('左线性文法'), english: 'Left-linear grammar', definition: T('线性文法里，右边的非终结符总在最左端，如 A -> B a。') },
+  { lab: 'contextfree', step: 6, term: T('正则文法'), english: 'Regular grammar', definition: T('右线性文法或左线性文法；它们描述的串正好是正则表达式能描述的那些。') },
 ];

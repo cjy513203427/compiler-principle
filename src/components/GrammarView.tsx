@@ -465,7 +465,7 @@ function Conflicts({ analysis }: { analysis: GrammarAnalysis }) {
   );
 }
 
-function ParseTree({ nodes, step, active }: { nodes: TreeNode[]; step: number; active?: number }) {
+export function ParseTree({ nodes, step, active }: { nodes: TreeNode[]; step: number; active?: number }) {
   const render = (node: TreeNode) => {
     const children = node.children
       .map((id) => nodes[id])

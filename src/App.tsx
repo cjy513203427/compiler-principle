@@ -51,6 +51,9 @@ import { GcView } from './components/GcView';
 import { analyzeAttributes, type AttributeOrder } from './compiler/attribute';
 import { attributePresets } from './content/attribute';
 import { AttributeOrderFieldset, AttributeView } from './components/AttributeView';
+import { analyzeContextFree } from './compiler/contextfree';
+import { contextFreePresets } from './content/contextfree';
+import { ContextFreeView } from './components/ContextFreeView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -120,12 +123,13 @@ const stageNames: Record<Stage, string> = {
   attribute: T('属性计算'),
   loopopt: T('强度削减与循环倒置'),
   pre: T('部分冗余消除与全局值编号'),
+  contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' ? 'functions' // shares the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -196,6 +200,16 @@ const inputCopy = {
     run: T('计算属性'),
     dirty: T('文法、规则或输入已修改。计算属性后更新右侧结果。'),
     presets: attributePresets,
+  },
+  contextfree: {
+    title: T('文法与输入'),
+    format: T('EBNF 或产生式 / %% / 输入'),
+    custom: T('自定义文法'),
+    file: 'grammar.ebnf',
+    field: T('文法与输入'),
+    run: T('分析文法'),
+    dirty: T('文法或输入已修改。分析文法后更新右侧结果。'),
+    presets: contextFreePresets,
   },
 };
 function readNotebook(): Notebook {
@@ -295,7 +309,11 @@ export default function App() {
     () => (inputKind === 'attribute' ? analyzeAttributes(source, attributeOrder) : undefined),
     [inputKind, source, attributeOrder],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || gcResult || attributeResult;
+  const contextFreeResult = useMemo(
+    () => (inputKind === 'contextfree' ? analyzeContextFree(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || gcResult || attributeResult || contextFreeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -320,6 +338,7 @@ export default function App() {
     functions: { source: functionPresets[0].code, draft: functionPresets[0].code },
     gc: { source: gcPresets[0].code, draft: gcPresets[0].code },
     attribute: { source: attributePresets[0].code, draft: attributePresets[0].code },
+    contextfree: { source: contextFreePresets[0].code, draft: contextFreePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1067,6 +1086,16 @@ export default function App() {
                             {T('每条规则是“符号.属性 = 表达式”。给左边的符号赋值是综合属性，给右边的符号赋值是继承属性；同一个符号出现两次时写成 add1、add2（从左往右，左边算第 1 个）。终结符自带 str（原文）。表达式可用整数、单引号字符串、true / false、{} 空符号表，+ - * / == != < <= > >= && || ! 和 条件 ? 值1 : 值2，以及 strToInt(s)、bind(env, 名字, 值)、lookup(env, 名字)、has(env, 名字)。')}
                           </p>
                         </details>
+                      ) : inputKind === 'contextfree' ? (
+                        <details className="language-help">
+                          <summary>{T('文法怎么写？')}</summary>
+                          <p>
+                            {T('%% 上方每行一条规则，第一条规则的名字是开始符号。“名字 : …”是 EBNF：终结符写在引号里（没在左边出现过的名字也算终结符），可用 * 重复、+ 至少一次、? 可有可无、( ) 分组、| 分开候选，[0-9] 这样的字符类匹配一个字符；规则末尾的 ; 可写可不写。“名字 -> …”是产生式，写法同实验 11，空串写 ε。以 | 开头的行接着上一行，# 或 // 开头为注释。')}
+                          </p>
+                          <p>
+                            {T('%% 下方是要分析的输入。终结符都是单个字符或字符类时，一个字符就是一个 Token，空格忽略；否则按实验 11 的办法切分：和终结符同名的单词、符号直接对应，文法里有 Num 时数字记作 Num，有 Id 时其余单词记作 Id。最多 24 个非终结符、60 条产生式、30 个 Token。')}
+                          </p>
+                        </details>
                       ) : inputKind === 'grammar' || inputKind === 'lr' ? (
                         <details className="language-help">
                           <summary>{T('文法怎么写？')}</summary>
@@ -1162,7 +1191,11 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'attribute' ? (
+                        {inputKind === 'contextfree' ? (
+                          contextFreeResult?.ok && (
+                            <ContextFreeView key={source} analysis={contextFreeResult.analysis} step={currentStep} />
+                          )
+                        ) : inputKind === 'attribute' ? (
                           attributeResult?.ok && (
                             <AttributeView key={`${source}:${attributeOrder}`} analysis={attributeResult.analysis} step={currentStep} />
                           )
@@ -1671,6 +1704,7 @@ export default function App() {
                   <p>{T('第 24 个实验于 2026-12-07 通过缓存脚本单页重读原书第 04 讲的属性计算一节：S 属性与 I 属性、带标注的 AST、value 的属性文法和语法制导翻译。规则写法沿用原书示例，树用第 12 个实验的 SLR(1) 解析建出；S / L 属性文法、依赖图与拓扑排序按龙书第 2 版第 5 章的通行定义实现，未另找外部资料核对。')}</p>
                   <p>{T('第 25 个实验于 2026-12-07 通过缓存脚本单页重读原书第 07 讲：循环优化中的归纳变量与强度折减（j = 2 * i 示例）和循环反转（while 改成 do…while）。取值区间证明、倒置条件和三版本执行对照是本项目的约定；同一次重读还给第 05 个实验补了代数化简、给第 08 个实验补了可达定义。')}</p>
                   <p>{T('第 26 个实验于 2026-12-08 从本地缓存重读原书第 07 讲：值编号的本地与全局两种（w、x、y、z 示例）、部分冗余消除（x + 4 示例）和代码提升。在没算过的入边上补算、拆分关键边、不让可能报错的计算越过输出，以及在 SSA 上沿支配树做值编号，是本项目的做法，未另找外部资料核对；没有实现懒惰代码移动和代码提升。')}</p>
+                  <p>{T('第 27 个实验于 2026-12-08 从本地缓存重读原书第 03 讲的上下文无关文法一节：EBNF 与产生式、文法的四个组成部分、正则文法与上下文无关文法的关系、“上下文无关”的含义、最左推导与最右推导。原书说正则文法就是线性文法、并以 X -> aYb 为例，这里按通行定义改正为右线性或左线性文法；歧义按龙书第 2 版第 4.2 节补充，未另找外部资料核对。')}</p>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1904,6 +1938,8 @@ function Home({
                               ? T('调用图 / 效果摘要 / 常量传播 / 内联')
                               : item.id === 'attribute'
                               ? T('综合 / 继承属性 / 依赖图 / SDT')
+                              : item.id === 'contextfree'
+                              ? T('EBNF / 推导 / 正则文法 / 歧义')
                               : item.id === 'functions'
                               ? T('CALL / RETURN / 独立栈帧 / 递归')
                               : item.id === 'outssa'
@@ -2081,7 +2117,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'pre'
+            lesson.id === 'pre' || lesson.id === 'contextfree'
               ? '2026-12-08'
               : lesson.id === 'attribute' || lesson.id === 'loopopt'
               ? '2026-12-07'
@@ -2186,6 +2222,9 @@ function Reading({
         )}
         {lesson.id === 'loopopt' && (
           <small>{T('概念来源：2026-12-07 通过缓存脚本单页重读原书第 07 讲的循环优化部分（归纳变量与强度折减、j = 2 * i 示例、循环反转）。基本归纳变量的判定、取值区间的不越界证明和只在条件以一次比较结束时倒置，是本项目为保持输出与错误一致而定的约定，未另找外部资料核对。')}</small>
+        )}
+        {lesson.id === 'contextfree' && (
+          <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 03 讲的上下文无关文法一节（EBNF 与产生式、文法的四个组成部分、正则文法是上下文无关文法的子集、为什么叫“上下文无关”、最左推导与最右推导）。原书把正则文法等同于线性文法，本实验按通行定义改为：正则文法是右线性或左线性文法，线性文法比它宽。歧义原书未讲，按龙书第 2 版第 4.2 节的通行定义补充，未另找外部资料核对；EBNF 的改写方式与解析树计数是本项目的做法。')}</small>
         )}
         {lesson.id === 'pre' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 07 讲（值编号与全局值编号、w、x 的例子、部分冗余消除与 x + 4 的例子、代码提升）。在没算过的入边上补算、拆分关键边、可能报错的计算不越过输出和其他可能报错的指令，以及沿支配树、遇到回边就当作新值的值编号，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</small>

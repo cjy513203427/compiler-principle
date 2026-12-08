@@ -14,6 +14,7 @@ import { interprocPresets } from './content/interproc';
 import { attributePresets } from './content/attribute';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { contextFreePresets } from './content/contextfree';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -153,4 +154,12 @@ it('restores the loop optimization and partial redundancy labs with bounded inpu
   expect(readUrl('?lab=pre&code=' + 'a'.repeat(2001)).source).toBe(prePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
     .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
+});
+it('opens the context-free grammar lab with its preset and a bounded input', () => {
+  expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'contextfree', contextFreePresets[6].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'contextfree', source: contextFreePresets[6].code, step: 4 });
+  expect(readUrl('?lab=contextfree&code=' + 'a'.repeat(2001)).source).toBe(contextFreePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { contextfree: '歧义' }, completed: ['contextfree'] }))
+    .toEqual({ version: 1, notes: { contextfree: '歧义' }, completed: ['contextfree'] });
 });
