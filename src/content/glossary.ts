@@ -212,4 +212,15 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'interproc', step: 3, term: T('效果摘要'), english: 'Effect summary', definition: T('为每个函数总结的效果：会不会输出、可能报错、可能停不下来。') },
   { lab: 'interproc', step: 4, term: T('跨过程常量传播'), english: 'Interprocedural constant propagation', definition: T('在所有调用点合并实参，把常量传进函数内部继续传播。') },
   { lab: 'interproc', step: 6, term: T('内联'), english: 'Inlining', definition: T('把一次调用替换成被调函数的函数体。') },
+
+  { lab: 'attribute', step: 1, term: T('属性'), english: 'Attribute', definition: T('记在语法树节点上的信息，比如类型、值；语义分析就是把它们算出来再检查。') },
+  { lab: 'attribute', step: 2, term: T('综合属性'), english: 'Synthesized attribute', definition: T('只用孩子的属性就能算出来的属性，值从下往上走；原书叫 S 属性。') },
+  { lab: 'attribute', step: 3, term: T('继承属性'), english: 'Inherited attribute', definition: T('从父节点或兄弟节点得到的属性；原书叫 I 属性。int b 里 b 的类型就是。') },
+  { lab: 'attribute', step: 4, term: T('带标注的语法树'), english: 'Annotated tree', definition: T('每个节点旁边都写上算好的属性（类型、值等）的语法树。') },
+  { lab: 'attribute', step: 5, term: T('属性文法'), english: 'Attribute grammar', definition: T('在每条产生式旁边写上属性计算规则的文法。') },
+  { lab: 'attribute', step: 6, term: T('属性依赖图'), english: 'Attribute dependency graph', definition: T('树上的每个属性是一个点，规则读的属性指向它算出的属性。') },
+  { lab: 'attribute', step: 6, term: T('拓扑排序'), english: 'Topological sort', definition: T('给有向图的点排先后，让每条箭头的起点都排在终点前面；图里有环时排不出来。') },
+  { lab: 'attribute', step: 7, term: T('语法制导翻译'), english: 'Syntax-directed translation (SDT)', definition: T('在解析的同时执行附在产生式上的规则或动作，用来算属性、填符号表或生成中间代码。') },
+  { lab: 'attribute', step: 7, term: T('S 属性文法'), english: 'S-attributed grammar', definition: T('只有综合属性的属性文法；LR 每次规约时就能把属性算出来。') },
+  { lab: 'attribute', step: 7, term: T('L 属性文法'), english: 'L-attributed grammar', definition: T('继承属性只用父节点的继承属性和左边兄弟的属性；从左往右一遍就能算完。') },
 ];

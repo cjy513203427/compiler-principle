@@ -18,8 +18,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'frontend',
     title: T('词法与文法进阶'),
-    description: T('熟悉词法和语法分析后，再看规则如何生成自动机、预测表与移进规约表。'),
-    stages: ['automata', 'minimize', 'grammar', 'lr'],
+    description: T('熟悉词法和语法分析后，再看规则如何生成自动机、预测表与移进规约表，最后在解析树上按属性文法计算类型和值。'),
+    stages: ['automata', 'minimize', 'grammar', 'lr', 'attribute'],
   },
   {
     id: 'middle',
@@ -52,7 +52,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   dominance: { before: ['cfg'], after: ['ssa', 'cse'] },
   automata: { before: ['lex'], after: ['minimize'] },
   grammar: { before: ['parse'], after: ['lr'] },
-  lr: { before: ['grammar'], after: ['semantic'] },
+  lr: { before: ['grammar'], after: ['attribute', 'semantic'] },
   ssa: { before: ['dominance', 'dataflow'], after: ['ssaopt', 'outssa'] },
   minimize: { before: ['automata'], after: ['grammar'] },
   outssa: { before: ['ssa', 'ssaopt'], after: ['regalloc', 'vm'] },
@@ -64,4 +64,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   ssaopt: { before: ['ssa', 'outssa', 'dataflow'], after: ['regalloc', 'cse'] },
   codegen: { before: ['regalloc', 'schedule'], after: ['functions', 'gc'] },
   interproc: { before: ['functions', 'dataflow'], after: ['optimize', 'codegen'] },
+  attribute: { before: ['lr', 'semantic'], after: ['ir'] },
 };

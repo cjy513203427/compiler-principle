@@ -1,0 +1,234 @@
+.attribute-order .attribute-choices {
+  display: grid;
+  gap: 6px;
+}
+.attribute-order label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.attr-class {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #cfdcc0;
+  border-radius: 8px;
+  background: #f4f8ec;
+}
+.attr-class strong {
+  color: var(--deep);
+}
+.attr-class.general {
+  border-color: #ecd2b8;
+  background: #fdf6ee;
+}
+.attr-class.general strong {
+  color: #7a4512;
+}
+.attr-class ul,
+.g-warning ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.attr-rules > li > div {
+  min-width: 0;
+}
+.attr-rules ul {
+  list-style: none;
+  margin: 2px 0 4px;
+  padding: 0;
+}
+.attr-rules ul li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.attr-rules ul li.active {
+  background: var(--ide-current);
+  box-shadow: inset 3px 0 var(--ide-accent);
+}
+.attr-rules ul li.active code {
+  color: #ffffff;
+}
+.attr-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  color: #1e1e1e;
+}
+.attr-badge.syn {
+  background: #b5d77a;
+}
+.attr-badge.inh {
+  background: #9cdcfe;
+}
+.attr-records {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.attr-records > li {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 6px;
+  background: #fafcf6;
+}
+.attr-records > li.error,
+.attr-records > li.waiting,
+.attr-records > li.norule {
+  border-left-color: #b4532a;
+  background: #fdf6ee;
+}
+.attr-records strong {
+  font-family: var(--mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.attr-outcome {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.attr-records ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.attr-records ul li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.attr-records ul li span {
+  color: var(--muted);
+}
+.attr-records ul li b {
+  font-family: var(--mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.attr-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.attr-stack > span {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fafcf6;
+  font-size: 12px;
+}
+.attr-stack > span.top {
+  border-color: var(--green);
+  box-shadow: inset 0 -3px 0 var(--green);
+}
+.attr-stack code,
+.attr-stack small {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.attr-stack .empty {
+  color: var(--muted);
+  border-style: dashed;
+}
+.attr-tree {
+  max-height: 480px;
+}
+.attr-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.attr-row.unbuilt {
+  opacity: 0.4;
+}
+.attr-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid #c9cfc3;
+  border-radius: 10px;
+  background: white;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+.attr-chip .attr-kind {
+  margin-right: 2px;
+  color: var(--muted);
+}
+.attr-chip b {
+  font-weight: 600;
+}
+.attr-chip.value {
+  border-color: #c5d9a8;
+  background: #e3efd0;
+}
+.attr-chip.pending {
+  color: var(--muted);
+  border-style: dotted;
+}
+.attr-chip.error,
+.attr-chip.waiting,
+.attr-chip.norule {
+  border-color: #e0b79a;
+  background: #fdf0e6;
+  color: #7a4512;
+}
+.attr-chip.current {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+  font-weight: 600;
+}
+.attr-chip.input {
+  outline: 2px dashed #8a6a12;
+  outline-offset: 1px;
+}
+.attr-compare {
+  margin-top: 12px;
+}
+.attr-compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  /* Three short columns: wrap on a phone instead of scrolling sideways. */
+  white-space: normal;
+}
+.attr-compare th,
+.attr-compare td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.attr-compare tr.current th,
+.attr-compare tr.current td {
+  background: #edf3e5;
+}
+.attr-order-list {
+  margin: 6px 0 0;
+  padding-left: 24px;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .attribute-order label {
+    min-height: 44px;
+  }
+}

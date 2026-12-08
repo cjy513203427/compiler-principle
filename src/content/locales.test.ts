@@ -67,6 +67,7 @@ async function labs() {
     interproc: (await import('../compiler/interproc')).analyzeInterproc,
     gc: (await import('../compiler/gc')).analyzeGc,
     copies: (await import('../compiler/outssa')).analyzeCopyExperiment,
+    attribute: (await import('../compiler/attribute')).analyzeAttributes,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -89,6 +90,7 @@ async function labs() {
     ['interproc', (await import('./interproc')).interprocPresets, own.interproc],
     ['gc', (await import('./gc')).gcPresets, own.gc],
     ['copies', (await import('./outssa')).copyPresets, own.copies],
+    ['attribute', (await import('./attribute')).attributePresets, own.attribute],
   ];
   return lists;
 }
@@ -100,6 +102,7 @@ const CONTENT = {
   glossary: () => import('./glossary'),
   recap: () => import('./recap'),
   assembly: () => import('./assembly'),
+  attribute: () => import('./attribute'),
   assemblyReading: () => import('./assembly-reading'),
   automata: () => import('./automata'),
   codegen: () => import('./codegen'),

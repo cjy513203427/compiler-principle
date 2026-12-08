@@ -15,6 +15,7 @@ import { gcLesson } from './gc';
 import { ssaOptLesson, ssaOptPresets } from './ssaopt';
 import { codegenLesson } from './codegen';
 import { interprocLesson } from './interproc';
+import { attributeLesson } from './attribute';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
 export const CONTROL_FLOW_REFERENCE =
@@ -919,6 +920,7 @@ export const lessons: Lesson[] = [
   ssaOptLesson,
   codegenLesson,
   interprocLesson,
+  attributeLesson,
 ];
 export const flowPresets = [
   {

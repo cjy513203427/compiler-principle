@@ -31,6 +31,7 @@ const picks: Record<Stage, string[]> = {
   ssaopt: ['Fact', 'Conditional constant propagation', 'Fixed point', 'Live', 'Static single assignment (SSA)', 'Phi function', 'Parallel copy', 'Interference graph'],
   codegen: ['Safe integer range', 'Three-address code', 'Post-order traversal', 'Live', 'Stack frame', 'Register', 'Spill', 'Interference graph'],
   interproc: ['Recursion', 'Arithmetic overflow', 'Intermediate representation (IR)', 'Conditional constant propagation', 'Function', 'Parameter', 'Argument', 'Return value'],
+  attribute: ['Abstract syntax tree (AST)', 'Recursive descent', 'Semantic analysis', 'Symbol table', 'Type checking', 'Post-order traversal', 'Production', 'Reduce'],
 };
 
 const byName = new Map(glossary.map((entry) => [entry.english, entry]));

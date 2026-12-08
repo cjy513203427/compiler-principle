@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compile, type Compilation } from '../compiler';
+import { analyzeAttributes } from '../compiler/attribute';
 import { analyzeAutomata } from '../compiler/automata';
 import { defaultCodegenSettings } from '../compiler/codegen';
 import { analyzeFunctions } from '../compiler/functions';
@@ -12,6 +13,7 @@ import { analyzeMinimization } from '../compiler/minimize';
 import { analyzeCopyExperiment } from '../compiler/outssa';
 import { defaultRegisterSettings } from '../compiler/regalloc';
 import { extractMessages } from '../i18n/extract';
+import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
 import { functionPresets } from './functions';
@@ -62,6 +64,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['functions', functionPresets, analyzeFunctions],
   ['gc', gcPresets, analyzeGc],
   ['interproc', [...interprocPresets, ...functionPresets], analyzeInterproc],
+  ['attribute', attributePresets, analyzeAttributes],
 ];
 
 /**
@@ -111,6 +114,7 @@ const panelFiles: Record<string, string> = {
   'SsaOptView.tsx': 'ssaopt',
   'CodegenView.tsx': 'codegen',
   'InterprocView.tsx': 'interproc',
+  'AttributeView.tsx': 'attribute',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

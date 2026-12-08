@@ -25,6 +25,7 @@ const LABS = [
   'ssaopt',
   'codegen',
   'interproc',
+  'attribute',
 ];
 const NAMES = {
   en: {

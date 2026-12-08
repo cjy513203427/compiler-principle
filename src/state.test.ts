@@ -11,6 +11,7 @@ import { gcPresets } from './content/gc';
 import { ssaOptPresets } from './content/ssaopt';
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
+import { attributePresets } from './content/attribute';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -91,9 +92,10 @@ it('round-trips the current executable state without encoding private notes', ()
   const code = 'int integer = 5;\nprint(integer); // & ?';
   const url = shareUrl('http://localhost:5173/?old=1#fragment', 'vm', code, 12, options);
   expect(readUrl(new URL(url).search)).toEqual({ route: 'vm', source: code, step: 12, options,
-    registers: { count: 3, algorithm: 'color' }, codegen: { pool: 'full', input: 'raw' } });
+    registers: { count: 3, algorithm: 'color' }, codegen: { pool: 'full', input: 'raw' }, attributeOrder: 'graph' });
   expect(url).not.toContain('regs=');
   expect(url).not.toContain('pool=');
+  expect(url).not.toContain('order=');
   expect(url).not.toContain('notes');
   expect(new URL(url).hash).toBe('');
 });
@@ -127,4 +129,14 @@ it('bounds and validates untrusted URLs and imports', () => {
       completed: ['lex', 'unknown', 'lex'],
     }),
   ).toEqual({ version: 1, notes: { lex: '<script>alert(1)</script>' }, completed: ['lex'] });
+});
+it('opens the attribute lab with its preset and a bounded evaluation order', () => {
+  expect(readUrl('?lab=attribute')).toMatchObject({ route: 'attribute', source: attributePresets[0].code, attributeOrder: 'graph' });
+  const shared = shareUrl('http://localhost:5173', 'attribute', attributePresets[2].code, 5, defaultOptions, undefined, undefined, 'reduce');
+  expect(new URL(shared).searchParams.get('order')).toBe('reduce');
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'attribute', source: attributePresets[2].code, step: 5, attributeOrder: 'reduce' });
+  expect(readUrl('?lab=attribute&order=sideways').attributeOrder).toBe('graph');
+  expect(readUrl('?lab=attribute&code=' + 'a'.repeat(2001)).source).toBe(attributePresets[0].code);
+  // Other labs never carry the order.
+  expect(new URL(shareUrl('http://localhost:5173', 'lr', 'x', 0, defaultOptions, undefined, undefined, 'dfs')).searchParams.get('order')).toBeNull();
 });

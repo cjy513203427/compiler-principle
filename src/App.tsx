@@ -46,6 +46,9 @@ import type { CodegenSettings } from './compiler/codegen';
 import { gcPresets } from './content/gc';
 import { analyzeGc } from './compiler/gc';
 import { GcView } from './components/GcView';
+import { analyzeAttributes, type AttributeOrder } from './compiler/attribute';
+import { attributePresets } from './content/attribute';
+import { AttributeOrderFieldset, AttributeView } from './components/AttributeView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -112,12 +115,13 @@ const stageNames: Record<Stage, string> = {
   ssaopt: T('SSA 优化与复制合并'),
   codegen: T('指令选择与代码生成'),
   interproc: T('跨过程分析与内联'),
+  attribute: T('属性计算'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' ? 'functions' // shares the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -179,6 +183,16 @@ const inputCopy = {
     dirty: T('文法或输入已修改。构造 LR 表后更新右侧结果。'),
     presets: lrPresets,
   },
+  attribute: {
+    title: T('属性文法与输入'),
+    format: T('产生式 [ 规则 ] / %% / 输入'),
+    custom: T('自定义属性文法'),
+    file: 'grammar.ag',
+    field: T('属性文法与输入'),
+    run: T('计算属性'),
+    dirty: T('文法、规则或输入已修改。计算属性后更新右侧结果。'),
+    presets: attributePresets,
+  },
 };
 function readNotebook(): Notebook {
   try {
@@ -200,6 +214,7 @@ export default function App() {
   const [options, setOptions] = useState<OptimizationOptions>(initial.options);
   const [registers, setRegisters] = useState<RegisterSettings>(initial.registers);
   const [codegenSettings, setCodegenSettings] = useState<CodegenSettings>(initial.codegen);
+  const [attributeOrder, setAttributeOrder] = useState<AttributeOrder>(initial.attributeOrder);
   const [notebook, setNotebook] = useState<Notebook>(readNotebook);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -270,7 +285,11 @@ export default function App() {
     () => (inputKind === 'gc' ? analyzeGc(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || gcResult;
+  const attributeResult = useMemo(
+    () => (inputKind === 'attribute' ? analyzeAttributes(source, attributeOrder) : undefined),
+    [inputKind, source, attributeOrder],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || gcResult || attributeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -294,6 +313,7 @@ export default function App() {
     minimize: { source: minimizationPresets[0].code, draft: minimizationPresets[0].code },
     functions: { source: functionPresets[0].code, draft: functionPresets[0].code },
     gc: { source: gcPresets[0].code, draft: gcPresets[0].code },
+    attribute: { source: attributePresets[0].code, draft: attributePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -367,6 +387,7 @@ export default function App() {
       setOptions(restored.options);
       setRegisters(restored.registers);
       setCodegenSettings(restored.codegen);
+      setAttributeOrder(restored.attributeOrder);
       setPlaying(false);
       setPanel('lab');
       setMenuOpen(false);
@@ -473,7 +494,7 @@ export default function App() {
       '',
       next === 'assembly' || next === 'glossary'
         ? new URL(`?lab=${next}`, baseUrl).href
-        : shareUrl(baseUrl, next, nextSource, 0, nextOptions, registers, codegenSettings),
+        : shareUrl(baseUrl, next, nextSource, 0, nextOptions, registers, codegenSettings, attributeOrder),
     );
     window.scrollTo({ top: 0, behavior: 'instant' });
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
@@ -509,7 +530,7 @@ export default function App() {
     const baseUrl = new URL(localePath('/', target), window.location.origin).href;
     if (lesson) {
       const u = new URL(
-        shareUrl(baseUrl, route, source, currentStep, options, registers, codegenSettings),
+        shareUrl(baseUrl, route, source, currentStep, options, registers, codegenSettings, attributeOrder),
       );
       return `${u.pathname}${u.search}${window.location.hash}`;
     }
@@ -535,6 +556,11 @@ export default function App() {
     setPlaying(false);
     setStep(0);
   }
+  function changeAttributeOrder(next: AttributeOrder) {
+    setAttributeOrder(next);
+    setPlaying(false);
+    setStep(0);
+  }
   function changeOptions(key: keyof OptimizationOptions) {
     setOptions((previous) => ({ ...previous, [key]: !previous[key] }));
     setPlaying(false);
@@ -542,7 +568,7 @@ export default function App() {
   }
   async function copyShare() {
     const baseUrl = new URL(localePath('/'), window.location.origin).href;
-    const url = shareUrl(baseUrl, route, source, currentStep, options, registers, codegenSettings);
+    const url = shareUrl(baseUrl, route, source, currentStep, options, registers, codegenSettings, attributeOrder);
     window.history.replaceState(null, '', url);
     try {
       await navigator.clipboard.writeText(url);
@@ -1017,7 +1043,20 @@ export default function App() {
                       {lesson.id === 'codegen' && (
                         <CodegenSettingsFieldset settings={codegenSettings} onChange={changeCodegen} />
                       )}
-                      {inputKind === 'grammar' || inputKind === 'lr' ? (
+                      {lesson.id === 'attribute' && (
+                        <AttributeOrderFieldset order={attributeOrder} onChange={changeAttributeOrder} />
+                      )}
+                      {inputKind === 'attribute' ? (
+                        <details className="language-help">
+                          <summary>{T('属性文法怎么写？')}</summary>
+                          <p>
+                            {T('产生式和实验 11、12 一样写成“左边 -> 右边”，带规则的产生式一行只写一个候选。规则写在行末的 [ ] 里，多条用 ; 分开；规则太长时，可以另起一行，只写 [ … ]，它属于上面那条产生式。')}
+                          </p>
+                          <p>
+                            {T('每条规则是“符号.属性 = 表达式”。给左边的符号赋值是综合属性，给右边的符号赋值是继承属性；同一个符号出现两次时写成 add1、add2（从左往右，左边算第 1 个）。终结符自带 str（原文）。表达式可用整数、单引号字符串、true / false、{} 空符号表，+ - * / == != < <= > >= && || ! 和 条件 ? 值1 : 值2，以及 strToInt(s)、bind(env, 名字, 值)、lookup(env, 名字)、has(env, 名字)。')}
+                          </p>
+                        </details>
+                      ) : inputKind === 'grammar' || inputKind === 'lr' ? (
                         <details className="language-help">
                           <summary>{T('文法怎么写？')}</summary>
                           <p>
@@ -1112,7 +1151,11 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'gc' ? (
+                        {inputKind === 'attribute' ? (
+                          attributeResult?.ok && (
+                            <AttributeView key={`${source}:${attributeOrder}`} analysis={attributeResult.analysis} step={currentStep} />
+                          )
+                        ) : inputKind === 'gc' ? (
                           gcResult?.ok && <GcView key={source} analysis={gcResult.analysis} step={currentStep} />
                         ) : route === 'interproc' ? (
                           interproc?.ok && <InterprocView key={source} analysis={interproc.analysis} step={currentStep} />
@@ -1614,6 +1657,7 @@ export default function App() {
                   <p>{T('第 23 个实验于 2026-11-26 把第 15 讲加入抓取脚本的允许列表，单页读取其中的内联一节（把被调方法体展开到调用处、热点且不太大、内联带来跨过程优化、atLeastTen(3) 示例），并核对 Cornell CS 6120 的跨过程分析课（内联、代码膨胀、递归无法完全展开）与 LLVM IPSCCP 的源码说明。效果摘要只区分输出、可能报错与可能不终止，是本项目的约定；没有实现逃逸分析与基于运行统计的内联。')}</p>
                   <a href={INTERPROC_REFERENCE} target="_blank" rel="noreferrer">Cornell CS 6120 · Interprocedural Analysis ↗</a>
                   <a href={IPSCCP_REFERENCE} target="_blank" rel="noreferrer">LLVM · Interprocedural SCCP ↗</a>
+                  <p>{T('第 24 个实验于 2026-12-07 通过缓存脚本单页重读原书第 04 讲的属性计算一节：S 属性与 I 属性、带标注的 AST、value 的属性文法和语法制导翻译。规则写法沿用原书示例，树用第 12 个实验的 SLR(1) 解析建出；S / L 属性文法、依赖图与拓扑排序按龙书第 2 版第 5 章的通行定义实现，未另找外部资料核对。')}</p>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1841,6 +1885,8 @@ function Home({
                               ? T('树覆盖 / 预着色 / x86-64 执行')
                               : item.id === 'interproc'
                               ? T('调用图 / 效果摘要 / 常量传播 / 内联')
+                              : item.id === 'attribute'
+                              ? T('综合 / 继承属性 / 依赖图 / SDT')
                               : item.id === 'functions'
                               ? T('CALL / RETURN / 独立栈帧 / 递归')
                               : item.id === 'outssa'
@@ -2018,7 +2064,11 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id) ? '2026-11-18' : '2026-11-16',
+            lesson.id === 'attribute'
+              ? '2026-12-07'
+              : ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id)
+                ? '2026-11-18'
+                : '2026-11-16',
           )}
         </small>
         {lesson.id === 'grammar' && (
@@ -2079,6 +2129,9 @@ function Reading({
             <a href={OUT_SSA_REFERENCE} target="_blank" rel="noreferrer">Cornell CS 6120 · Converting from SSA ↗</a>
             <a href={SSA_DECONSTRUCTION_REFERENCE} target="_blank" rel="noreferrer">CMU 15-411 · SSA Deconstruction ↗</a>
           </>
+        )}
+        {lesson.id === 'attribute' && (
+          <small>{T('概念来源：2026-12-07 通过缓存脚本单页重读原书第 04 讲的属性计算一节（S 属性与 I 属性、带标注的 AST、value 的属性文法、语法制导翻译）。S / L 属性文法、属性依赖图与拓扑排序按龙书第 2 版第 5 章的通行定义实现，未另找外部资料核对；三种计算顺序的对照是本项目的教学设计。')}</small>
         )}
         {lesson.id === 'interproc' && (
           <>

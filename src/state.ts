@@ -19,7 +19,9 @@ import { ssaOptPresets } from './content/ssaopt';
 import { normalizeRegisterSettings, type RegisterSettings } from './compiler/regalloc';
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
+import { attributePresets } from './content/attribute';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
+import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
 export type Route = Stage | 'home' | 'notes' | 'sources' | 'assembly' | 'glossary';
 export type NoteId = Stage | AssemblyNoteId;
@@ -45,6 +47,8 @@ export function readUrl(search: string) {
         ? functionPresets[0].code
         : route === 'interproc'
         ? interprocPresets[0].code
+        : route === 'attribute'
+        ? attributePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'
@@ -86,7 +90,8 @@ export function readUrl(search: string) {
         : defaultOptions;
   const registers = normalizeRegisterSettings(params.get('regs') ?? undefined, params.get('alloc'));
   const codegen = normalizeCodegenSettings(params.get('pool') ?? undefined, params.get('ir') ?? undefined);
-  return { route, source, step, options, registers, codegen };
+  const attributeOrder = normalizeAttributeOrder(params.get('order'));
+  return { route, source, step, options, registers, codegen, attributeOrder };
 }
 export function shareUrl(
   base: string,
@@ -96,6 +101,7 @@ export function shareUrl(
   options: OptimizationOptions,
   registers?: RegisterSettings,
   codegen?: CodegenSettings,
+  attributeOrder?: AttributeOrder,
 ) {
   const url = new URL(base);
   url.search = '';
@@ -112,6 +118,7 @@ export function shareUrl(
     url.searchParams.set('pool', codegen.pool);
     url.searchParams.set('ir', codegen.input);
   }
+  if (route === 'attribute' && attributeOrder) url.searchParams.set('order', attributeOrder);
   return url.href;
 }
 export interface Notebook {
