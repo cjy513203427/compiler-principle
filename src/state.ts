@@ -19,6 +19,7 @@ import { prePresets } from './content/pre';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
+import { machinePresets } from './content/machines';
 import { gcPresets } from './content/gc';
 import { ssaOptPresets } from './content/ssaopt';
 import { normalizeRegisterSettings, type RegisterSettings } from './compiler/regalloc';
@@ -76,6 +77,8 @@ export function readUrl(search: string) {
         ? pdgPresets[0].code
         : route === 'flowopt'
         ? flowOptPresets[0].code
+        : route === 'machines'
+        ? machinePresets[0].code
         : route === 'ssaopt'
         ? ssaOptPresets[0].code
         : route === 'codegen'

@@ -25,9 +25,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'middle',
     title: T('程序表示与调用'),
     description: T(
-      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，最后跨函数分析效果、传播常量与内联。',
+      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，最后跨函数分析效果、传播常量与内联。',
     ),
-    stages: ['irforms', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'interproc'],
+    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'interproc'],
   },
   {
     id: 'backend',
@@ -68,8 +68,9 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   loopopt: { before: ['cse', 'dataflow'], after: ['flowopt', 'pre', 'regalloc', 'codegen'] },
   pre: { before: ['cse', 'ssa', 'outssa'], after: ['regalloc', 'ssaopt'] },
   contextfree: { before: ['lr', 'automata'], after: ['attribute', 'grammar'] },
-  irforms: { before: ['vm', 'ir'], after: ['cfg', 'codegen'] },
+  irforms: { before: ['vm', 'ir'], after: ['machines', 'cfg', 'codegen'] },
   pdg: { before: ['dominance', 'dataflow'], after: ['ssa', 'schedule'] },
   flowopt: { before: ['loopopt', 'dominance'], after: ['pre', 'schedule'] },
   tailcall: { before: ['interproc', 'codegen'], after: ['loopopt', 'gc'] },
+  machines: { before: ['vm', 'irforms'], after: ['regalloc', 'functions', 'codegen'] },
 };

@@ -29,7 +29,8 @@ export type Stage =
   | 'irforms'
   | 'pdg'
   | 'flowopt'
-  | 'tailcall';
+  | 'tailcall'
+  | 'machines';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

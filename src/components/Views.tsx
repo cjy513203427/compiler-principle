@@ -23,6 +23,7 @@ import { PreView } from './PreView';
 import { IrFormsView } from './IrFormsView';
 import { PdgView } from './PdgView';
 import { FlowOptView } from './FlowOptView';
+import { MachinesView } from './MachinesView';
 import { SsaOptView } from './SsaOptView';
 import { CodegenView } from './CodegenView';
 import type { OptimizationOptions } from '../compiler/model';
@@ -82,6 +83,8 @@ export function traceLength(result: Compilation, stage: Stage): number {
       return result.pdg?.frames.length || 0;
     case 'flowopt':
       return result.flowopt?.frames.length || 0;
+    case 'machines':
+      return result.machines?.frames.length || 0;
     case 'ssaopt':
       return result.ssaopt?.frames.length || 0;
     case 'codegen':
@@ -146,6 +149,8 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
       return result.pdg?.frames[step]?.message || '';
     case 'flowopt':
       return result.flowopt?.frames[step]?.message || '';
+    case 'machines':
+      return result.machines?.frames[step]?.message || '';
     case 'ssaopt':
       return result.ssaopt?.frames[step]?.message || '';
     case 'codegen':
@@ -665,6 +670,7 @@ export function ResultView({
   if (stage === 'irforms') return <IrFormsView result={result} step={step} />;
   if (stage === 'pdg') return <PdgView result={result} step={step} />;
   if (stage === 'flowopt') return <FlowOptView result={result} step={step} />;
+  if (stage === 'machines') return <MachinesView result={result} step={step} />;
   if (stage === 'ssaopt') return <SsaOptView result={result} step={step} />;
   if (stage === 'codegen') return <CodegenView result={result} step={step} />;
   if (stage === 'dataflow')

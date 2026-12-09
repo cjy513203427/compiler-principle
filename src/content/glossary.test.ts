@@ -60,6 +60,7 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   irforms: (r) => [r.irforms],
   pdg: (r) => [r.pdg],
   flowopt: (r) => [r.flowopt],
+  machines: (r) => [r.machines],
   ssaopt: (r) => [r.ssaopt],
   codegen: (r) => [r.codegen, r.codegenSweep],
 };
@@ -98,6 +99,7 @@ function labOutputs() {
       irforms: true,
       pdg: true,
       flowopt: true,
+      machines: true,
       registers: defaultRegisterSettings,
       codegen: defaultCodegenSettings,
     });
@@ -138,6 +140,7 @@ const panelFiles: Record<string, string> = {
   'PdgView.tsx': 'pdg',
   'FlowOptView.tsx': 'flowopt',
   'TailCallView.tsx': 'tailcall',
+  'MachinesView.tsx': 'machines',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -204,6 +207,8 @@ describe('glossary', () => {
     'functions 调用约定': "this lab's own convention, spelled out in the same note",
     'cse 未定义行为': 'explained in place; lab 22 goes deeper',
     'ssaopt 未定义行为': 'explained in place; lab 22 goes deeper',
+    'optimize 常量表': 'only inside 常量表达式 (constant expression), a different word',
+    'interproc 常量表': 'the same 常量表达式, from the lab 05 optimizer it runs on main',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

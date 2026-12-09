@@ -47,6 +47,7 @@ import { prePresets } from './content/pre';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
+import { machinePresets, JVM_FRAMES_REFERENCE, LUA_VM_REFERENCE } from './content/machines';
 import { ssaOptPresets, SCCP_REFERENCE, SSA_OPT_REFERENCE, LOST_COPY_REFERENCE } from './content/ssaopt';
 import { codegenPresets, TILING_REFERENCE, SYSV_ABI_REFERENCE, INTEL_SDM_REFERENCE } from './content/codegen';
 import { CodegenSettingsFieldset } from './components/CodegenView';
@@ -133,6 +134,7 @@ const stageNames: Record<Stage, string> = {
   pdg: T('程序依赖图'),
   flowopt: T('控制流优化'),
   tailcall: T('尾调用与叶子函数'),
+  machines: T('栈机与寄存器机'),
   contextfree: T('上下文无关文法'),
 };
 type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree';
@@ -281,11 +283,12 @@ export default function App() {
   const needsIrForms = route === 'irforms';
   const needsPdg = route === 'pdg';
   const needsFlowOpt = route === 'flowopt';
+  const needsMachines = route === 'machines';
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsIrForms, needsPdg, needsFlowOpt, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -340,7 +343,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -517,6 +520,8 @@ export default function App() {
               ? pdgPresets[0].code
               : next === 'flowopt'
               ? flowOptPresets[0].code
+              : next === 'machines'
+              ? machinePresets[0].code
               : next === 'ssaopt'
               ? ssaOptPresets[0].code
               : next === 'codegen'
@@ -1738,6 +1743,9 @@ export default function App() {
                   <p>{T('第 31 个实验于 2026-12-09 从本地缓存重读原书第 07 讲的“思路 7：减少过程调用的开销”（尾调用与尾递归优化、f() 里 return g(a,b) 的例子、尾递归转化为循环、叶子程序优化与栈顶之外的内存），并核对 GCC 手册的 -foptimize-sibling-calls 说明（-O2、-O3、-Os 时打开）与 x86-64 psABI 对 red zone 的规定（rsp 下方 128 字节，信号和中断处理程序不会改写，叶子函数可以把整个栈帧放在这里）。只认 call 之后只剩复制和 return 的形状、尾递归在 IR 上改成循环、把打印也算作调用、机器代码按固定模板逐条翻译，是本项目的做法；页面结果没有在真实 CPU 或汇编器上验证。')}</p>
                   <a href={TAIL_CALL_REFERENCE} target="_blank" rel="noreferrer">GCC · -foptimize-sibling-calls ↗</a>
                   <a href={SYSV_ABI_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · System V AMD64 调用约定 ↗')}</a>
+                  <p>{T('第 32 个实验于 2026-12-09 把第 05 讲加入抓取脚本的允许列表，单页读取一次后从本地缓存阅读：物理机与虚拟机两种执行方式、指令指针、栈机与寄存器机的区别、2 + 3 * 5 的栈机代码与后序遍历、寄存器机省去 push 指令、寄存器可能只是栈帧中的位置。另外核对 JVM 规范第 2.6 节的栈帧（局部变量数组、操作数栈和常量池引用，大小在编译时确定）和 Lua 5.0 实现论文的寄存器式虚拟机（寄存器放在活动记录里、每条指令 32 位、寄存器机的代码体积与解码开销）。两种代码直接从语法树生成、本页的字节编码和帧里读写次数的统计，是本项目的做法。')}</p>
+                  <a href={JVM_FRAMES_REFERENCE} target="_blank" rel="noreferrer">JVM Specification · 2.6 Frames ↗</a>
+                  <a href={LUA_VM_REFERENCE} target="_blank" rel="noreferrer">The Implementation of Lua 5.0 ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1881,7 +1889,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'irforms', 'pdg', 'flowopt', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -1965,6 +1973,8 @@ function Home({
                               ? T('后支配 / 控制依赖 / 程序切片')
                               : item.id === 'flowopt'
                               ? T('反分支 / 循环简化 / 循环展开 / 拉直')
+                              : item.id === 'machines'
+                              ? T('后序遍历 / 操作数栈 / 寄存器 / 分派次数')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2158,7 +2168,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'flowopt' || lesson.id === 'tailcall'
+            lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
@@ -2274,6 +2284,13 @@ function Reading({
         )}
         {lesson.id === 'pdg' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖和控制依赖、Java 与 JavaScript 编译器用类似的结构、节点之海）及其参考资料 The Program Dependence Graph and its Use in Optimization。后支配、沿后支配树计算控制依赖和程序切片按 Ferrante 等人与 Weiser 的通行定义实现，未另找外部资料核对；语句级节点和虚拟机核对是本项目的做法。')}</small>
+        )}
+        {lesson.id === 'machines' && (
+          <>
+            <small>{T('概念来源：2026-12-09 单页读取原书第 05 讲（物理机与虚拟机、栈机与寄存器机、2 + 3 * 5 的栈机代码、寄存器机省去 push 指令）；补充核对 JVM 规范的栈帧结构与 Lua 5.0 实现论文的寄存器式虚拟机。两种代码的生成方式与字节编码是本项目的教学约定。')}</small>
+            <a href={JVM_FRAMES_REFERENCE} target="_blank" rel="noreferrer">JVM Specification · 2.6 Frames ↗</a>
+            <a href={LUA_VM_REFERENCE} target="_blank" rel="noreferrer">The Implementation of Lua 5.0 ↗</a>
+          </>
         )}
         {lesson.id === 'tailcall' && (
           <>

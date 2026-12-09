@@ -18,6 +18,7 @@ import { prePresets } from './content/pre';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
+import { machinePresets } from './content/machines';
 import { contextFreePresets } from './content/contextfree';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -188,6 +189,14 @@ it('opens the control-flow optimization lab with its preset and a bounded Mini C
   expect(readUrl('?lab=flowopt&code=' + 'a'.repeat(2001)).source).toBe(flowOptPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { flowopt: '拉直' }, completed: ['flowopt'] }))
     .toEqual({ version: 1, notes: { flowopt: '拉直' }, completed: ['flowopt'] });
+});
+it('opens the stack and register machine lab with its preset and a bounded Mini C program', () => {
+  expect(readUrl('?lab=machines')).toMatchObject({ route: 'machines', source: machinePresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'machines', machinePresets[1].code, 5, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'machines', source: machinePresets[1].code, step: 5 });
+  expect(readUrl('?lab=machines&code=' + 'a'.repeat(2001)).source).toBe(machinePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { machines: '分派' }, completed: ['machines'] }))
+    .toEqual({ version: 1, notes: { machines: '分派' }, completed: ['machines'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

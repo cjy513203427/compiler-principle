@@ -158,6 +158,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'regalloc', step: 4, term: T('度数'), english: 'Degree', definition: T('图中一个点连着几条边，也就是有几个邻居。') },
   { lab: 'regalloc', step: 5, term: T('活跃区间'), english: 'Live interval', definition: T('一个值从第一次到最后一次活跃的范围；线性扫描按它发放寄存器。') },
   { lab: 'regalloc', step: 5, term: T('线性扫描'), english: 'Linear scan', definition: T('把每个值活跃的范围排成区间，按程序顺序扫一遍、依次发放寄存器的分配方法。') },
+  { lab: 'regalloc', step: 6, term: T('寄存器机'), english: 'Register machine', definition: T('指令直接写出操作数在哪个寄存器里的机器，比如 r2 = r0 + r1。实验 17 用它运行分配后的代码，实验 32 拿它和栈机比较。') },
 
   { lab: 'schedule', step: 1, term: T('周期'), english: 'Cycle', definition: T('CPU 工作的一拍。') },
   { lab: 'schedule', step: 1, term: T('延迟'), english: 'Latency', definition: T('一条指令发出后，要过几个周期结果才能用。') },
@@ -261,4 +262,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'tailcall', step: 3, term: T('尾递归'), english: 'Tail recursion', definition: T('调用的正是函数自己的尾调用；把实参赋给形参、再跳回函数开头，就能改成循环，这叫尾递归消除。') },
   { lab: 'tailcall', step: 5, term: T('叶子函数'), english: 'Leaf function', definition: T('不再调用任何函数的函数，在调用图里是一片叶子；它不会把返回地址压到栈顶下方，所以可以不建栈帧。') },
   { lab: 'tailcall', step: 5, term: 'red zone', english: 'Red zone', definition: T('System V AMD64 调用约定里 rsp 下方的 128 字节：信号和中断处理程序不会改写它，叶子函数可以把变量直接放在这里，不用移动 rsp。') },
+  { lab: 'machines', step: 1, term: T('分派'), english: 'Dispatch', definition: T('解释器看一条指令的操作码，跳到处理这种指令的代码去执行；每执行一条指令都要分派一次。') },
+  { lab: 'machines', step: 2, term: T('栈机'), english: 'Stack machine', definition: T('运算指令不写操作数的机器：从操作数栈顶弹出操作数，算完把结果压回去。JVM 和实验 06 的栈式 VM 都是栈机。') },
+  { lab: 'machines', step: 3, term: T('常量表'), english: 'Constant table', definition: T('集中存放程序里用到的常数的表；指令里只写编号，执行时按编号到表里取值。') },
 ];

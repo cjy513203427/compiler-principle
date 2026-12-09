@@ -22,6 +22,7 @@ import { irFormsLesson, irFormsPresets } from './irforms';
 import { pdgLesson, pdgPresets } from './pdg';
 import { flowOptLesson, flowOptPresets } from './flowopt';
 import { tailCallLesson } from './tailcall';
+import { machinesLesson, machinePresets } from './machines';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -45,6 +46,11 @@ export const chapters = [
     number: '04',
     title: T('语义分析：让程序符合语义规则'),
     file: '04 语义分析：让程序符合语义规则.md',
+  },
+  {
+    number: '05',
+    title: T('运行时机制：程序如何运行，你有发言权'),
+    file: '05 运行时机制：程序如何运行，你有发言权.md',
   },
   {
     number: '06',
@@ -957,6 +963,7 @@ export const lessons: Lesson[] = [
   pdgLesson,
   flowOptLesson,
   tailCallLesson,
+  machinesLesson,
 ];
 export const flowPresets = [
   {
@@ -1125,5 +1132,6 @@ export const presets = [
   ...irFormsPresets,
   ...pdgPresets,
   ...flowOptPresets,
+  ...machinePresets,
 ];
 export const defaultOptions = { fold: true, propagate: true, dead: true, algebra: true };
