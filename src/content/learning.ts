@@ -33,9 +33,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'backend',
     title: T('优化、后端与运行时'),
     description: T(
-      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，然后把 IR 真正翻译成 x86-64 汇编；最后看运行时怎样回收不再使用的对象。',
+      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，然后把 IR 真正翻译成 x86-64 汇编；最后看运行时怎样回收不再使用的对象。',
     ),
-    stages: ['cse', 'loopopt', 'pre', 'regalloc', 'schedule', 'codegen', 'gc'],
+    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'codegen', 'gc'],
   },
 ];
 
@@ -65,9 +65,10 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   codegen: { before: ['regalloc', 'schedule'], after: ['functions', 'gc'] },
   interproc: { before: ['functions', 'dataflow'], after: ['optimize', 'codegen'] },
   attribute: { before: ['lr', 'semantic'], after: ['ir'] },
-  loopopt: { before: ['cse', 'dataflow'], after: ['pre', 'regalloc', 'codegen'] },
+  loopopt: { before: ['cse', 'dataflow'], after: ['flowopt', 'pre', 'regalloc', 'codegen'] },
   pre: { before: ['cse', 'ssa', 'outssa'], after: ['regalloc', 'ssaopt'] },
   contextfree: { before: ['lr', 'automata'], after: ['attribute', 'grammar'] },
   irforms: { before: ['vm', 'ir'], after: ['cfg', 'codegen'] },
   pdg: { before: ['dominance', 'dataflow'], after: ['ssa', 'schedule'] },
+  flowopt: { before: ['loopopt', 'dominance'], after: ['pre', 'schedule'] },
 };

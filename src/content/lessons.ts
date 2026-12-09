@@ -20,6 +20,7 @@ import { loopOptLesson, loopOptPresets } from './loopopt';
 import { preLesson, prePresets } from './pre';
 import { irFormsLesson, irFormsPresets } from './irforms';
 import { pdgLesson, pdgPresets } from './pdg';
+import { flowOptLesson, flowOptPresets } from './flowopt';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -953,6 +954,7 @@ export const lessons: Lesson[] = [
   contextFreeLesson,
   irFormsLesson,
   pdgLesson,
+  flowOptLesson,
 ];
 export const flowPresets = [
   {
@@ -1120,5 +1122,6 @@ export const presets = [
   ...ssaOptPresets,
   ...irFormsPresets,
   ...pdgPresets,
+  ...flowOptPresets,
 ];
 export const defaultOptions = { fold: true, propagate: true, dead: true, algebra: true };

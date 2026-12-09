@@ -30,6 +30,7 @@ const LABS = [
   'pre',
   'irforms',
   'pdg',
+  'flowopt',
   'contextfree',
 ];
 const NAMES = {

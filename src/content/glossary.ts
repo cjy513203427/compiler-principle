@@ -253,4 +253,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'pdg', step: 2, term: T('直接后支配者'), english: 'Immediate postdominator', definition: T('除了自己以外，离一个块最近的后支配者；把每个块挂到它下面，就得到以出口为根的后支配树。') },
   { lab: 'pdg', step: 3, term: T('控制依赖'), english: 'Control dependence', definition: T('走了 X 的某条出边，Y 就一定执行，而 Y 又不后支配 X：Y 会不会执行由这条边决定，就说 Y 控制依赖于这条边。') },
   { lab: 'pdg', step: 7, term: T('程序切片'), english: 'Program slicing', definition: T('从一条语句出发，沿控制依赖和数据依赖倒着走，收集到的全部语句；它们组成的小程序对这条语句算出同样的值。') },
+  { lab: 'flowopt', step: 2, term: T('反分支'), english: 'Loop unswitching', definition: T('循环里有个 if，条件每轮的结果都一样时，把它挪到循环前面只判断一次，再把循环复制成两份、各留一边。') },
+  { lab: 'flowopt', step: 4, term: T('循环简化'), english: 'Loop simplification', definition: T('把空循环或轮数固定、很短的循环变成直线代码：空循环换成一条赋值，短循环把循环体抄几份连起来，去掉每轮的检查。') },
+  { lab: 'flowopt', step: 5, term: T('循环展开'), english: 'Loop unrolling', definition: T('让循环一轮做原来几轮的工作：循环体抄几份连在一起，几轮只检查一次条件，不够一轮的零头交给原来的循环。') },
+  { lab: 'flowopt', step: 6, term: T('拉直'), english: 'Straightening', definition: T('前一块只走到后一块、后一块只从前一块来时，把两个基本块合成一块；在线性代码里就是删掉跳到紧接着的下一条的 goto 和没有跳转指向的标签。') },
 ];

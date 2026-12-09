@@ -1,0 +1,5 @@
+.flowopt-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.flowopt-columns > * { min-width: 0; }
+.loopopt-card .flowopt-meta { margin: 0 0 8px; font-size: 13px; color: #6f6150; }
+.flowopt-view details > .code-rows { margin: 8px 0 12px; }
+@media (max-width: 1100px) { .flowopt-columns { grid-template-columns: minmax(0, 1fr); } }

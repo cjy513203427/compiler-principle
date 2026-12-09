@@ -57,6 +57,7 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   pre: (r) => [r.pre],
   irforms: (r) => [r.irforms],
   pdg: (r) => [r.pdg],
+  flowopt: (r) => [r.flowopt],
   ssaopt: (r) => [r.ssaopt],
   codegen: (r) => [r.codegen, r.codegenSweep],
 };
@@ -93,6 +94,7 @@ function labOutputs() {
       pre: true,
       irforms: true,
       pdg: true,
+      flowopt: true,
       registers: defaultRegisterSettings,
       codegen: defaultCodegenSettings,
     });
@@ -131,6 +133,7 @@ const panelFiles: Record<string, string> = {
   'ContextFreeView.tsx': 'contextfree',
   'IrFormsView.tsx': 'irforms',
   'PdgView.tsx': 'pdg',
+  'FlowOptView.tsx': 'flowopt',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

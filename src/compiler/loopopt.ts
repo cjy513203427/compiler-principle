@@ -117,13 +117,14 @@ const destOf = (instruction: Instruction) => ('dest' in instruction ? instructio
 const isSource = (name: string) => /^v\d+_/.test(name);
 
 /** Constant facts at one instruction: the block's IN, replayed through the instructions before it. */
-function factsBefore(code: Instruction[], facts: DataflowAnalysis, index: number): Environment {
+export function factsBefore(code: Instruction[], facts: DataflowAnalysis, index: number): Environment {
   const block = facts.graph.blocks.find((item) => item.id === facts.graph.instructionBlock[index])!;
   const environment = { ...facts.blocks[block.id].input };
   for (let at = block.start; at < index; at++) transfer(code[at], environment);
   return environment;
 }
-function numberAt(code: Instruction[], facts: DataflowAnalysis, index: number, operand: Operand): number | undefined {
+/** The integer an operand holds at one instruction, if constant propagation proves a single one. */
+export function numberAt(code: Instruction[], facts: DataflowAnalysis, index: number, operand: Operand): number | undefined {
   if (operand.kind === 'constant') return typeof operand.value === 'number' ? operand.value : undefined;
   const fact = factsBefore(code, facts, index)[operand.name];
   return fact?.kind === 'constant' && typeof fact.value === 'number' ? fact.value : undefined;

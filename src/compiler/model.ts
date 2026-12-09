@@ -27,7 +27,8 @@ export type Stage =
   | 'pre'
   | 'contextfree'
   | 'irforms'
-  | 'pdg';
+  | 'pdg'
+  | 'flowopt';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
