@@ -9,6 +9,7 @@ import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
 import { analyzeInterproc } from '../compiler/interproc';
+import { analyzeTailCalls } from '../compiler/tailcall';
 import { analyzeLr } from '../compiler/lr';
 import { analyzeMinimization } from '../compiler/minimize';
 import { analyzeCopyExperiment } from '../compiler/outssa';
@@ -23,6 +24,7 @@ import { gcPresets } from './gc';
 import { glossary } from './glossary';
 import { grammarPresets } from './grammar';
 import { interprocPresets } from './interproc';
+import { tailCallPresets } from './tailcall';
 import { defaultOptions, lessons, presets } from './lessons';
 import { lrPresets } from './lr';
 import { minimizationPresets } from './minimize';
@@ -71,6 +73,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['functions', functionPresets, analyzeFunctions],
   ['gc', gcPresets, analyzeGc],
   ['interproc', [...interprocPresets, ...functionPresets], analyzeInterproc],
+  ['tailcall', [...tailCallPresets, ...functionPresets], analyzeTailCalls],
   ['attribute', attributePresets, analyzeAttributes],
   ['contextfree', contextFreePresets, analyzeContextFree],
 ];
@@ -134,6 +137,7 @@ const panelFiles: Record<string, string> = {
   'IrFormsView.tsx': 'irforms',
   'PdgView.tsx': 'pdg',
   'FlowOptView.tsx': 'flowopt',
+  'TailCallView.tsx': 'tailcall',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

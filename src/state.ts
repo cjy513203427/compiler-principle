@@ -24,6 +24,7 @@ import { ssaOptPresets } from './content/ssaopt';
 import { normalizeRegisterSettings, type RegisterSettings } from './compiler/regalloc';
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
+import { tailCallPresets } from './content/tailcall';
 import { attributePresets } from './content/attribute';
 import { contextFreePresets } from './content/contextfree';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
@@ -53,6 +54,8 @@ export function readUrl(search: string) {
         ? functionPresets[0].code
         : route === 'interproc'
         ? interprocPresets[0].code
+        : route === 'tailcall'
+        ? tailCallPresets[0].code
         : route === 'attribute'
         ? attributePresets[0].code
         : route === 'contextfree'

@@ -35,6 +35,9 @@ import { analyzeFunctions } from './compiler/functions';
 import { analyzeInterproc } from './compiler/interproc';
 import { interprocPresets, INTERPROC_REFERENCE, IPSCCP_REFERENCE } from './content/interproc';
 import { InterprocView } from './components/InterprocView';
+import { analyzeTailCalls } from './compiler/tailcall';
+import { tailCallPresets, TAIL_CALL_REFERENCE } from './content/tailcall';
+import { TailCallView } from './components/TailCallView';
 import { FunctionsView } from './components/FunctionsView';
 import { regallocPresets, REGALLOC_REFERENCE } from './content/regalloc';
 import { schedulePresets } from './content/schedule';
@@ -129,12 +132,13 @@ const stageNames: Record<Stage, string> = {
   irforms: T('中间代码的层次与形态'),
   pdg: T('程序依赖图'),
   flowopt: T('控制流优化'),
+  tailcall: T('尾调用与叶子函数'),
   contextfree: T('上下文无关文法'),
 };
 type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
-  route === 'interproc' ? 'functions' // shares the function program with lab 16
+  route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
     : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' ? route : 'program';
 const inputCopy = {
   program: {
@@ -310,6 +314,10 @@ export default function App() {
     () => (route === 'interproc' ? analyzeInterproc(source) : undefined),
     [route, source],
   );
+  const tailCalls = useMemo(
+    () => (route === 'tailcall' ? analyzeTailCalls(source) : undefined),
+    [route, source],
+  );
   const gcResult = useMemo(
     () => (inputKind === 'gc' ? analyzeGc(source) : undefined),
     [inputKind, source],
@@ -322,7 +330,7 @@ export default function App() {
     () => (inputKind === 'contextfree' ? analyzeContextFree(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || gcResult || attributeResult || contextFreeResult;
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -332,7 +340,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -484,8 +492,10 @@ export default function App() {
       pendingDraft = restored.draft;
     }
     const nextSource =
-      next === 'interproc' && base === functionPresets[0].code && pendingDraft === base
+      next === 'interproc' && (base === functionPresets[0].code || base === tailCallPresets[0].code) && pendingDraft === base
         ? interprocPresets[0].code
+        : next === 'tailcall' && (base === functionPresets[0].code || base === interprocPresets[0].code) && pendingDraft === base
+        ? tailCallPresets[0].code
         : base === presets[0].code && pendingDraft === base
         ? next === 'cfg'
           ? flowPresets[0].code
@@ -1218,6 +1228,8 @@ export default function App() {
                           gcResult?.ok && <GcView key={source} analysis={gcResult.analysis} step={currentStep} />
                         ) : route === 'interproc' ? (
                           interproc?.ok && <InterprocView key={source} analysis={interproc.analysis} step={currentStep} />
+                        ) : route === 'tailcall' ? (
+                          tailCalls?.ok && <TailCallView key={source} analysis={tailCalls.analysis} step={currentStep} />
                         ) : inputKind === 'functions' ? (
                           functions?.ok && <FunctionsView key={source} analysis={functions.analysis} source={source} step={currentStep} />
                         ) : inputKind === 'minimize' ? (
@@ -1723,6 +1735,9 @@ export default function App() {
                   <p>{T('第 28 个实验于 2026-12-08 从本地缓存重读原书第 06 讲：IR 按抽象层次分成 HIR、MIR、LIR（鲸书的分法），用于解释执行的 P-code，IR 的线性、树、DAG 与程序依赖图几种数据结构。语法树、三地址代码、字节码与 x86-64 汇编的四层对照，以及从树直接生成栈式字节码，是本项目的做法；三元式、四元式、逆波兰式与 DAG 的构造按通行写法补充，未另找外部资料核对。')}</p>
                   <p>{T('第 29 个实验于 2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖与控制依赖、节点之海）和它列出的参考论文名 The Program Dependence Graph and its Use in Optimization。后支配、按后支配树计算控制依赖和程序切片按该论文与 Weiser 的程序切片的通行定义实现，未另找外部资料核对；节点按语句划分、只画先写后读的数据依赖、在虚拟机上核对切片，是本项目的做法。')}</p>
                   <p>{T('第 30 个实验于 2026-12-09 从本地缓存重读原书第 07 讲的“思路 6：针对循环，重点优化”（循环展开与 sum = sum + i 示例）和“思路 8：对控制流做优化”（循环简化、拉直、反分支）。从代码形状认出 if / while、只挪只做比较的条件、用条件常量传播算出轮数、展开时在编译时算好新的界，以及拉直只删 goto 和标签，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</p>
+                  <p>{T('第 31 个实验于 2026-12-09 从本地缓存重读原书第 07 讲的“思路 7：减少过程调用的开销”（尾调用与尾递归优化、f() 里 return g(a,b) 的例子、尾递归转化为循环、叶子程序优化与栈顶之外的内存），并核对 GCC 手册的 -foptimize-sibling-calls 说明（-O2、-O3、-Os 时打开）与 x86-64 psABI 对 red zone 的规定（rsp 下方 128 字节，信号和中断处理程序不会改写，叶子函数可以把整个栈帧放在这里）。只认 call 之后只剩复制和 return 的形状、尾递归在 IR 上改成循环、把打印也算作调用、机器代码按固定模板逐条翻译，是本项目的做法；页面结果没有在真实 CPU 或汇编器上验证。')}</p>
+                  <a href={TAIL_CALL_REFERENCE} target="_blank" rel="noreferrer">GCC · -foptimize-sibling-calls ↗</a>
+                  <a href={SYSV_ABI_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · System V AMD64 调用约定 ↗')}</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1960,6 +1975,8 @@ function Home({
                               ? T('树覆盖 / 预着色 / x86-64 执行')
                               : item.id === 'interproc'
                               ? T('调用图 / 效果摘要 / 常量传播 / 内联')
+                              : item.id === 'tailcall'
+                              ? T('尾递归消除 / 尾调用跳转 / red zone')
                               : item.id === 'attribute'
                               ? T('综合 / 继承属性 / 依赖图 / SDT')
                               : item.id === 'contextfree'
@@ -2141,7 +2158,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'flowopt'
+            lesson.id === 'flowopt' || lesson.id === 'tailcall'
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
@@ -2257,6 +2274,13 @@ function Reading({
         )}
         {lesson.id === 'pdg' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖和控制依赖、Java 与 JavaScript 编译器用类似的结构、节点之海）及其参考资料 The Program Dependence Graph and its Use in Optimization。后支配、沿后支配树计算控制依赖和程序切片按 Ferrante 等人与 Weiser 的通行定义实现，未另找外部资料核对；语句级节点和虚拟机核对是本项目的做法。')}</small>
+        )}
+        {lesson.id === 'tailcall' && (
+          <>
+            <small>{T('概念来源：2026-12-09 从本地缓存重读原书第 07 讲的“思路 7：减少过程调用的开销”（尾调用和尾递归优化、尾递归转化为循环、叶子程序优化）；补充核对 GCC 的 -foptimize-sibling-calls 与 x86-64 psABI 的 red zone。尾调用的判定形状、把打印算作调用和逐条翻译的机器代码是本项目的教学约定。')}</small>
+            <a href={TAIL_CALL_REFERENCE} target="_blank" rel="noreferrer">GCC · -foptimize-sibling-calls ↗</a>
+            <a href={SYSV_ABI_REFERENCE} target="_blank" rel="noreferrer">x86-64 psABI · System V AMD64 ↗</a>
+          </>
         )}
         {lesson.id === 'flowopt' && (
           <small>{T('概念来源：2026-12-09 从本地缓存重读原书第 07 讲（循环展开与 sum = sum + i 示例；对控制流做优化的七种方法，其中循环简化、拉直和反分支在本实验）。只挪只做比较的条件、轮数要由条件常量传播证明、展开后新循环的界在编译时算好、拉直只删跳到下一条的 goto 和没人跳转的标签，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</small>

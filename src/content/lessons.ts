@@ -21,6 +21,7 @@ import { preLesson, prePresets } from './pre';
 import { irFormsLesson, irFormsPresets } from './irforms';
 import { pdgLesson, pdgPresets } from './pdg';
 import { flowOptLesson, flowOptPresets } from './flowopt';
+import { tailCallLesson } from './tailcall';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -955,6 +956,7 @@ export const lessons: Lesson[] = [
   irFormsLesson,
   pdgLesson,
   flowOptLesson,
+  tailCallLesson,
 ];
 export const flowPresets = [
   {

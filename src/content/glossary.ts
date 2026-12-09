@@ -257,4 +257,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'flowopt', step: 4, term: T('循环简化'), english: 'Loop simplification', definition: T('把空循环或轮数固定、很短的循环变成直线代码：空循环换成一条赋值，短循环把循环体抄几份连起来，去掉每轮的检查。') },
   { lab: 'flowopt', step: 5, term: T('循环展开'), english: 'Loop unrolling', definition: T('让循环一轮做原来几轮的工作：循环体抄几份连在一起，几轮只检查一次条件，不够一轮的零头交给原来的循环。') },
   { lab: 'flowopt', step: 6, term: T('拉直'), english: 'Straightening', definition: T('前一块只走到后一块、后一块只从前一块来时，把两个基本块合成一块；在线性代码里就是删掉跳到紧接着的下一条的 goto 和没有跳转指向的标签。') },
+  { lab: 'tailcall', step: 2, term: T('尾调用'), english: 'Tail call', definition: T('函数做的最后一件事是调用另一个函数，并把它的返回值原样交回；调用之后自己的栈帧再也用不到，可以先拆掉，再直接跳过去。') },
+  { lab: 'tailcall', step: 3, term: T('尾递归'), english: 'Tail recursion', definition: T('调用的正是函数自己的尾调用；把实参赋给形参、再跳回函数开头，就能改成循环，这叫尾递归消除。') },
+  { lab: 'tailcall', step: 5, term: T('叶子函数'), english: 'Leaf function', definition: T('不再调用任何函数的函数，在调用图里是一片叶子；它不会把返回地址压到栈顶下方，所以可以不建栈帧。') },
+  { lab: 'tailcall', step: 5, term: 'red zone', english: 'Red zone', definition: T('System V AMD64 调用约定里 rsp 下方的 128 字节：信号和中断处理程序不会改写它，叶子函数可以把变量直接放在这里，不用移动 rsp。') },
 ];

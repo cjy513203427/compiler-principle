@@ -92,6 +92,7 @@ export function traceLength(result: Compilation, stage: Stage): number {
     case 'lr':
     case 'functions':
     case 'interproc':
+    case 'tailcall':
     case 'attribute':
     case 'contextfree':
     case 'gc':
@@ -155,6 +156,7 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
     case 'lr':
     case 'functions':
     case 'interproc':
+    case 'tailcall':
     case 'attribute':
     case 'contextfree':
     case 'gc':

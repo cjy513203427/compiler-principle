@@ -11,6 +11,7 @@ import { gcPresets } from './content/gc';
 import { ssaOptPresets } from './content/ssaopt';
 import { codegenPresets } from './content/codegen';
 import { interprocPresets } from './content/interproc';
+import { tailCallPresets } from './content/tailcall';
 import { attributePresets } from './content/attribute';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
@@ -113,6 +114,12 @@ it('opens the interprocedural lab with its own preset and bounded input', () => 
   const shared = shareUrl('http://localhost:5173', 'interproc', interprocPresets[1].code, 3, defaultOptions);
   expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'interproc', source: interprocPresets[1].code, step: 3 });
   expect(readUrl('?lab=interproc&code=' + 'a'.repeat(2001)).source).toBe(interprocPresets[0].code);
+});
+it('opens the tail-call lab with its own preset and bounded input', () => {
+  expect(readUrl('?lab=tailcall')).toMatchObject({ route: 'tailcall', source: tailCallPresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'tailcall', tailCallPresets[3].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'tailcall', source: tailCallPresets[3].code, step: 5 });
+  expect(readUrl('?lab=tailcall&code=' + 'a'.repeat(2001)).source).toBe(tailCallPresets[0].code);
 });
 it('restores code generation settings from bounded URLs', () => {
   expect(readUrl('?lab=codegen')).toMatchObject({ route: 'codegen', source: codegenPresets[0].code, codegen: { pool: 'full', input: 'raw' } });

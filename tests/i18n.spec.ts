@@ -32,6 +32,7 @@ const LABS = [
   'pdg',
   'flowopt',
   'contextfree',
+  'tailcall',
 ];
 const NAMES = {
   en: {

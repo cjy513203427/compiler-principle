@@ -28,10 +28,14 @@ const low8: Record<Reg64, string> = {
 
 export type Reg = { kind: 'v'; name: string } | { kind: 'p'; reg: Reg64 };
 export type Imm = { kind: 'imm'; value: bigint };
-/** `slot` is a spill slot before frame layout; `frame` is QWORD PTR [rbp - offset]. */
-export type Mem = { kind: 'slot'; slot: number } | { kind: 'frame'; offset: number };
+/** `slot` is a spill slot before frame layout; `frame` is QWORD PTR [rbp - offset];
+ *  `red` is QWORD PTR [rsp - offset], the red zone a leaf function may use without a frame. */
+export type Mem = { kind: 'slot'; slot: number } | { kind: 'frame'; offset: number } | { kind: 'red'; offset: number };
+/** System V AMD64: the 128 bytes below rsp are left alone by signal handlers. */
+export const RED_ZONE = 128;
 export type Cond = 'l' | 'le' | 'g' | 'ge' | 'e' | 'ne' | 'o';
 export type RuntimeFunction = '__mc_print_int' | '__mc_print_bool' | '__mc_trap';
+export const RUNTIME_FUNCTIONS: readonly string[] = ['__mc_print_int', '__mc_print_bool', '__mc_trap'];
 /** Why an instruction exists; used for counting and for folding check code in the view. */
 export type Role = 'compute' | 'copy' | 'check' | 'abi' | 'spill' | 'frame' | 'control';
 export type MOp =
@@ -54,7 +58,8 @@ export type MOp =
   | { op: 'jmp'; target: string }
   | { op: 'j'; cond: Cond; target: string }
   | { op: 'label'; name: string }
-  | { op: 'call'; target: RuntimeFunction }
+  /** A runtime function, or the label of a function in the same program. */
+  | { op: 'call'; target: RuntimeFunction | (string & {}) }
   | { op: 'push' | 'pop'; reg: Reg }
   | { op: 'subsp' | 'addsp'; amount: number }
   | { op: 'ret' }
@@ -80,7 +85,7 @@ function regText(reg: Reg, width: 64 | 32 | 8 = 64) {
   return width === 64 ? reg.reg : width === 32 ? low32[reg.reg] : low8[reg.reg];
 }
 const sourceText = (value: Reg | Imm) => (value.kind === 'imm' ? String(value.value) : regText(value));
-const memText = (mem: Mem) => `QWORD PTR [${mem.kind === 'slot' ? `slot${mem.slot}` : `rbp - ${mem.offset}`}]`;
+const memText = (mem: Mem) => `QWORD PTR [${mem.kind === 'slot' ? `slot${mem.slot}` : mem.kind === 'red' ? `rsp - ${mem.offset}` : `rbp - ${mem.offset}`}]`;
 export function instructionText(instruction: MOp): string {
   switch (instruction.op) {
     case 'mov': return `mov ${regText(instruction.dst)}, ${sourceText(instruction.src)}`;
@@ -206,23 +211,42 @@ export interface X64Execution {
   loads: number;
   stores: number;
   calls: number;
+  /** Calls to functions of the program itself (not the runtime). */
+  userCalls: number;
+  /** Most calls of the program's own functions active at once, the outermost included. */
+  maxDepth: number;
+  /** How far below the entry rsp the stack was used, in bytes, red-zone slots included. */
+  stackBytes: number;
+  /** Executed instructions by role. */
+  roles: Partial<Record<Role, number>>;
+  /** Arrivals at the labels passed in `entries`, by call or by jump. */
+  entries: Record<string, number>;
   traceTruncated: boolean;
 }
 export const MAX_X64_STEPS = 20000;
+/** Programs with functions run longer; a caller may ask for up to this many steps. */
+export const MAX_X64_BUDGET = 80000;
 export const MAX_X64_TRACE = 400;
 export const TRAP_MESSAGES: Record<number, string> = { 1: DIVIDE_BY_ZERO, 2: UNSAFE_INTEGER };
 /** Entry rsp: a caller's `call main` has just pushed the return address, so rsp ≡ 8 (mod 16). */
 const ENTRY_RSP = 0x7fff_f000n - 8n;
 const RETURN_SENTINEL = 0x4010_00n;
+/** Return addresses pushed by calls inside the program: this base plus the index to return to. */
+const RETURN_BASE = 0x4020_0000n;
 const calleeSentinel = (index: number) => 0x5a5a_0000_0000_0000n + BigInt(index + 1) * 0x1111n;
 const signed = (value: bigint) => BigInt.asIntN(64, value);
 const index = (reg: Reg64) => REGISTERS.indexOf(reg);
 
 class Fault extends Error {}
 /** Execute physical code. Caller-saved registers are unknown after every call, as on real hardware. */
-export function runX64(code: MInst[], settings: { record?: boolean; budget?: number; trace?: number } = {}): X64Execution {
+export function runX64(
+  code: MInst[],
+  settings: { record?: boolean; budget?: number; trace?: number; depthLimit?: number; entries?: readonly string[] } = {},
+): X64Execution {
   const record = settings.record ?? true;
-  const budget = Math.max(1, Math.min(MAX_X64_STEPS, settings.budget ?? MAX_X64_STEPS));
+  const budget = Math.max(1, Math.min(MAX_X64_BUDGET, settings.budget ?? MAX_X64_STEPS));
+  const depthLimit = settings.depthLimit ?? Infinity;
+  const entryLabels = new Set(settings.entries ?? []);
   const traceLimit = settings.trace ?? MAX_X64_TRACE;
   const registers: (bigint | undefined)[] = REGISTERS.map(() => undefined);
   registers[index('rsp')] = ENTRY_RSP;
@@ -263,6 +287,13 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
   const source = (value: Reg | Imm) => (value.kind === 'imm' ? value.value : read(value));
   const address = (mem: Mem) => {
     if (mem.kind === 'slot') throw new Fault(T('栈槽尚未布局到帧内。'));
+    if (mem.kind === 'red') {
+      if (mem.offset <= 0 || mem.offset > RED_ZONE) throw new Fault(T('[rsp - {#0}] 不在 rsp 下方 {#1} 字节的 red zone 里。', mem.offset, RED_ZONE));
+      const at = read(preg('rsp')) - BigInt(mem.offset);
+      // Red-zone slots lie below rsp, so they count toward how deep the stack reached.
+      if (at < lowest) lowest = at;
+      return at;
+    }
     return read(preg('rbp')) - BigInt(mem.offset);
   };
   const subtractFlags = (a: bigint, b: bigint): Flags => {
@@ -275,14 +306,21 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
     return cond === 'l' ? SF !== OF : cond === 'le' ? ZF || SF !== OF : cond === 'g' ? !ZF && SF === OF
       : cond === 'ge' ? SF === OF : cond === 'e' ? ZF : cond === 'ne' ? !ZF : OF;
   };
-  let pc = 0, executed = 0, loads = 0, stores = 0, calls = 0;
+  let pc = 0, executed = 0, loads = 0, stores = 0, calls = 0, userCalls = 0, lowest = ENTRY_RSP;
+  // One entry per active call of a program function: what its ret must find and give back.
+  const active: { returnAddress: bigint; rsp: bigint; saved: (bigint | undefined)[] }[] = [];
+  let maxDepth = 1;
+  const roles: Partial<Record<Role, number>> = {};
+  const entries: Record<string, number> = {};
+  const arrive = (target: string) => { if (entryLabels.has(target)) entries[target] = (entries[target] ?? 0) + 1; };
   const finish = (extra: Partial<X64Execution>): X64Execution =>
-    ({ steps, output, halted: false, limited: false, executed, loads, stores, calls, traceTruncated, ...extra });
+    ({ steps, output, halted: false, limited: false, executed, loads, stores, calls, userCalls, maxDepth, stackBytes: Number(ENTRY_RSP - lowest), roles, entries, traceTruncated, ...extra });
   while (pc < code.length) {
     const instruction = code[pc];
     if (instruction.op === 'label') { pc++; continue; }
     if (executed >= budget) return finish({ limited: true });
     executed++;
+    roles[instruction.role] = (roles[instruction.role] ?? 0) + 1;
     let nextPc = pc + 1, message = '';
     const written: Reg64[] = [];
     let access: X64Step['memory'];
@@ -296,7 +334,7 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
         }
         case 'load': {
           const at = address(instruction.src), value = memory.get(at);
-          if (value === undefined) throw new Fault(T('读取从未写入的栈地址 [rbp - {#0}]。', (instruction.src as { offset: number }).offset));
+          if (value === undefined) throw new Fault(T('读取从未写入的栈地址 {#0}。', memText(instruction.src)));
           write(instruction.dst, value, written);
           loads++;
           access = { kind: 'load', offset: Number(ENTRY_RSP - at), value };
@@ -395,6 +433,7 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
           const target = labels.get(instruction.target);
           if (target === undefined) throw new Fault(T('不存在的标签 {#0}。', instruction.target));
           nextPc = target;
+          arrive(instruction.target);
           message = T('跳转到 {#0}', instruction.target);
           break;
         }
@@ -411,6 +450,27 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
         case 'call': {
           const rsp = read(preg('rsp'));
           if (rsp % 16n !== 0n) throw new Fault(T('call {#0} 时 rsp 没有按 16 字节对齐，违反 System V 调用约定。', instruction.target));
+          if (!RUNTIME_FUNCTIONS.includes(instruction.target)) {
+            const target = labels.get(instruction.target);
+            if (target === undefined) throw new Fault(T('不存在的函数 {#0}。', instruction.target));
+            // Like the function VM, count the outermost frame and stop before one call too many.
+            if (active.length + 1 >= depthLimit) {
+              snapshot({ pc, nextPc: pc, message: T('调用深度达到 {#0} 层（含 main），暂停执行；这不等于证明递归不会结束。', depthLimit), written });
+              return finish({ limited: true });
+            }
+            const returnAddress = RETURN_BASE + BigInt(pc + 1), top = rsp - 8n;
+            write(preg('rsp'), top, written);
+            memory.set(top, returnAddress);
+            stores++;
+            access = { kind: 'store', offset: Number(ENTRY_RSP - top), value: returnAddress };
+            active.push({ returnAddress, rsp: top, saved: [...registers] });
+            userCalls++;
+            maxDepth = Math.max(maxDepth, active.length + 1);
+            arrive(instruction.target);
+            nextPc = target;
+            message = T('把返回地址压栈（rsp -= 8），跳到 {#0}', instruction.target);
+            break;
+          }
           calls++;
           const argument = read(preg('rdi'));
           if (instruction.target === '__mc_trap') {
@@ -463,6 +523,21 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
         case 'ret': {
           const rsp = read(preg('rsp'));
           const target = memory.get(rsp);
+          const frame = active.at(-1);
+          if (frame) {
+            if (rsp !== frame.rsp || target !== frame.returnAddress) throw new Fault(T('ret 时 rsp 没有回到调用后的位置，返回地址不对。'));
+            const broken = [...CALLEE_SAVED, 'rbp' as const].filter((reg) => registers[index(reg)] !== frame.saved[index(reg)]);
+            if (broken.length) throw new Fault(T('返回前没有恢复 callee-saved 寄存器：{#0}。', broken.join(', ')));
+            active.pop();
+            write(preg('rsp'), rsp + 8n, written);
+            loads++;
+            // As after a runtime call, the caller may not rely on anything but rax in caller-saved registers.
+            for (const reg of CALLER_SAVED) if (reg !== 'rax') registers[index(reg)] = undefined;
+            flags = undefined;
+            nextPc = Number(target - RETURN_BASE);
+            message = T('弹出返回地址（rsp += 8），回到调用者；返回值在 rax，callee-saved 寄存器都已恢复');
+            break;
+          }
           if (rsp !== ENTRY_RSP || target !== RETURN_SENTINEL) throw new Fault(T('ret 时 rsp 没有回到入口位置，返回地址不对。'));
           const broken = [...CALLEE_SAVED, 'rbp' as const].filter((reg) => registers[index(reg)] !== entry[index(reg)]);
           if (broken.length) throw new Fault(T('返回前没有恢复 callee-saved 寄存器：{#0}。', broken.join(', ')));
@@ -472,6 +547,8 @@ export function runX64(code: MInst[], settings: { record?: boolean; budget?: num
         }
         case 'exit': throw new Fault(T('尾声伪指令没有展开。'));
       }
+      const rsp = registers[index('rsp')];
+      if (rsp !== undefined && rsp < lowest) lowest = rsp;
       snapshot({ pc, nextPc, message: T('执行 {#0}：{#1}。', instructionText(instruction), message), written, memory: access });
       pc = nextPc;
     } catch (error) {
