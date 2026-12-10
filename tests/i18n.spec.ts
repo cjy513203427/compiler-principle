@@ -34,6 +34,7 @@ const LABS = [
   'contextfree',
   'tailcall',
   'machines',
+  'activation',
 ];
 const NAMES = {
   en: {

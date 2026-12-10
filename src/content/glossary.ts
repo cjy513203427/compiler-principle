@@ -265,4 +265,14 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'machines', step: 1, term: T('分派'), english: 'Dispatch', definition: T('解释器看一条指令的操作码，跳到处理这种指令的代码去执行；每执行一条指令都要分派一次。') },
   { lab: 'machines', step: 2, term: T('栈机'), english: 'Stack machine', definition: T('运算指令不写操作数的机器：从操作数栈顶弹出操作数，算完把结果压回去。JVM 和实验 06 的栈式 VM 都是栈机。') },
   { lab: 'machines', step: 3, term: T('常量表'), english: 'Constant table', definition: T('集中存放程序里用到的常数的表；指令里只写编号，执行时按编号到表里取值。') },
+
+  { lab: 'activation', step: 1, term: T('代码区'), english: 'Code area', definition: T('程序内存里放编译好的指令的一块，也叫文本段；每个函数从哪个地址开始，编译完就定了。') },
+  { lab: 'activation', step: 1, term: T('静态数据区'), english: 'Static data area', definition: T('程序内存里放全局变量和常量的一块；它们的地址编译时就定了，整个运行期间一直占着。') },
+  { lab: 'activation', step: 2, term: T('活动记录'), english: 'Activation record', definition: T('一次函数调用要记住的全部信息：参数、局部变量、返回地址、返回值等；放在栈上的那部分就是栈帧。') },
+  { lab: 'activation', step: 3, term: T('帧指针'), english: 'Frame pointer', definition: T('一直指着当前栈帧里固定一格的寄存器；变量按“帧指针加几、减几”来找，x86-64 上常用 rbp。') },
+  { lab: 'activation', step: 4, term: T('控制链接'), english: 'Control link', definition: T('栈帧里存的调用者的帧指针，返回时靠它恢复；顺着它走，经过的是还没返回的所有调用。') },
+  { lab: 'activation', step: 5, term: T('嵌套函数'), english: 'Nested function', definition: T('写在另一个函数里面的函数，可以用外层函数的变量。') },
+  { lab: 'activation', step: 5, term: T('访问链接'), english: 'Access link', definition: T('栈帧里指向外层函数栈帧的那一格，也叫静态链；内层函数沿着它找外层函数的变量。') },
+  { lab: 'activation', step: 6, term: T('栈溢出'), english: 'Stack overflow', definition: T('调用太深，栈的空间用完了，程序只能停下；没有出口的递归最常见。') },
+  { lab: 'activation', step: 7, term: T('显示表'), english: 'Display', definition: T('d[i] 记着深度为 i 的函数最近一次调用的栈帧；找外层变量读一次就到，代价是每次调用都要保存、恢复其中一项。') },
 ];

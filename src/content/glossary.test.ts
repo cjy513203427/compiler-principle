@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compile, type Compilation } from '../compiler';
+import { analyzeActivation } from '../compiler/activation';
 import { analyzeAttributes } from '../compiler/attribute';
 import { analyzeAutomata } from '../compiler/automata';
 import { analyzeContextFree } from '../compiler/contextfree';
@@ -15,6 +16,7 @@ import { analyzeMinimization } from '../compiler/minimize';
 import { analyzeCopyExperiment } from '../compiler/outssa';
 import { defaultRegisterSettings } from '../compiler/regalloc';
 import { extractMessages } from '../i18n/extract';
+import { activationPresets } from './activation';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -77,6 +79,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['tailcall', [...tailCallPresets, ...functionPresets], analyzeTailCalls],
   ['attribute', attributePresets, analyzeAttributes],
   ['contextfree', contextFreePresets, analyzeContextFree],
+  ['activation', activationPresets, analyzeActivation],
 ];
 
 /**
@@ -141,6 +144,7 @@ const panelFiles: Record<string, string> = {
   'FlowOptView.tsx': 'flowopt',
   'TailCallView.tsx': 'tailcall',
   'MachinesView.tsx': 'machines',
+  'ActivationView.tsx': 'activation',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -209,6 +213,8 @@ describe('glossary', () => {
     'ssaopt 未定义行为': 'explained in place; lab 22 goes deeper',
     'optimize 常量表': 'only inside 常量表达式 (constant expression), a different word',
     'interproc 常量表': 'the same 常量表达式, from the lab 05 optimizer it runs on main',
+    'codegen 帧指针': 'the prologue comment on push rbp names it; lab 33 explains it',
+    'irforms 帧指针': 'its x86-64 listing carries the same push rbp comment; lab 33 explains it',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

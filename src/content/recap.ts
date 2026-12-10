@@ -38,6 +38,7 @@ const picks: Record<Stage, string[]> = {
   pdg: ['Basic block', 'Successor', 'Control-flow graph (CFG)', 'Back edge', 'Reaching definitions', 'Dominance', 'Immediate dominator', 'Dominator tree'],
   flowopt: ['Jump', 'Basic block', 'Conditional constant propagation', 'Arithmetic overflow', 'Algebraic simplification', 'Induction variable', 'Strength reduction', 'Loop inversion'],
   machines: ['Virtual machine (VM)', 'Bytecode', 'Operand stack', 'Local-variable table', 'Post-order traversal', 'Stack frame', 'Register', 'Register machine'],
+  activation: ['Recursion', 'Scope', 'Argument', 'Return value', 'Stack frame', 'Call stack', 'Heap', 'Calling convention'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],
 };

@@ -23,6 +23,7 @@ import { pdgLesson, pdgPresets } from './pdg';
 import { flowOptLesson, flowOptPresets } from './flowopt';
 import { tailCallLesson } from './tailcall';
 import { machinesLesson, machinePresets } from './machines';
+import { activationLesson } from './activation';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -964,6 +965,7 @@ export const lessons: Lesson[] = [
   flowOptLesson,
   tailCallLesson,
   machinesLesson,
+  activationLesson,
 ];
 export const flowPresets = [
   {

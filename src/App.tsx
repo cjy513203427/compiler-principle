@@ -61,6 +61,9 @@ import { AttributeOrderFieldset, AttributeView } from './components/AttributeVie
 import { analyzeContextFree } from './compiler/contextfree';
 import { contextFreePresets } from './content/contextfree';
 import { ContextFreeView } from './components/ContextFreeView';
+import { analyzeActivation } from './compiler/activation';
+import { activationPresets, STATIC_CHAIN_REFERENCE } from './content/activation';
+import { ActivationView } from './components/ActivationView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -135,13 +138,14 @@ const stageNames: Record<Stage, string> = {
   flowopt: T('控制流优化'),
   tailcall: T('尾调用与叶子函数'),
   machines: T('栈机与寄存器机'),
+  activation: T('活动记录与访问链接'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -157,6 +161,11 @@ const inputCopy = {
     title: T('函数程序'), format: T('Mini C / 函数方言'), custom: T('自定义函数程序'), file: 'functions.mc',
     field: T('函数程序代码'), run: T('编译并执行函数'), dirty: T('函数程序已修改。编译并执行后更新右侧结果。'),
     presets: functionPresets,
+  },
+  activation: {
+    title: T('嵌套函数程序'), format: T('Mini C / 嵌套函数方言'), custom: T('自定义嵌套函数程序'), file: 'nested.mc',
+    field: T('嵌套函数程序代码'), run: T('编译并运行'), dirty: T('程序已修改。编译并运行后更新右侧结果。'),
+    presets: activationPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -333,7 +342,11 @@ export default function App() {
     () => (inputKind === 'contextfree' ? analyzeContextFree(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult;
+  const activationResult = useMemo(
+    () => (inputKind === 'activation' ? analyzeActivation(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -359,6 +372,7 @@ export default function App() {
     gc: { source: gcPresets[0].code, draft: gcPresets[0].code },
     attribute: { source: attributePresets[0].code, draft: attributePresets[0].code },
     contextfree: { source: contextFreePresets[0].code, draft: contextFreePresets[0].code },
+    activation: { source: activationPresets[0].code, draft: activationPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1152,6 +1166,12 @@ export default function App() {
                           <p>{T('每行一个对象：名字 大小 -> 引用1, 引用2（大小 1–8 格，按声明顺序紧挨着放进堆）。root a, b 写出根；heap N 指定堆容量；request N 指定回收后要申请的连续空间。# 开头为注释。')}</p>
                           <p>{T('%% 下方是程序依次做的修改：drop x 去掉一个根，root x 新增一个根，link x -> y 新增引用，cut x -> y 删除引用。程序只能修改当前可达的对象。最多 24 个对象、24 个操作、1200 字符。')}</p>
                         </details>
+                      ) : inputKind === 'activation' ? (
+                        <details className="language-help">
+                          <summary>{T('嵌套函数方言怎么写？')}</summary>
+                          <p>{T('最外层只写全局变量和函数定义，全局变量的初值必须是常数；程序从 int main() 开始执行。函数体里可以再定义函数，写法和外面一样；内层函数能读写外层函数的参数和变量。形参与返回值使用 int / bool，支持 if / else、while、print 和块作用域。')}</p>
+                          <p>{T('名字要先声明后使用：函数可以调用自己，也可以调用写在它前面、它看得到的函数，但不能调用写在后面的函数，所以不支持互相递归。函数不能当值传递。每条路径都要 return，while 不算保证返回。函数最多嵌套 6 层；代码区最多 400 条，栈最多 400 格，每种做法最多执行 5000 条指令。')}</p>
+                        </details>
                       ) : inputKind === 'functions' ? (
                         <details className="language-help">
                           <summary>{T('函数方言怎么写？')}</summary>
@@ -1221,7 +1241,11 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'contextfree' ? (
+                        {inputKind === 'activation' ? (
+                          activationResult?.ok && (
+                            <ActivationView key={source} analysis={activationResult.analysis} step={currentStep} />
+                          )
+                        ) : inputKind === 'contextfree' ? (
                           contextFreeResult?.ok && (
                             <ContextFreeView key={source} analysis={contextFreeResult.analysis} step={currentStep} />
                           )
@@ -1746,6 +1770,8 @@ export default function App() {
                   <p>{T('第 32 个实验于 2026-12-09 把第 05 讲加入抓取脚本的允许列表，单页读取一次后从本地缓存阅读：物理机与虚拟机两种执行方式、指令指针、栈机与寄存器机的区别、2 + 3 * 5 的栈机代码与后序遍历、寄存器机省去 push 指令、寄存器可能只是栈帧中的位置。另外核对 JVM 规范第 2.6 节的栈帧（局部变量数组、操作数栈和常量池引用，大小在编译时确定）和 Lua 5.0 实现论文的寄存器式虚拟机（寄存器放在活动记录里、每条指令 32 位、寄存器机的代码体积与解码开销）。两种代码直接从语法树生成、本页的字节编码和帧里读写次数的统计，是本项目的做法。')}</p>
                   <a href={JVM_FRAMES_REFERENCE} target="_blank" rel="noreferrer">JVM Specification · 2.6 Frames ↗</a>
                   <a href={LUA_VM_REFERENCE} target="_blank" rel="noreferrer">The Implementation of Lua 5.0 ↗</a>
+                  <p>{T('第 33 个实验于 2026-12-09 从本地缓存重读原书第 05 讲的内存一节：C 语言的代码区、静态数据区、栈和堆，活动记录（参数、返回地址、本地变量、要保护的寄存器）是逻辑概念，一种可能的栈帧结构（返回值、参数、控制链接、返回地址、本地变量、寄存器信息），main → bar → foo 的调用例子，以及生存期超过作用域的数据要放到堆里。2026-12-10 另核对 x86-64 psABI 的寄存器用法表：r10 用来传函数的静态链，rbp 可以用作帧指针。原书说控制链接能找到上一级作用域的栈帧，这里按龙书第 2 版第 7.3 节分成控制链接与访问链接，显示表也按该节的做法实现，未另找外部资料核对；按格编址的机器、栈帧里各格的顺序和读写次数的统计，是本项目的做法。')}</p>
+                  <a href={STATIC_CHAIN_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · 寄存器用法（r10 传静态链） ↗')}</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -1975,6 +2001,8 @@ function Home({
                               ? T('反分支 / 循环简化 / 循环展开 / 拉直')
                               : item.id === 'machines'
                               ? T('后序遍历 / 操作数栈 / 寄存器 / 分派次数')
+                              : item.id === 'activation'
+                              ? T('代码区 / 静态数据区 / 控制链接 / 访问链接 / 显示表')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2168,7 +2196,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
+            lesson.id === 'activation'
+              ? '2026-12-10'
+              : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
@@ -2284,6 +2314,12 @@ function Reading({
         )}
         {lesson.id === 'pdg' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 06 讲的程序依赖图一节（显式表示数据依赖和控制依赖、Java 与 JavaScript 编译器用类似的结构、节点之海）及其参考资料 The Program Dependence Graph and its Use in Optimization。后支配、沿后支配树计算控制依赖和程序切片按 Ferrante 等人与 Weiser 的通行定义实现，未另找外部资料核对；语句级节点和虚拟机核对是本项目的做法。')}</small>
+        )}
+        {lesson.id === 'activation' && (
+          <>
+            <small>{T('概念来源：2026-12-09 从本地缓存重读原书第 05 讲（内存的四块、活动记录是逻辑概念、一种可能的栈帧结构、main → bar → foo 的例子、生存期超过作用域的数据放到堆里）；2026-12-10 核对 x86-64 psABI 的寄存器用法（r10 传静态链）。控制链接与访问链接分开、显示表按龙书第 2 版第 7.3 节；按格编址的机器和栈帧格式是本项目的教学约定。')}</small>
+            <a href={STATIC_CHAIN_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · 寄存器用法（r10 传静态链） ↗')}</a>
+          </>
         )}
         {lesson.id === 'machines' && (
           <>

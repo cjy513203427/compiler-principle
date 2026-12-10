@@ -1,0 +1,12 @@
+.activation-switch { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 12px 0; padding: 10px 14px; border: 1px solid #ead8bf; border-radius: 8px; font-size: 13px; }
+.activation-switch legend { padding: 0 4px; font-size: 12px; color: #74583a; }
+.activation-switch label { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; cursor: pointer; }
+.activation-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+.activation-columns > * { min-width: 0; }
+.activation-stack { max-height: 34rem; overflow: auto; }
+.activation-frame-head th { text-align: left; font-size: 12px; color: #74583a; background: #f7efe4; }
+.activation-fp { font-size: 11px; white-space: nowrap; color: #9a4f16; }
+.activation-target { display: block; font-size: 11px; color: #6f6150; }
+.activation-code .activation-label code { font-weight: 700; color: #74583a; }
+.activation-map td:first-child { white-space: nowrap; }
+@media (max-width: 1100px) { .activation-columns { grid-template-columns: minmax(0, 1fr); } }
