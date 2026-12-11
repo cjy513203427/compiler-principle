@@ -275,4 +275,14 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'activation', step: 5, term: T('访问链接'), english: 'Access link', definition: T('栈帧里指向外层函数栈帧的那一格，也叫静态链；内层函数沿着它找外层函数的变量。') },
   { lab: 'activation', step: 6, term: T('栈溢出'), english: 'Stack overflow', definition: T('调用太深，栈的空间用完了，程序只能停下；没有出口的递归最常见。') },
   { lab: 'activation', step: 7, term: T('显示表'), english: 'Display', definition: T('d[i] 记着深度为 i 的函数最近一次调用的栈帧；找外层变量读一次就到，代价是每次调用都要保存、恢复其中一项。') },
+
+  { lab: 'escape', step: 1, term: T('对象头'), english: 'Object header', definition: T('堆上每个对象前面的固定开销，放哈希值、和垃圾收集与锁有关的标记，以及指向类的指针；64 位的 JVM 上常按 16 字节算。') },
+  { lab: 'escape', step: 2, term: T('逃逸分析'), english: 'Escape analysis', definition: T('在编译时判断对象会不会离开创建它的函数：存进全局变量、作为返回值交出去或者传给别的函数，都叫逃逸。') },
+  { lab: 'escape', step: 3, term: T('锁消除'), english: 'Lock elimination', definition: T('对象不会被别的线程拿到时，去掉对它的加锁和解锁；ArgEscape 的对象也可以做。') },
+  { lab: 'escape', step: 4, term: T('连接图'), english: 'Connection graph', definition: T('逃逸分析用的图：变量和对象是点，变量指向对象、对象的字段指向对象是边。') },
+  { lab: 'escape', step: 7, term: T('栈上分配'), english: 'Stack allocation', definition: T('把不逃逸的对象放进栈帧，函数返回时一起收回，不用垃圾收集。') },
+  { lab: 'escape', step: 8, term: T('聚合体'), english: 'Aggregate', definition: T('把几个成员装在一起的数据，比如结构和对象。') },
+  { lab: 'escape', step: 8, term: T('标量替换'), english: 'Scalar replacement', definition: T('不创建对象，而是把它用到的字段拆成普通的局部变量；对象不逃逸才能这样做。') },
+  { lab: 'escape', step: 9, term: T('部分逃逸分析'), english: 'Partial escape analysis', definition: T('按控制流分开处理对象：在不逃逸的路径上照样拆成局部变量，到真要逃逸的地方才创建它。') },
+  { lab: 'escape', step: 9, term: T('物化'), english: 'Materialization', definition: T('部分逃逸分析里，到对象真要逃逸的地方，才用拆开的字段值在堆上把它创建出来。') },
 ];

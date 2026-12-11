@@ -64,6 +64,9 @@ import { ContextFreeView } from './components/ContextFreeView';
 import { analyzeActivation } from './compiler/activation';
 import { activationPresets, STATIC_CHAIN_REFERENCE } from './content/activation';
 import { ActivationView } from './components/ActivationView';
+import { analyzeEscapeSource } from './compiler/escape';
+import { escapePresets, HOTSPOT_ESCAPE_REFERENCE, SCALAR_REPLACEMENT_REFERENCE } from './content/escape';
+import { EscapeView } from './components/EscapeView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -139,13 +142,14 @@ const stageNames: Record<Stage, string> = {
   tailcall: T('尾调用与叶子函数'),
   machines: T('栈机与寄存器机'),
   activation: T('活动记录与访问链接'),
+  escape: T('逃逸分析与标量替换'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -166,6 +170,11 @@ const inputCopy = {
     title: T('嵌套函数程序'), format: T('Mini C / 嵌套函数方言'), custom: T('自定义嵌套函数程序'), file: 'nested.mc',
     field: T('嵌套函数程序代码'), run: T('编译并运行'), dirty: T('程序已修改。编译并运行后更新右侧结果。'),
     presets: activationPresets,
+  },
+  escape: {
+    title: T('对象程序'), format: T('Mini C / 对象方言'), custom: T('自定义对象程序'), file: 'objects.mc',
+    field: T('对象程序代码'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
+    presets: escapePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -346,7 +355,11 @@ export default function App() {
     () => (inputKind === 'activation' ? analyzeActivation(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult;
+  const escapeResult = useMemo(
+    () => (inputKind === 'escape' ? analyzeEscapeSource(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -373,6 +386,7 @@ export default function App() {
     attribute: { source: attributePresets[0].code, draft: attributePresets[0].code },
     contextfree: { source: contextFreePresets[0].code, draft: contextFreePresets[0].code },
     activation: { source: activationPresets[0].code, draft: activationPresets[0].code },
+    escape: { source: escapePresets[0].code, draft: escapePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1166,6 +1180,12 @@ export default function App() {
                           <p>{T('每行一个对象：名字 大小 -> 引用1, 引用2（大小 1–8 格，按声明顺序紧挨着放进堆）。root a, b 写出根；heap N 指定堆容量；request N 指定回收后要申请的连续空间。# 开头为注释。')}</p>
                           <p>{T('%% 下方是程序依次做的修改：drop x 去掉一个根，root x 新增一个根，link x -> y 新增引用，cut x -> y 删除引用。程序只能修改当前可达的对象。最多 24 个对象、24 个操作、1200 字符。')}</p>
                         </details>
+                      ) : inputKind === 'escape' ? (
+                        <details className="language-help">
+                          <summary>{T('对象方言怎么写？')}</summary>
+                          <p>{T('先写类：class Point { int x; int y; }，只有字段，字段类型是 int、bool 或类名，不写初值。new Point(1, 2) 按字段顺序给出全部初值，p.x 读字段，p.x = 3; 写字段。变量、形参和返回值的类型也可以是类名，对象引用可以是 null，但不能用 == 比较。')}</p>
+                          <p>{T('最外层写类、全局变量和函数，全局变量的初值只能是常数，对象引用只能是 null；程序从 int main() 开始执行。函数体支持 if / else、while、print、return 和块作用域，每条路径都要 return。最多 8 个类、每类 6 个字段、32 处 new、16 个函数；每个版本最多执行 20000 条语句、创建 5000 个对象、调用 64 层。')}</p>
+                        </details>
                       ) : inputKind === 'activation' ? (
                         <details className="language-help">
                           <summary>{T('嵌套函数方言怎么写？')}</summary>
@@ -1241,7 +1261,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'activation' ? (
+                        {inputKind === 'escape' ? (
+                          escapeResult?.ok && <EscapeView key={source} analysis={escapeResult.analysis} step={currentStep} />
+                        ) : inputKind === 'activation' ? (
                           activationResult?.ok && (
                             <ActivationView key={source} analysis={activationResult.analysis} step={currentStep} />
                           )
@@ -1772,6 +1794,9 @@ export default function App() {
                   <a href={LUA_VM_REFERENCE} target="_blank" rel="noreferrer">The Implementation of Lua 5.0 ↗</a>
                   <p>{T('第 33 个实验于 2026-12-09 从本地缓存重读原书第 05 讲的内存一节：C 语言的代码区、静态数据区、栈和堆，活动记录（参数、返回地址、本地变量、要保护的寄存器）是逻辑概念，一种可能的栈帧结构（返回值、参数、控制链接、返回地址、本地变量、寄存器信息），main → bar → foo 的调用例子，以及生存期超过作用域的数据要放到堆里。2026-12-10 另核对 x86-64 psABI 的寄存器用法表：r10 用来传函数的静态链，rbp 可以用作帧指针。原书说控制链接能找到上一级作用域的栈帧，这里按龙书第 2 版第 7.3 节分成控制链接与访问链接，显示表也按该节的做法实现，未另找外部资料核对；按格编址的机器、栈帧里各格的顺序和读写次数的统计，是本项目的做法。')}</p>
                   <a href={STATIC_CHAIN_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · 寄存器用法（r10 传静态链） ↗')}</a>
+                  <p>{T('第 34 个实验于 2026-12-11 从本地缓存重读原书第 15 讲的逃逸分析一节和第 07 讲的“思路 5：化整为零”（聚合体与 SROA）。另核对 OpenJDK HotSpot 的 opto/escape.hpp 与 escape.cpp：NoEscape 的对象可以做标量替换，ArgEscape 是作为实参传给调用、在调用中不逃逸，返回的对象算 GlobalEscape，锁消除用于不是 GlobalEscape 的对象；以及 Shipilëv 的 JVM Anatomy Quark #18：HotSpot 不做真正的栈上分配，用标量替换达到类似效果。原书推荐的部分逃逸分析论文页面返回 403，没有重试，也未读原文。对象方言、流不敏感的连接图、形参摘要、三个改写版本的条件、对象大小的算法和运行中的核对，是本项目的做法。')}</p>
+                  <a href={HOTSPOT_ESCAPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.hpp ↗</a>
+                  <a href={SCALAR_REPLACEMENT_REFERENCE} target="_blank" rel="noreferrer">JVM Anatomy Quark #18 · Scalar Replacement ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2003,6 +2028,8 @@ function Home({
                               ? T('后序遍历 / 操作数栈 / 寄存器 / 分派次数')
                               : item.id === 'activation'
                               ? T('代码区 / 静态数据区 / 控制链接 / 访问链接 / 显示表')
+                              : item.id === 'escape'
+                              ? T('连接图 / 逃逸状态 / 栈上分配 / 标量替换 / 部分逃逸')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2196,7 +2223,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'activation'
+            lesson.id === 'escape'
+              ? '2026-12-11'
+              : lesson.id === 'activation'
               ? '2026-12-10'
               : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
               ? '2026-12-09'
@@ -2319,6 +2348,13 @@ function Reading({
           <>
             <small>{T('概念来源：2026-12-09 从本地缓存重读原书第 05 讲（内存的四块、活动记录是逻辑概念、一种可能的栈帧结构、main → bar → foo 的例子、生存期超过作用域的数据放到堆里）；2026-12-10 核对 x86-64 psABI 的寄存器用法（r10 传静态链）。控制链接与访问链接分开、显示表按龙书第 2 版第 7.3 节；按格编址的机器和栈帧格式是本项目的教学约定。')}</small>
             <a href={STATIC_CHAIN_REFERENCE} target="_blank" rel="noreferrer">{T('x86-64 psABI · 寄存器用法（r10 传静态链） ↗')}</a>
+          </>
+        )}
+        {lesson.id === 'escape' && (
+          <>
+            <small>{T('概念来源：2026-12-11 从本地缓存重读原书第 15 讲的逃逸分析一节（escapeTest 与 Person 的例子、栈上分配的好处、对象头 16 字节与 24 字节、标量替换、NoEscape / ArgEscape / GlobalEscape、ArgEscape 可做锁消除、连接图与逃逸的传染、部分逃逸分析、JVM 开关）和第 07 讲的“思路 5：化整为零”（聚合体的标量替换 SROA）；另核对 HotSpot C2 escape.hpp / escape.cpp 对三种状态的定义（返回的对象算 GlobalEscape，传给调用而在调用中不逃逸的算 ArgEscape）与 Shipilëv 的 JVM Anatomy Quark #18。对象方言、按函数的流不敏感连接图、形参摘要的迭代、三个改写版本的条件和运行中的核对，是本项目的做法；部分逃逸分析的论文页面返回 403，未读原文。')}</small>
+            <a href={HOTSPOT_ESCAPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.hpp ↗</a>
+            <a href={SCALAR_REPLACEMENT_REFERENCE} target="_blank" rel="noreferrer">JVM Anatomy Quark #18 · Scalar Replacement ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

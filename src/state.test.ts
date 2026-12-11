@@ -21,6 +21,7 @@ import { flowOptPresets } from './content/flowopt';
 import { machinePresets } from './content/machines';
 import { contextFreePresets } from './content/contextfree';
 import { activationPresets } from './content/activation';
+import { escapePresets } from './content/escape';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -206,6 +207,14 @@ it('opens the activation record lab with its preset and a bounded nested-functio
   expect(readUrl('?lab=activation&code=' + 'a'.repeat(2001)).source).toBe(activationPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { activation: '访问链接' }, completed: ['activation'] }))
     .toEqual({ version: 1, notes: { activation: '访问链接' }, completed: ['activation'] });
+});
+it('opens the escape analysis lab with its preset and a bounded object program', () => {
+  expect(readUrl('?lab=escape')).toMatchObject({ route: 'escape', source: escapePresets[0].code });
+  const shared = shareUrl('http://localhost:5173', 'escape', escapePresets[8].code, 6, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'escape', source: escapePresets[8].code, step: 6 });
+  expect(readUrl('?lab=escape&code=' + 'a'.repeat(2001)).source).toBe(escapePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { escape: '标量替换' }, completed: ['escape'] }))
+    .toEqual({ version: 1, notes: { escape: '标量替换' }, completed: ['escape'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

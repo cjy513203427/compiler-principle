@@ -99,6 +99,7 @@ export function traceLength(result: Compilation, stage: Stage): number {
     case 'attribute':
     case 'contextfree':
     case 'activation':
+    case 'escape':
     case 'gc':
       // These labs read their own input (rules / grammar); see analyzeAutomata and analyzeGrammar.
       return 0;
@@ -166,6 +167,7 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
     case 'attribute':
     case 'contextfree':
     case 'activation':
+    case 'escape':
     case 'gc':
       return '';
   }

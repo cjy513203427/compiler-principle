@@ -35,6 +35,7 @@ const LABS = [
   'tailcall',
   'machines',
   'activation',
+  'escape',
 ];
 const NAMES = {
   en: {

@@ -29,6 +29,7 @@ import { tailCallPresets } from './content/tailcall';
 import { attributePresets } from './content/attribute';
 import { contextFreePresets } from './content/contextfree';
 import { activationPresets } from './content/activation';
+import { escapePresets } from './content/escape';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -64,6 +65,8 @@ export function readUrl(search: string) {
         ? contextFreePresets[0].code
         : route === 'activation'
         ? activationPresets[0].code
+        : route === 'escape'
+        ? escapePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

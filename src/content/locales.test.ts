@@ -77,6 +77,7 @@ async function labs() {
     attribute: (await import('../compiler/attribute')).analyzeAttributes,
     contextfree: (await import('../compiler/contextfree')).analyzeContextFree,
     activation: (await import('../compiler/activation')).analyzeActivation,
+    escape: (await import('../compiler/escape')).analyzeEscapeSource,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -109,6 +110,7 @@ async function labs() {
     ['attribute', (await import('./attribute')).attributePresets, own.attribute],
     ['contextfree', (await import('./contextfree')).contextFreePresets, own.contextfree],
     ['activation', (await import('./activation')).activationPresets, own.activation],
+    ['escape', (await import('./escape')).escapePresets, own.escape],
   ];
   return lists;
 }
@@ -139,6 +141,7 @@ const CONTENT = {
   tailcall: () => import('./tailcall'),
   machines: () => import('./machines'),
   activation: () => import('./activation'),
+  escape: () => import('./escape'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

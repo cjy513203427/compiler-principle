@@ -33,9 +33,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'backend',
     title: T('优化、后端与运行时'),
     description: T(
-      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；最后看运行时怎样回收不再使用的对象。',
+      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；最后看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量。',
     ),
-    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'codegen', 'tailcall', 'gc'],
+    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'codegen', 'tailcall', 'gc', 'escape'],
   },
 ];
 
@@ -60,7 +60,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   regalloc: { before: ['dataflow', 'cse'], after: ['schedule', 'codegen'] },
   schedule: { before: ['regalloc', 'dataflow'], after: ['codegen', 'gc'] },
   cse: { before: ['dataflow', 'dominance'], after: ['loopopt', 'pre', 'regalloc', 'optimize'] },
-  gc: { before: ['functions', 'schedule'], after: ['vm'] },
+  gc: { before: ['functions', 'schedule'], after: ['escape', 'vm'] },
   ssaopt: { before: ['ssa', 'outssa', 'dataflow'], after: ['regalloc', 'cse'] },
   codegen: { before: ['regalloc', 'schedule'], after: ['tailcall', 'functions', 'gc'] },
   interproc: { before: ['functions', 'dataflow'], after: ['tailcall', 'optimize', 'codegen'] },
@@ -73,5 +73,6 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   flowopt: { before: ['loopopt', 'dominance'], after: ['pre', 'schedule'] },
   tailcall: { before: ['interproc', 'codegen'], after: ['loopopt', 'gc'] },
   machines: { before: ['vm', 'irforms'], after: ['regalloc', 'functions', 'codegen'] },
-  activation: { before: ['functions', 'machines'], after: ['interproc', 'codegen', 'gc'] },
+  activation: { before: ['functions', 'machines'], after: ['interproc', 'codegen', 'gc', 'escape'] },
+  escape: { before: ['gc', 'interproc', 'activation'], after: ['regalloc', 'optimize'] },
 };

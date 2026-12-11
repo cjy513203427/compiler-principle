@@ -6,6 +6,7 @@ import { analyzeAttributes } from '../compiler/attribute';
 import { analyzeAutomata } from '../compiler/automata';
 import { analyzeContextFree } from '../compiler/contextfree';
 import { defaultCodegenSettings } from '../compiler/codegen';
+import { analyzeEscapeSource } from '../compiler/escape';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -17,6 +18,7 @@ import { analyzeCopyExperiment } from '../compiler/outssa';
 import { defaultRegisterSettings } from '../compiler/regalloc';
 import { extractMessages } from '../i18n/extract';
 import { activationPresets } from './activation';
+import { escapePresets } from './escape';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -80,6 +82,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['attribute', attributePresets, analyzeAttributes],
   ['contextfree', contextFreePresets, analyzeContextFree],
   ['activation', activationPresets, analyzeActivation],
+  ['escape', escapePresets, analyzeEscapeSource],
 ];
 
 /**
@@ -145,6 +148,7 @@ const panelFiles: Record<string, string> = {
   'TailCallView.tsx': 'tailcall',
   'MachinesView.tsx': 'machines',
   'ActivationView.tsx': 'activation',
+  'EscapeView.tsx': 'escape',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -215,6 +219,7 @@ describe('glossary', () => {
     'interproc 常量表': 'the same 常量表达式, from the lab 05 optimizer it runs on main',
     'codegen 帧指针': 'the prologue comment on push rbp names it; lab 33 explains it',
     'irforms 帧指针': 'its x86-64 listing carries the same push rbp comment; lab 33 explains it',
+    'activation 逃逸分析': 'points ahead to lab 34, which explains it',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

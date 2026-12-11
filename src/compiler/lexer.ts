@@ -2,9 +2,11 @@ import { T } from '../i18n';
 import { CompileError, type Token, type ScanStep } from './model';
 
 const keywords = new Set(['int', 'bool', 'print', 'true', 'false', 'if', 'else', 'while']);
+// Lab 34's object dialect adds these; other labs keep reading them as plain names.
+const objectKeywords = new Set(['class', 'new', 'null']);
 const letter = (c: string) => /[a-zA-Z_]/.test(c);
 const digit = (c: string) => /[0-9]/.test(c);
-export function tokenize(source: string, settings: { functions?: boolean } = {}): { tokens: Token[]; steps: ScanStep[] } {
+export function tokenize(source: string, settings: { functions?: boolean; objects?: boolean } = {}): { tokens: Token[]; steps: ScanStep[] } {
   if (source.length > 2000)
     throw new CompileError({
       stage: 'lex',
@@ -39,7 +41,14 @@ export function tokenize(source: string, settings: { functions?: boolean } = {})
       while (i < source.length && (letter(source[i]) || digit(source[i]))) {
         const position = i++;
         const end = i === source.length || !(letter(source[i]) || digit(source[i]));
-        if (end) emit(keywords.has(source.slice(start, i)) || (settings.functions && source.slice(start, i) === 'return') ? 'keyword' : 'identifier', start);
+        const word = source.slice(start, i);
+        if (end)
+          emit(
+            keywords.has(word) || (settings.functions && word === 'return') || (settings.objects && objectKeywords.has(word))
+              ? 'keyword'
+              : 'identifier',
+            start,
+          );
         addStep(
           position,
           'identifier',
@@ -66,7 +75,7 @@ export function tokenize(source: string, settings: { functions?: boolean } = {})
       i++;
       emit('operator', start);
       addStep(i - 1, 'symbol', T('最长匹配：生成 {#0} 运算符。', source.slice(start, i)));
-    } else if ('+-*/=<>;(){}'.includes(c) || (settings.functions && c === ',')) {
+    } else if ('+-*/=<>;(){}'.includes(c) || (settings.functions && c === ',') || (settings.objects && c === '.')) {
       i++;
       emit('+-*/=<>'.includes(c) ? 'operator' : 'punctuation', start);
       addStep(start, 'symbol', T('识别单字符符号 {#0}。', c));
