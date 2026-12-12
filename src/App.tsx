@@ -70,6 +70,9 @@ import { EscapeView } from './components/EscapeView';
 import { GenGcView } from './components/GenGcView';
 import { analyzeGenGcSource } from './compiler/gengc';
 import { gengcPresets, GO_BARRIER_REFERENCE, V8_GC_REFERENCE } from './content/gengc';
+import { analyzeLalr } from './compiler/lalr';
+import { BISON_DEFAULT_REDUCTIONS_REFERENCE, CANONICAL_LR_REFERENCE, LALR_REFERENCE, lalrPresets } from './content/lalr';
+import { LalrView } from './components/LalrView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -147,13 +150,14 @@ const stageNames: Record<Stage, string> = {
   activation: T('活动记录与访问链接'),
   escape: T('逃逸分析与标量替换'),
   gengc: T('分代收集与增量收集'),
+  lalr: T('LR(1) 与 LALR(1)'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -229,6 +233,16 @@ const inputCopy = {
     run: T('构造 LR 表'),
     dirty: T('文法或输入已修改。构造 LR 表后更新右侧结果。'),
     presets: lrPresets,
+  },
+  lalr: {
+    title: T('文法与输入'),
+    format: T('产生式 / %% / 输入'),
+    custom: T('自定义文法'),
+    file: 'grammar.lalr',
+    field: T('文法与输入'),
+    run: T('构造三张表'),
+    dirty: T('文法或输入已修改。构造三张表后更新右侧结果。'),
+    presets: lalrPresets,
   },
   attribute: {
     title: T('属性文法与输入'),
@@ -372,7 +386,11 @@ export default function App() {
     () => (inputKind === 'gengc' ? analyzeGenGcSource(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult;
+  const lalrResult = useMemo(
+    () => (inputKind === 'lalr' ? analyzeLalr(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -393,6 +411,7 @@ export default function App() {
     automata: { source: automataPresets[0].code, draft: automataPresets[0].code },
     grammar: { source: grammarPresets[0].code, draft: grammarPresets[0].code },
     lr: { source: lrPresets[0].code, draft: lrPresets[0].code },
+    lalr: { source: lalrPresets[0].code, draft: lalrPresets[0].code },
     minimize: { source: minimizationPresets[0].code, draft: minimizationPresets[0].code },
     functions: { source: functionPresets[0].code, draft: functionPresets[0].code },
     gc: { source: gcPresets[0].code, draft: gcPresets[0].code },
@@ -1168,7 +1187,7 @@ export default function App() {
                             {T('%% 下方是要分析的输入。终结符都是单个字符或字符类时，一个字符就是一个 Token，空格忽略；否则按实验 11 的办法切分：和终结符同名的单词、符号直接对应，文法里有 Num 时数字记作 Num，有 Id 时其余单词记作 Id。最多 24 个非终结符、60 条产生式、30 个 Token。')}
                           </p>
                         </details>
-                      ) : inputKind === 'grammar' || inputKind === 'lr' ? (
+                      ) : inputKind === 'grammar' || inputKind === 'lr' || inputKind === 'lalr' ? (
                         <details className="language-help">
                           <summary>{T('文法怎么写？')}</summary>
                           <p>
@@ -1283,6 +1302,8 @@ export default function App() {
                       <div className="result-content">
                         {inputKind === 'gengc' ? (
                           gengcResult?.ok && <GenGcView key={source} analysis={gengcResult.analysis} step={currentStep} />
+                        ) : inputKind === 'lalr' ? (
+                          lalrResult?.ok && <LalrView key={source} analysis={lalrResult.analysis} step={currentStep} />
                         ) : inputKind === 'escape' ? (
                           escapeResult?.ok && <EscapeView key={source} analysis={escapeResult.analysis} step={currentStep} />
                         ) : inputKind === 'activation' ? (
@@ -1765,7 +1786,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版专注前端与基础中间表示。完整 LR(1) / LALR、内存 SSA、复制合并、指令选择与机器码生成、垃圾回收和各真实编译器的工程实现，均不在当前覆盖范围。已有基础分支、循环、常量传播、活跃变量分析，支配树、自然循环、标量 SSA 构造、校验与基础 SSA 消除，图着色与线性扫描的教学寄存器分配，正则 → NFA → DFA 与 DFA 最小化，FIRST / FOLLOW 与 LL(1) 预测分析，以及 SLR(1) 的移进 / 规约。')}
+                    {T('本版专注前端与基础中间表示。内存 SSA、复制合并、指令选择与机器码生成、垃圾回收和各真实编译器的工程实现，均不在当前覆盖范围。已有基础分支、循环、常量传播、活跃变量分析，支配树、自然循环、标量 SSA 构造、校验与基础 SSA 消除，图着色与线性扫描的教学寄存器分配，正则 → NFA → DFA 与 DFA 最小化，FIRST / FOLLOW 与 LL(1) 预测分析，SLR(1) 的移进 / 规约，以及 LR(1) 与 LALR(1) 的对照。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1822,6 +1843,10 @@ export default function App() {
                   <p>{T('第 35 个实验于 2026-12-12 从本地缓存重读原书第 32 讲：垃圾收集算法概述里的分代收集（新创建的对象往往很快死去，新生代适合复制，老一代适合标记-清除或标记-整理）、增量收集和并发收集，为什么要停下整个世界、安全点，以及三色标记的例子与“黑色对象永远不能指向白色对象”、往黑色对象里存指针时把其中一个涂灰、编译器插入读写屏障。另核对 V8 博客《Trash talk: the Orinoco garbage collector》（2019-01-03）：大多数对象死得早，新生代是一半总空着的半空间，熬过两次新生代收集的对象进入老年代，用写屏障维护老年代指向新生代的引用作为额外的根，标记结束时主线程再扫描一遍根；以及 Go 运行时 mbarrier.go 的注释：Dijkstra 式插入屏障把被写入的对象涂灰，编译器对写进当前栈帧的值不加写屏障。对象大小、停顿工作量的计法、提前晋升、增量标记的节奏和回收前的可达性核对，是本项目的做法。')}</p>
                   <a href={V8_GC_REFERENCE} target="_blank" rel="noreferrer">V8 · Trash talk: the Orinoco garbage collector ↗</a>
                   <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
+                  <p>{T('第 36 个实验于 2026-12-12 从本地缓存重读原书第 03 讲的 LR 部分：LR 是从左到右读、按最右推导规约，见到 LR(k) 就是预读 k 个 Token，示例采用 LR(1)；LR 的缺点是不利于输出全面的编译错误信息。另核对 Wikipedia 的 LALR parser 页（LALR 基于 LR(0)，状态数与 LR(0) 相同；合并核心相同的项目集可能带来规约/规约冲突；S → a E c | a F d | b F c | b E d 的例子；DeRemer 在 1969 年的博士论文里提出 LALR）与 Canonical LR parser 页（Knuth 在 1965 年提出 LR，规范 LR(1) 的内存需求很大），以及 GNU Bison 手册的 Default Reductions 一节（状态合并和 %nonassoc 会推迟发现语法错误；LALR 与 IELR 默认在几乎所有状态使用默认规约，规范 LR 只在接受时使用）。Bison 手册的另外几页返回 429，没有重试。逐个求闭包的构造、不用默认规约、三张表的同步回放和报错前规约次数的统计，是本项目的做法。')}</p>
+                  <a href={LALR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LALR parser ↗</a>
+                  <a href={CANONICAL_LR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Canonical LR parser ↗</a>
+                  <a href={BISON_DEFAULT_REDUCTIONS_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · Default Reductions ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2057,6 +2082,8 @@ function Home({
                               ? T('连接图 / 逃逸状态 / 栈上分配 / 标量替换 / 部分逃逸')
                               : item.id === 'gengc'
                               ? T('新生代 / 晋升 / 记忆集 / 增量标记 / 写屏障')
+                              : item.id === 'lalr'
+                              ? T('向前看 / 规范 LR(1) / 合并状态 / 报错前的规约')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2250,7 +2277,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'gengc'
+            lesson.id === 'gengc' || lesson.id === 'lalr'
               ? '2026-12-12'
               : lesson.id === 'escape'
               ? '2026-12-11'
@@ -2391,6 +2418,14 @@ function Reading({
             <small>{T('概念来源：2026-12-12 从本地缓存重读原书第 32 讲（分代收集、增量收集和并发收集，停下整个世界与安全点，三色标记的 8 个对象，黑色对象不能指向白色对象，读写屏障）；另核对 V8 博客《Trash talk》对新生代半空间、熬过两次晋升和老年代指向新生代引用的说明，以及 Go 运行时 mbarrier.go 对 Dijkstra 插入屏障和栈上写入不加屏障的说明。停顿工作量的计法、提前晋升和回收前的核对是本项目的做法。')}</small>
             <a href={V8_GC_REFERENCE} target="_blank" rel="noreferrer">V8 · Trash talk: the Orinoco garbage collector ↗</a>
             <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'lalr' && (
+          <>
+            <small>{T('概念来源：2026-12-12 从本地缓存重读原书第 03 讲的 LR 部分（LR 是从左往右读、按最右推导规约，LR(k) 预读 k 个 Token，示例用 LR(1)，LR 不利于输出全面的编译错误信息）；另核对 Wikipedia 的 LALR parser 与 Canonical LR parser 两页（LALR 与 LR(0) 状态数相同，合并只会给没有歧义的 LR(1) 文法带来规约/规约冲突，a E c 的例子，DeRemer 1969 年与 Knuth 1965 年），以及 GNU Bison 手册的 Default Reductions 一节（状态合并会推迟发现语法错误）。逐个求闭包的构造、三张表的同步回放和报错前规约次数的统计，是本项目的做法。')}</small>
+            <a href={LALR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LALR parser ↗</a>
+            <a href={CANONICAL_LR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Canonical LR parser ↗</a>
+            <a href={BISON_DEFAULT_REDUCTIONS_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · Default Reductions ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

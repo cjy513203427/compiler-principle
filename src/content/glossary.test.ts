@@ -8,6 +8,7 @@ import { analyzeContextFree } from '../compiler/contextfree';
 import { defaultCodegenSettings } from '../compiler/codegen';
 import { analyzeEscapeSource } from '../compiler/escape';
 import { analyzeGenGcSource } from '../compiler/gengc';
+import { analyzeLalr } from '../compiler/lalr';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -21,6 +22,7 @@ import { extractMessages } from '../i18n/extract';
 import { activationPresets } from './activation';
 import { escapePresets } from './escape';
 import { gengcPresets } from './gengc';
+import { lalrPresets } from './lalr';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -86,6 +88,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['activation', activationPresets, analyzeActivation],
   ['escape', escapePresets, analyzeEscapeSource],
   ['gengc', gengcPresets, analyzeGenGcSource],
+  ['lalr', lalrPresets, analyzeLalr],
 ];
 
 /**
@@ -153,6 +156,7 @@ const panelFiles: Record<string, string> = {
   'ActivationView.tsx': 'activation',
   'EscapeView.tsx': 'escape',
   'GenGcView.tsx': 'gengc',
+  'LalrView.tsx': 'lalr',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

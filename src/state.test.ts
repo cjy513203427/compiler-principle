@@ -23,6 +23,7 @@ import { contextFreePresets } from './content/contextfree';
 import { activationPresets } from './content/activation';
 import { escapePresets } from './content/escape';
 import { gengcPresets } from './content/gengc';
+import { lalrPresets } from './content/lalr';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -225,6 +226,15 @@ it('opens the generational collection lab with its preset and a bounded object p
   expect(readUrl('?lab=gengc&code=' + 'a'.repeat(2001)).source).toBe(gengcPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { gengc: '写屏障' }, completed: ['gengc'] }))
     .toEqual({ version: 1, notes: { gengc: '写屏障' }, completed: ['gengc'] });
+});
+it('opens the LR(1) and LALR(1) lab with its preset and a bounded grammar', () => {
+  expect(readUrl('?lab=lalr')).toMatchObject({ route: 'lalr', source: lalrPresets[0].code });
+  for (const preset of lalrPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'lalr', lalrPresets[2].code, 12, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'lalr', source: lalrPresets[2].code, step: 12 });
+  expect(readUrl('?lab=lalr&code=' + 'a'.repeat(2001)).source).toBe(lalrPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { lalr: '向前看' }, completed: ['lalr'] }))
+    .toEqual({ version: 1, notes: { lalr: '向前看' }, completed: ['lalr'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

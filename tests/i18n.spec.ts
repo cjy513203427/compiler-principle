@@ -37,6 +37,7 @@ const LABS = [
   'activation',
   'escape',
   'gengc',
+  'lalr',
 ];
 const NAMES = {
   en: {

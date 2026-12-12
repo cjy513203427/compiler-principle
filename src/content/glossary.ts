@@ -294,4 +294,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'gengc', step: 5, term: T('记忆集'), english: 'Remembered set', definition: T('记录哪些老年代对象指向新生代对象，新生代收集时把它们当作额外的根。') },
   { lab: 'gengc', step: 6, term: T('增量收集'), english: 'Incremental collection', definition: T('把一次收集拆成许多小段，和程序交替进行，每次只停一小会儿。') },
   { lab: 'gengc', step: 8, term: T('浮动垃圾'), english: 'Floating garbage', definition: T('增量或并发标记期间死去、却已经标成存活的对象，要等下一轮才回收。') },
+  { lab: 'lalr', step: 2, term: T('向前看'), english: 'Lookahead', definition: T('LR(1) 项目里记下的一组 Token：只有下一个 Token 属于其中之一时，才按这个项目规约。') },
+  { lab: 'lalr', step: 2, term: T('LR(1) 项目'), english: 'LR(1) item', definition: T('带向前看的项目，写成 [A → α · β, a]。') },
+  { lab: 'lalr', step: 4, term: T('规范 LR(1)'), english: 'Canonical LR(1)', definition: T('从 [S′ → · S, $] 出发求出全部 LR(1) 项目集，向前看不同就算不同的状态；判断最准，状态也最多。') },
+  { lab: 'lalr', step: 5, term: 'LALR(1)', english: 'Look-ahead LR (LALR)', definition: T('把去掉向前看以后相同的 LR(1) 状态合成一个、向前看取并集的 LR 分析方法；状态数和 LR(0) 一样。') },
+  { lab: 'lalr', step: 7, term: T('可行前缀'), english: 'Viable prefix', definition: T('最右推导某一行的开头部分，并且不越过那一行下一次要规约的那一段；LR 解析时栈里的符号串始终是可行前缀。') },
 ];

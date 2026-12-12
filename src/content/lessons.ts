@@ -26,6 +26,7 @@ import { machinesLesson, machinePresets } from './machines';
 import { activationLesson } from './activation';
 import { escapeLesson } from './escape';
 import { gengcLesson } from './gengc';
+import { lalrLesson } from './lalr';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -970,6 +971,7 @@ export const lessons: Lesson[] = [
   activationLesson,
   escapeLesson,
   gengcLesson,
+  lalrLesson,
 ];
 export const flowPresets = [
   {
