@@ -40,6 +40,7 @@ const picks: Record<Stage, string[]> = {
   machines: ['Virtual machine (VM)', 'Bytecode', 'Operand stack', 'Local-variable table', 'Post-order traversal', 'Stack frame', 'Register', 'Register machine'],
   activation: ['Recursion', 'Scope', 'Argument', 'Return value', 'Stack frame', 'Call stack', 'Heap', 'Calling convention'],
   escape: ['Fixed point', 'Conservative', 'Stack frame', 'Register', 'Heap', 'Reference', 'Garbage collection (GC)', 'Inlining'],
+  gengc: ['Garbage collection (GC)', 'Root', 'Heap', 'Tri-color marking', 'Stop-and-copy', 'Mark-compact', 'Safepoint'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],
 };

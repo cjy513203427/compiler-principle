@@ -1,0 +1,14 @@
+/* The color is written out in words; the badge only repeats it. */
+.gengc-color { display: inline-block; min-width: 2.4em; padding: 1px 8px; border: 1px solid #c9bba7; border-radius: 999px; font-size: 12px; font-weight: 700; text-align: center; }
+.gengc-color-0 { color: #3b352d; background: #fff; }
+.gengc-color-1 { color: #2f2a24; background: #c9c4bc; }
+.gengc-color-2 { color: #fff; background: #2f2a24; border-color: #2f2a24; }
+.gengc-pauses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.gengc-pause { display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #f4ede3; }
+.gengc-pause b { font-variant-numeric: tabular-nums; }
+.gengc-pause-full, .gengc-pause-major, .gengc-pause-emergency, .gengc-pause-stw { background: #f9e3e1; }
+.gengc-pause-minor { background: #e5f3e8; }
+.gengc-pause-start, .gengc-pause-slice, .gengc-pause-finish { background: #e6eefb; }
+.gengc-pause-row h5 { margin: 8px 0 4px; font-size: 13px; }
+.gengc-violations { margin: 0 0 12px; padding-left: 20px; }
+.gengc-code .code-row code { white-space: pre-wrap; }

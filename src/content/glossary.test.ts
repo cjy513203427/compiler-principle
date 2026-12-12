@@ -7,6 +7,7 @@ import { analyzeAutomata } from '../compiler/automata';
 import { analyzeContextFree } from '../compiler/contextfree';
 import { defaultCodegenSettings } from '../compiler/codegen';
 import { analyzeEscapeSource } from '../compiler/escape';
+import { analyzeGenGcSource } from '../compiler/gengc';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -19,6 +20,7 @@ import { defaultRegisterSettings } from '../compiler/regalloc';
 import { extractMessages } from '../i18n/extract';
 import { activationPresets } from './activation';
 import { escapePresets } from './escape';
+import { gengcPresets } from './gengc';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -83,6 +85,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['contextfree', contextFreePresets, analyzeContextFree],
   ['activation', activationPresets, analyzeActivation],
   ['escape', escapePresets, analyzeEscapeSource],
+  ['gengc', gengcPresets, analyzeGenGcSource],
 ];
 
 /**
@@ -149,6 +152,7 @@ const panelFiles: Record<string, string> = {
   'MachinesView.tsx': 'machines',
   'ActivationView.tsx': 'activation',
   'EscapeView.tsx': 'escape',
+  'GenGcView.tsx': 'gengc',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -220,6 +224,8 @@ describe('glossary', () => {
     'codegen 帧指针': 'the prologue comment on push rbp names it; lab 33 explains it',
     'irforms 帧指针': 'its x86-64 listing carries the same push rbp comment; lab 33 explains it',
     'activation 逃逸分析': 'points ahead to lab 34, which explains it',
+    'gc 分代收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
+    'gc 增量收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

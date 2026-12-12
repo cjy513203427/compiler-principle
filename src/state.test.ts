@@ -22,6 +22,7 @@ import { machinePresets } from './content/machines';
 import { contextFreePresets } from './content/contextfree';
 import { activationPresets } from './content/activation';
 import { escapePresets } from './content/escape';
+import { gengcPresets } from './content/gengc';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -215,6 +216,15 @@ it('opens the escape analysis lab with its preset and a bounded object program',
   expect(readUrl('?lab=escape&code=' + 'a'.repeat(2001)).source).toBe(escapePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { escape: '标量替换' }, completed: ['escape'] }))
     .toEqual({ version: 1, notes: { escape: '标量替换' }, completed: ['escape'] });
+});
+it('opens the generational collection lab with its preset and a bounded object program', () => {
+  expect(readUrl('?lab=gengc')).toMatchObject({ route: 'gengc', source: gengcPresets[0].code });
+  for (const preset of gengcPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'gengc', gengcPresets[4].code, 9, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'gengc', source: gengcPresets[4].code, step: 9 });
+  expect(readUrl('?lab=gengc&code=' + 'a'.repeat(2001)).source).toBe(gengcPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { gengc: '写屏障' }, completed: ['gengc'] }))
+    .toEqual({ version: 1, notes: { gengc: '写屏障' }, completed: ['gengc'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

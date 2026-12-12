@@ -67,6 +67,9 @@ import { ActivationView } from './components/ActivationView';
 import { analyzeEscapeSource } from './compiler/escape';
 import { escapePresets, HOTSPOT_ESCAPE_REFERENCE, SCALAR_REPLACEMENT_REFERENCE } from './content/escape';
 import { EscapeView } from './components/EscapeView';
+import { GenGcView } from './components/GenGcView';
+import { analyzeGenGcSource } from './compiler/gengc';
+import { gengcPresets, GO_BARRIER_REFERENCE, V8_GC_REFERENCE } from './content/gengc';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -143,13 +146,14 @@ const stageNames: Record<Stage, string> = {
   machines: T('栈机与寄存器机'),
   activation: T('活动记录与访问链接'),
   escape: T('逃逸分析与标量替换'),
+  gengc: T('分代收集与增量收集'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -175,6 +179,11 @@ const inputCopy = {
     title: T('对象程序'), format: T('Mini C / 对象方言'), custom: T('自定义对象程序'), file: 'objects.mc',
     field: T('对象程序代码'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
     presets: escapePresets,
+  },
+  gengc: {
+    title: T('对象程序与堆'), format: T('Mini C / 对象方言 + 堆的设置'), custom: T('自定义对象程序'), file: 'heap.mc',
+    field: T('对象程序与堆的设置'), run: T('运行并收集'), dirty: T('程序已修改。运行并收集后更新右侧结果。'),
+    presets: gengcPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -359,7 +368,11 @@ export default function App() {
     () => (inputKind === 'escape' ? analyzeEscapeSource(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult;
+  const gengcResult = useMemo(
+    () => (inputKind === 'gengc' ? analyzeGenGcSource(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -387,6 +400,7 @@ export default function App() {
     contextfree: { source: contextFreePresets[0].code, draft: contextFreePresets[0].code },
     activation: { source: activationPresets[0].code, draft: activationPresets[0].code },
     escape: { source: escapePresets[0].code, draft: escapePresets[0].code },
+    gengc: { source: gengcPresets[0].code, draft: gengcPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1180,6 +1194,12 @@ export default function App() {
                           <p>{T('每行一个对象：名字 大小 -> 引用1, 引用2（大小 1–8 格，按声明顺序紧挨着放进堆）。root a, b 写出根；heap N 指定堆容量；request N 指定回收后要申请的连续空间。# 开头为注释。')}</p>
                           <p>{T('%% 下方是程序依次做的修改：drop x 去掉一个根，root x 新增一个根，link x -> y 新增引用，cut x -> y 删除引用。程序只能修改当前可达的对象。最多 24 个对象、24 个操作、1200 字符。')}</p>
                         </details>
+                      ) : inputKind === 'gengc' ? (
+                        <details className="language-help">
+                          <summary>{T('程序和堆的设置怎么写？')}</summary>
+                          <p>{T('程序用实验 34 的对象方言：class 只有字段，new Point(1, 2) 按字段顺序给出初值，p.x 读写字段，对象引用可以是 null；程序从 int main() 开始执行。每条路径都要 return。')}</p>
+                          <p>{T('第一行可以写 // heap young=192 old=384 age=2 step=2：young 是新生代每一半的字节数（32–2048），old 是老年代的字节数（32–8192），age 是熬过几次新生代收集晋升（1–8），step 是增量收集每次申请对象时处理几个灰色对象（1–16）。不写的项用这些默认值。每种做法最多执行 20000 条语句、申请 5000 个对象。')}</p>
+                        </details>
                       ) : inputKind === 'escape' ? (
                         <details className="language-help">
                           <summary>{T('对象方言怎么写？')}</summary>
@@ -1261,7 +1281,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'escape' ? (
+                        {inputKind === 'gengc' ? (
+                          gengcResult?.ok && <GenGcView key={source} analysis={gengcResult.analysis} step={currentStep} />
+                        ) : inputKind === 'escape' ? (
                           escapeResult?.ok && <EscapeView key={source} analysis={escapeResult.analysis} step={currentStep} />
                         ) : inputKind === 'activation' ? (
                           activationResult?.ok && (
@@ -1797,6 +1819,9 @@ export default function App() {
                   <p>{T('第 34 个实验于 2026-12-11 从本地缓存重读原书第 15 讲的逃逸分析一节和第 07 讲的“思路 5：化整为零”（聚合体与 SROA）。另核对 OpenJDK HotSpot 的 opto/escape.hpp 与 escape.cpp：NoEscape 的对象可以做标量替换，ArgEscape 是作为实参传给调用、在调用中不逃逸，返回的对象算 GlobalEscape，锁消除用于不是 GlobalEscape 的对象；以及 Shipilëv 的 JVM Anatomy Quark #18：HotSpot 不做真正的栈上分配，用标量替换达到类似效果。原书推荐的部分逃逸分析论文页面返回 403，没有重试，也未读原文。对象方言、流不敏感的连接图、形参摘要、三个改写版本的条件、对象大小的算法和运行中的核对，是本项目的做法。')}</p>
                   <a href={HOTSPOT_ESCAPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.hpp ↗</a>
                   <a href={SCALAR_REPLACEMENT_REFERENCE} target="_blank" rel="noreferrer">JVM Anatomy Quark #18 · Scalar Replacement ↗</a>
+                  <p>{T('第 35 个实验于 2026-12-12 从本地缓存重读原书第 32 讲：垃圾收集算法概述里的分代收集（新创建的对象往往很快死去，新生代适合复制，老一代适合标记-清除或标记-整理）、增量收集和并发收集，为什么要停下整个世界、安全点，以及三色标记的例子与“黑色对象永远不能指向白色对象”、往黑色对象里存指针时把其中一个涂灰、编译器插入读写屏障。另核对 V8 博客《Trash talk: the Orinoco garbage collector》（2019-01-03）：大多数对象死得早，新生代是一半总空着的半空间，熬过两次新生代收集的对象进入老年代，用写屏障维护老年代指向新生代的引用作为额外的根，标记结束时主线程再扫描一遍根；以及 Go 运行时 mbarrier.go 的注释：Dijkstra 式插入屏障把被写入的对象涂灰，编译器对写进当前栈帧的值不加写屏障。对象大小、停顿工作量的计法、提前晋升、增量标记的节奏和回收前的可达性核对，是本项目的做法。')}</p>
+                  <a href={V8_GC_REFERENCE} target="_blank" rel="noreferrer">V8 · Trash talk: the Orinoco garbage collector ↗</a>
+                  <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2030,6 +2055,8 @@ function Home({
                               ? T('代码区 / 静态数据区 / 控制链接 / 访问链接 / 显示表')
                               : item.id === 'escape'
                               ? T('连接图 / 逃逸状态 / 栈上分配 / 标量替换 / 部分逃逸')
+                              : item.id === 'gengc'
+                              ? T('新生代 / 晋升 / 记忆集 / 增量标记 / 写屏障')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2223,7 +2250,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'escape'
+            lesson.id === 'gengc'
+              ? '2026-12-12'
+              : lesson.id === 'escape'
               ? '2026-12-11'
               : lesson.id === 'activation'
               ? '2026-12-10'
@@ -2355,6 +2384,13 @@ function Reading({
             <small>{T('概念来源：2026-12-11 从本地缓存重读原书第 15 讲的逃逸分析一节（escapeTest 与 Person 的例子、栈上分配的好处、对象头 16 字节与 24 字节、标量替换、NoEscape / ArgEscape / GlobalEscape、ArgEscape 可做锁消除、连接图与逃逸的传染、部分逃逸分析、JVM 开关）和第 07 讲的“思路 5：化整为零”（聚合体的标量替换 SROA）；另核对 HotSpot C2 escape.hpp / escape.cpp 对三种状态的定义（返回的对象算 GlobalEscape，传给调用而在调用中不逃逸的算 ArgEscape）与 Shipilëv 的 JVM Anatomy Quark #18。对象方言、按函数的流不敏感连接图、形参摘要的迭代、三个改写版本的条件和运行中的核对，是本项目的做法；部分逃逸分析的论文页面返回 403，未读原文。')}</small>
             <a href={HOTSPOT_ESCAPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.hpp ↗</a>
             <a href={SCALAR_REPLACEMENT_REFERENCE} target="_blank" rel="noreferrer">JVM Anatomy Quark #18 · Scalar Replacement ↗</a>
+          </>
+        )}
+        {lesson.id === 'gengc' && (
+          <>
+            <small>{T('概念来源：2026-12-12 从本地缓存重读原书第 32 讲（分代收集、增量收集和并发收集，停下整个世界与安全点，三色标记的 8 个对象，黑色对象不能指向白色对象，读写屏障）；另核对 V8 博客《Trash talk》对新生代半空间、熬过两次晋升和老年代指向新生代引用的说明，以及 Go 运行时 mbarrier.go 对 Dijkstra 插入屏障和栈上写入不加屏障的说明。停顿工作量的计法、提前晋升和回收前的核对是本项目的做法。')}</small>
+            <a href={V8_GC_REFERENCE} target="_blank" rel="noreferrer">V8 · Trash talk: the Orinoco garbage collector ↗</a>
+            <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

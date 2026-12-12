@@ -285,4 +285,13 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'escape', step: 8, term: T('标量替换'), english: 'Scalar replacement', definition: T('不创建对象，而是把它用到的字段拆成普通的局部变量；对象不逃逸才能这样做。') },
   { lab: 'escape', step: 9, term: T('部分逃逸分析'), english: 'Partial escape analysis', definition: T('按控制流分开处理对象：在不逃逸的路径上照样拆成局部变量，到真要逃逸的地方才创建它。') },
   { lab: 'escape', step: 9, term: T('物化'), english: 'Materialization', definition: T('部分逃逸分析里，到对象真要逃逸的地方，才用拆开的字段值在堆上把它创建出来。') },
+  { lab: 'gengc', step: 1, term: T('停下整个世界'), english: 'Stop-the-world (STW)', definition: T('垃圾收集时把整个程序停下来，收集完再继续。') },
+  { lab: 'gengc', step: 2, term: T('分代收集'), english: 'Generational collection', definition: T('按对象的年龄把堆分开：刚创建的对象经常收集，活得久的很少收集。') },
+  { lab: 'gengc', step: 2, term: T('新生代'), english: 'Young generation', definition: T('分代收集里放刚创建的对象的区域，满了就只收集这一块，通常用复制。') },
+  { lab: 'gengc', step: 2, term: T('老年代'), english: 'Old generation', definition: T('分代收集里放活得久的对象的区域，很少收集，通常用标记-清除或标记-整理。') },
+  { lab: 'gengc', step: 4, term: T('晋升'), english: 'Promotion', definition: T('对象熬过若干次新生代收集后，被搬进老年代。') },
+  { lab: 'gengc', step: 5, term: T('写屏障'), english: 'Write barrier', definition: T('编译器在往对象字段里存引用的地方插入的一小段代码，替垃圾收集器记下或涂灰相关的对象。') },
+  { lab: 'gengc', step: 5, term: T('记忆集'), english: 'Remembered set', definition: T('记录哪些老年代对象指向新生代对象，新生代收集时把它们当作额外的根。') },
+  { lab: 'gengc', step: 6, term: T('增量收集'), english: 'Incremental collection', definition: T('把一次收集拆成许多小段，和程序交替进行，每次只停一小会儿。') },
+  { lab: 'gengc', step: 8, term: T('浮动垃圾'), english: 'Floating garbage', definition: T('增量或并发标记期间死去、却已经标成存活的对象，要等下一轮才回收。') },
 ];

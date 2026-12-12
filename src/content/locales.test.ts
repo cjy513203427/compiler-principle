@@ -78,6 +78,7 @@ async function labs() {
     contextfree: (await import('../compiler/contextfree')).analyzeContextFree,
     activation: (await import('../compiler/activation')).analyzeActivation,
     escape: (await import('../compiler/escape')).analyzeEscapeSource,
+    gengc: (await import('../compiler/gengc')).analyzeGenGcSource,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -111,6 +112,7 @@ async function labs() {
     ['contextfree', (await import('./contextfree')).contextFreePresets, own.contextfree],
     ['activation', (await import('./activation')).activationPresets, own.activation],
     ['escape', (await import('./escape')).escapePresets, own.escape],
+    ['gengc', (await import('./gengc')).gengcPresets, own.gengc],
   ];
   return lists;
 }
@@ -142,6 +144,7 @@ const CONTENT = {
   machines: () => import('./machines'),
   activation: () => import('./activation'),
   escape: () => import('./escape'),
+  gengc: () => import('./gengc'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

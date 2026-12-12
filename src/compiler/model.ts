@@ -32,7 +32,8 @@ export type Stage =
   | 'tailcall'
   | 'machines'
   | 'activation'
-  | 'escape';
+  | 'escape'
+  | 'gengc';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
