@@ -24,6 +24,7 @@ import { activationPresets } from './content/activation';
 import { escapePresets } from './content/escape';
 import { gengcPresets } from './content/gengc';
 import { lalrPresets } from './content/lalr';
+import { speculatePresets } from './content/speculate';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -235,6 +236,15 @@ it('opens the LR(1) and LALR(1) lab with its preset and a bounded grammar', () =
   expect(readUrl('?lab=lalr&code=' + 'a'.repeat(2001)).source).toBe(lalrPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { lalr: '向前看' }, completed: ['lalr'] }))
     .toEqual({ version: 1, notes: { lalr: '向前看' }, completed: ['lalr'] });
+});
+it('opens the speculation lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=speculate')).toMatchObject({ route: 'speculate', source: speculatePresets[0].code });
+  for (const preset of speculatePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'speculate', speculatePresets[3].code, 2, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'speculate', source: speculatePresets[3].code, step: 2 });
+  expect(readUrl('?lab=speculate&code=' + 'a'.repeat(2001)).source).toBe(speculatePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { speculate: '逆优化' }, completed: ['speculate'] }))
+    .toEqual({ version: 1, notes: { speculate: '逆优化' }, completed: ['speculate'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

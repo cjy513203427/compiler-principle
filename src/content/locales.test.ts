@@ -80,6 +80,7 @@ async function labs() {
     escape: (await import('../compiler/escape')).analyzeEscapeSource,
     gengc: (await import('../compiler/gengc')).analyzeGenGcSource,
     lalr: (await import('../compiler/lalr')).analyzeLalr,
+    speculate: (await import('../compiler/speculate')).analyzeSpeculation,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -115,6 +116,7 @@ async function labs() {
     ['escape', (await import('./escape')).escapePresets, own.escape],
     ['gengc', (await import('./gengc')).gengcPresets, own.gengc],
     ['lalr', (await import('./lalr')).lalrPresets, own.lalr],
+    ['speculate', (await import('./speculate')).speculatePresets, own.speculate],
   ];
   return lists;
 }
@@ -148,6 +150,7 @@ const CONTENT = {
   escape: () => import('./escape'),
   gengc: () => import('./gengc'),
   lalr: () => import('./lalr'),
+  speculate: () => import('./speculate'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

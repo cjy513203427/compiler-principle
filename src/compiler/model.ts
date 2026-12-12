@@ -34,7 +34,8 @@ export type Stage =
   | 'activation'
   | 'escape'
   | 'gengc'
-  | 'lalr';
+  | 'lalr'
+  | 'speculate';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

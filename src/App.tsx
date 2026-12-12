@@ -73,6 +73,9 @@ import { gengcPresets, GO_BARRIER_REFERENCE, V8_GC_REFERENCE } from './content/g
 import { analyzeLalr } from './compiler/lalr';
 import { BISON_DEFAULT_REDUCTIONS_REFERENCE, CANONICAL_LR_REFERENCE, LALR_REFERENCE, lalrPresets } from './content/lalr';
 import { LalrView } from './components/LalrView';
+import { analyzeSpeculation } from './compiler/speculate';
+import { GRAAL_FRAME_STATE_REFERENCE, V8_SPECULATION_REFERENCE, speculatePresets } from './content/speculate';
+import { SpeculateView } from './components/SpeculateView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -151,13 +154,14 @@ const stageNames: Record<Stage, string> = {
   escape: T('逃逸分析与标量替换'),
   gengc: T('分代收集与增量收集'),
   lalr: T('LR(1) 与 LALR(1)'),
+  speculate: T('推测优化与逆优化'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -188,6 +192,11 @@ const inputCopy = {
     title: T('对象程序与堆'), format: T('Mini C / 对象方言 + 堆的设置'), custom: T('自定义对象程序'), file: 'heap.mc',
     field: T('对象程序与堆的设置'), run: T('运行并收集'), dirty: T('程序已修改。运行并收集后更新右侧结果。'),
     presets: gengcPresets,
+  },
+  speculate: {
+    title: T('函数程序与编译的设置'), format: T('Mini C / 函数方言 + // jit 设置'), custom: T('自定义函数程序'), file: 'program.jit',
+    field: T('函数程序与编译的设置'), run: T('解释并编译'), dirty: T('程序已修改。解释并编译后更新右侧结果。'),
+    presets: speculatePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -390,7 +399,11 @@ export default function App() {
     () => (inputKind === 'lalr' ? analyzeLalr(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult;
+  const speculateResult = useMemo(
+    () => (inputKind === 'speculate' ? analyzeSpeculation(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -420,6 +433,7 @@ export default function App() {
     activation: { source: activationPresets[0].code, draft: activationPresets[0].code },
     escape: { source: escapePresets[0].code, draft: escapePresets[0].code },
     gengc: { source: gengcPresets[0].code, draft: gengcPresets[0].code },
+    speculate: { source: speculatePresets[0].code, draft: speculatePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1213,6 +1227,12 @@ export default function App() {
                           <p>{T('每行一个对象：名字 大小 -> 引用1, 引用2（大小 1–8 格，按声明顺序紧挨着放进堆）。root a, b 写出根；heap N 指定堆容量；request N 指定回收后要申请的连续空间。# 开头为注释。')}</p>
                           <p>{T('%% 下方是程序依次做的修改：drop x 去掉一个根，root x 新增一个根，link x -> y 新增引用，cut x -> y 删除引用。程序只能修改当前可达的对象。最多 24 个对象、24 个操作、1200 字符。')}</p>
                         </details>
+                      ) : inputKind === 'speculate' ? (
+                        <details className="language-help">
+                          <summary>{T('程序和编译的设置怎么写？')}</summary>
+                          <p>{T('程序用实验 16 的函数方言：顶层定义形如 int add(int a, int b) { return a + b; }，用 add(3, 4) 调用；形参与返回值使用 int / bool，支持递归、块作用域、if / else、while 和 print。顶层语句一直由解释器执行，只有函数会被编译。')}</p>
+                          <p>{T('第一行可以写 // jit hot=100 rare=0：hot 是函数被解释执行多少次以后编译（1–5000），rare 是冷的一边最多占这个条件执行次数的百分之几（0–20，0 表示一次也没走过才算冷）。不写的项用这些默认值。每种做法最多执行 200000 条字节码和指令、32 帧（含入口）。')}</p>
+                        </details>
                       ) : inputKind === 'gengc' ? (
                         <details className="language-help">
                           <summary>{T('程序和堆的设置怎么写？')}</summary>
@@ -1300,7 +1320,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'gengc' ? (
+                        {inputKind === 'speculate' ? (
+                          speculateResult?.ok && <SpeculateView key={source} analysis={speculateResult.analysis} step={currentStep} />
+                        ) : inputKind === 'gengc' ? (
                           gengcResult?.ok && <GenGcView key={source} analysis={gengcResult.analysis} step={currentStep} />
                         ) : inputKind === 'lalr' ? (
                           lalrResult?.ok && <LalrView key={source} analysis={lalrResult.analysis} step={currentStep} />
@@ -1786,7 +1808,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版专注前端与基础中间表示。内存 SSA、复制合并、指令选择与机器码生成、垃圾回收和各真实编译器的工程实现，均不在当前覆盖范围。已有基础分支、循环、常量传播、活跃变量分析，支配树、自然循环、标量 SSA 构造、校验与基础 SSA 消除，图着色与线性扫描的教学寄存器分配，正则 → NFA → DFA 与 DFA 最小化，FIRST / FOLLOW 与 LL(1) 预测分析，SLR(1) 的移进 / 规约，以及 LR(1) 与 LALR(1) 的对照。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与指针别名分析、向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1847,6 +1869,9 @@ export default function App() {
                   <a href={LALR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LALR parser ↗</a>
                   <a href={CANONICAL_LR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Canonical LR parser ↗</a>
                   <a href={BISON_DEFAULT_REDUCTIONS_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · Default Reductions ↗</a>
+                  <p>{T('第 37 个实验于 2026-12-12 从本地缓存重读原书第 15 讲“基于推理的优化”一节：JIT 编译还会根据运行时收集的统计信息做优化；atLeastTen 被调用上万次、只有 9 次小于 10 时只编译另一个分支，参数换成 i%10 时反过来，遇到推测以外的情况导致逆优化，IR 里的 FrameState 节点保存栈帧状态供逆优化使用；只用来输出调试信息的分支根本不用生成代码；去掉导致逃逸的分支以后可以继续做逃逸分析；“全生命周期”优化。原书图 9、图 10 的说明文字与正文正好相反，本页按正文。另核对 Benedikt Meurer 2017 年的《An Introduction to Speculative Optimization in V8》（Ignition 把类型反馈记进 Feedback Vector，TurboFan 按反馈插入检查，检查失败就逆优化回字节码；反馈只在格上往前走，以免反复优化、逆优化；函数再次变热时会重新优化）和 Graal 源码中 FrameState.java 的注释（帧状态记录某一点的局部变量、操作数栈和锁住的对象，可作为调试或逆优化信息；bci 是这个帧状态对应的字节码位置）。OpenJDK 维基返回 403，没有重试。冷热的比例阈值、推测失败过的地方不再推测、按条数对照和“漏掉常量”的反例，是本项目的做法。')}</p>
+                  <a href={V8_SPECULATION_REFERENCE} target="_blank" rel="noreferrer">Benedikt Meurer · An Introduction to Speculative Optimization in V8 ↗</a>
+                  <a href={GRAAL_FRAME_STATE_REFERENCE} target="_blank" rel="noreferrer">Graal · FrameState.java ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2084,6 +2109,8 @@ function Home({
                               ? T('新生代 / 晋升 / 记忆集 / 增量标记 / 写屏障')
                               : item.id === 'lalr'
                               ? T('向前看 / 规范 LR(1) / 合并状态 / 报错前的规约')
+                              : item.id === 'speculate'
+                              ? T('剖析 / 守卫 / 帧状态 / 逆优化 / 重新编译')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2277,7 +2304,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'gengc' || lesson.id === 'lalr'
+            lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
               : lesson.id === 'escape'
               ? '2026-12-11'
@@ -2426,6 +2453,13 @@ function Reading({
             <a href={LALR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LALR parser ↗</a>
             <a href={CANONICAL_LR_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Canonical LR parser ↗</a>
             <a href={BISON_DEFAULT_REDUCTIONS_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · Default Reductions ↗</a>
+          </>
+        )}
+        {lesson.id === 'speculate' && (
+          <>
+            <small>{T('概念来源：2026-12-12 从本地缓存重读原书第 15 讲“基于推理的优化”一节（JIT 根据运行时收集的统计信息做优化，atLeastTen 只编译常走的分支，遇到另一种情况导致逆优化，IR 里的 FrameState 节点保存栈帧状态；只输出调试信息的分支不用生成代码；去掉导致逃逸的分支带来新的优化机会；“全生命周期”优化）和内联一节的多态内联。另核对 Benedikt Meurer 的《An Introduction to Speculative Optimization in V8》（解释器把反馈记进 Feedback Vector，TurboFan 按反馈插入检查，检查失败就逆优化回字节码，反馈只往前变以免反复逆优化）和 Graal 的 FrameState.java（帧状态记录局部变量、操作数栈和锁住的对象，可用于逆优化）。按次数比例决定冷的一边、推测失败过的地方不再推测、只数条数的对照和“漏掉常量”的反例，是本项目的做法。')}</small>
+            <a href={V8_SPECULATION_REFERENCE} target="_blank" rel="noreferrer">Benedikt Meurer · Speculative Optimization in V8 ↗</a>
+            <a href={GRAAL_FRAME_STATE_REFERENCE} target="_blank" rel="noreferrer">Graal · FrameState.java ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

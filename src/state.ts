@@ -32,6 +32,7 @@ import { activationPresets } from './content/activation';
 import { escapePresets } from './content/escape';
 import { gengcPresets } from './content/gengc';
 import { lalrPresets } from './content/lalr';
+import { speculatePresets } from './content/speculate';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -73,6 +74,8 @@ export function readUrl(search: string) {
         ? gengcPresets[0].code
         : route === 'lalr'
         ? lalrPresets[0].code
+        : route === 'speculate'
+        ? speculatePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

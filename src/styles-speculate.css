@@ -1,0 +1,11 @@
+/* Speculative and plain code side by side; one column on a phone. */
+.speculate-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 12px 0; }
+.speculate-columns > * { min-width: 0; }
+.speculate-rows .code-row code { white-space: pre-wrap; }
+.speculate-rows .code-row > b { white-space: normal; text-align: right; }
+.speculate-rows .code-row.speculate-label code { color: var(--ide-gutter); }
+.speculate-function + .speculate-function { margin-top: 14px; }
+.speculate-states { margin: 0 0 12px; padding: 0; list-style: none; }
+.speculate-states li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.speculate-states li span { font-size: 13px; color: #6f6150; }
+.speculate-stack { margin: 0 0 12px; padding-left: 20px; }

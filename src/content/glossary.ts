@@ -299,4 +299,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lalr', step: 4, term: T('规范 LR(1)'), english: 'Canonical LR(1)', definition: T('从 [S′ → · S, $] 出发求出全部 LR(1) 项目集，向前看不同就算不同的状态；判断最准，状态也最多。') },
   { lab: 'lalr', step: 5, term: 'LALR(1)', english: 'Look-ahead LR (LALR)', definition: T('把去掉向前看以后相同的 LR(1) 状态合成一个、向前看取并集的 LR 分析方法；状态数和 LR(0) 一样。') },
   { lab: 'lalr', step: 7, term: T('可行前缀'), english: 'Viable prefix', definition: T('最右推导某一行的开头部分，并且不越过那一行下一次要规约的那一段；LR 解析时栈里的符号串始终是可行前缀。') },
+  { lab: 'speculate', step: 2, term: T('剖析'), english: 'Profiling', definition: T('程序运行时顺便记下的统计，比如每个函数被调用了几次、每个分支走了哪一边；JIT 编译器据此决定编译什么、怎样优化。') },
+  { lab: 'speculate', step: 3, term: T('推测优化'), english: 'Speculative optimization', definition: T('按剖析信息假设某种情况以后也成立，只为它生成代码，并用守卫检查；原书叫基于推理的优化。') },
+  { lab: 'speculate', step: 3, term: T('守卫'), english: 'Guard', definition: T('推测编译的代码里检查推测是否成立的指令；不成立就触发逆优化。') },
+  { lab: 'speculate', step: 4, term: T('逆优化'), english: 'Deoptimization', definition: T('推测落空时放弃编译代码，按帧状态恢复局部变量，回到解释器从对应的字节码接着执行。') },
+  { lab: 'speculate', step: 5, term: T('帧状态'), english: 'Frame state', definition: T('编译器在守卫处记下的信息：回到哪条字节码，每个局部变量和操作数栈里的值从哪里取；逆优化时用它重建解释器的栈帧。') },
 ];
