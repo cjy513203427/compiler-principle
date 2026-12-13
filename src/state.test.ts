@@ -27,6 +27,7 @@ import { lalrPresets } from './content/lalr';
 import { speculatePresets } from './content/speculate';
 import { vectorizePresets } from './content/vectorize';
 import { boundsPresets } from './content/bounds';
+import { backtrackPresets } from './content/backtrack';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -273,4 +274,14 @@ it('opens the context-free grammar lab with its preset and a bounded input', () 
   expect(readUrl('?lab=contextfree&code=' + 'a'.repeat(2001)).source).toBe(contextFreePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { contextfree: '歧义' }, completed: ['contextfree'] }))
     .toEqual({ version: 1, notes: { contextfree: '歧义' }, completed: ['contextfree'] });
+});
+
+it('opens the backtracking lab with its preset and a bounded grammar', () => {
+  expect(readUrl('?lab=backtrack')).toMatchObject({ route: 'backtrack', source: backtrackPresets[0].code });
+  for (const preset of backtrackPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'backtrack', backtrackPresets[3].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'backtrack', source: backtrackPresets[3].code, step: 5 });
+  expect(readUrl('?lab=backtrack&code=' + 'a'.repeat(2001)).source).toBe(backtrackPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { backtrack: '有序选择' }, completed: ['backtrack'] }))
+    .toEqual({ version: 1, notes: { backtrack: '有序选择' }, completed: ['backtrack'] });
 });

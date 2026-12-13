@@ -18,8 +18,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'frontend',
     title: T('词法与文法进阶'),
-    description: T('熟悉词法和语法分析后，再看规则如何生成自动机、预测表与移进规约表，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
-    stages: ['automata', 'minimize', 'grammar', 'lr', 'lalr', 'contextfree', 'attribute'],
+    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
+    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'lalr', 'contextfree', 'attribute'],
   },
   {
     id: 'middle',
@@ -51,7 +51,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   dataflow: { before: ['cfg'], after: ['cse', 'ssa', 'regalloc'] },
   dominance: { before: ['cfg'], after: ['pdg', 'ssa', 'cse'] },
   automata: { before: ['lex'], after: ['minimize'] },
-  grammar: { before: ['parse'], after: ['lr'] },
+  grammar: { before: ['parse'], after: ['backtrack', 'lr'] },
   lr: { before: ['grammar'], after: ['lalr', 'contextfree', 'attribute', 'semantic'] },
   ssa: { before: ['dominance', 'dataflow'], after: ['ssaopt', 'outssa'] },
   minimize: { before: ['automata'], after: ['grammar'] },
@@ -80,4 +80,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   speculate: { before: ['functions', 'interproc', 'dataflow'], after: ['escape', 'codegen', 'vm'] },
   vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['bounds', 'codegen', 'machines', 'regalloc'] },
   bounds: { before: ['loopopt', 'cse', 'vectorize'], after: ['speculate', 'codegen', 'flowopt'] },
+  backtrack: { before: ['grammar', 'automata'], after: ['lr', 'contextfree'] },
 };

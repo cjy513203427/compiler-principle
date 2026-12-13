@@ -1,0 +1,18 @@
+/* Lab 40: grammar listings, the input with a read marker, and the stack of alternatives being tried. */
+.bt-productions,
+.bt-list,
+.bt-stack { margin: 6px 0; padding-left: 0; list-style: none; }
+.bt-productions li,
+.bt-list li,
+.bt-stack li { margin: 3px 0; padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.bt-productions li.current,
+.bt-stack li.current { background: var(--lime); outline: 1px solid var(--green); }
+.bt-alt { display: inline-block; min-width: 4.5em; color: var(--muted); font-size: 0.85em; }
+.bt-new { margin-left: 8px; padding: 0 6px; border-radius: 999px; background: #fff3d6; color: #8a5a00; font-size: 0.8em; }
+.bt-stack small { color: var(--muted); }
+.bt-tokens { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; padding: 0; list-style: none; }
+.bt-tokens li { display: flex; flex-direction: column; align-items: center; min-width: 2.4em; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.bt-tokens li small { color: var(--muted); font-size: 0.75em; }
+.bt-tokens li.read { background: #e8f4ea; }
+.bt-tokens li.next { border-color: var(--green); border-width: 2px; font-weight: 600; }
+.backtrack-view mark { background: #fff0b3; color: inherit; border-radius: 3px; padding: 0 2px; }

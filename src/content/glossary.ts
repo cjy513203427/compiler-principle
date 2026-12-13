@@ -314,4 +314,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'bounds', step: 2, term: T('边界检查消除'), english: 'Bounds-check elimination', definition: T('编译器证明某个下标一定不越界，就去掉它的边界检查；循环里的下标常能由循环条件证明。') },
   { lab: 'bounds', step: 3, term: T('差分约束'), english: 'Difference constraint', definition: T('形如 x - y ≤ c 的不等式；把每条看成一条边，几条能连起来推出的结论就是一条路，最短路给出最紧的结论。') },
   { lab: 'bounds', step: 5, term: T('拆分循环'), english: 'Loop splitting', definition: T('把循环按循环变量的范围分成几段分别处理；边界检查消除时，中间那段一定不越界、不用检查，前后两段照常检查。') },
+  { lab: 'backtrack', step: 3, term: T('有序选择'), english: 'Ordered choice', definition: T('按顺序试写法，第一种认得出来的就定下来，后面走不通也不回来改；PEG 就是这样规定的。') },
+  { lab: 'backtrack', step: 5, term: T('提取左公因子'), english: 'Left factoring', definition: T("把几种写法相同的开头提出来只写一次，各自剩下的部分交给一个新名字，如 A -> X | X Y Z 改成 A -> X A' 和 A' -> ε | Y Z。") },
+  { lab: 'backtrack', step: 8, term: T('最远失败位置'), english: 'Farthest failure', definition: T('回溯解析失败时，所有失败里读得最远的那一次所在的位置；本页用它报告错误出在哪里。') },
 ];

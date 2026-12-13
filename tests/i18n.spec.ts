@@ -41,6 +41,7 @@ const LABS = [
   'speculate',
   'vectorize',
   'bounds',
+  'backtrack',
 ];
 const NAMES = {
   en: {

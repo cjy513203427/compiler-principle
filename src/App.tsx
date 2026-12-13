@@ -82,6 +82,9 @@ import { VectorizeView } from './components/VectorizeView';
 import { analyzeBounds } from './compiler/bounds';
 import { BOUNDS_CHECK_ELIMINATION_REFERENCE, LLVM_IRCE_REFERENCE, boundsPresets } from './content/bounds';
 import { BoundsView } from './components/BoundsView';
+import { analyzeBacktrack } from './compiler/backtrack';
+import { LEFT_FACTORING_REFERENCE, PEG_REFERENCE, RECURSIVE_DESCENT_REFERENCE, backtrackPresets } from './content/backtrack';
+import { BacktrackView } from './components/BacktrackView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -163,13 +166,14 @@ const stageNames: Record<Stage, string> = {
   speculate: T('推测优化与逆优化'),
   vectorize: T('循环向量化'),
   bounds: T('边界检查消除'),
+  backtrack: T('回溯与左公因子'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -215,6 +219,11 @@ const inputCopy = {
     title: T('数组循环与输入'), format: T('数组方言 + // input 输入'), custom: T('自定义数组循环'), file: 'loops.bce',
     field: T('数组循环与输入'), run: T('证明并运行'), dirty: T('程序已修改。证明并运行后更新右侧结果。'),
     presets: boundsPresets,
+  },
+  backtrack: {
+    title: T('文法与输入'), format: T('产生式 / %% / 输入'), custom: T('自定义文法'), file: 'grammar.bt',
+    field: T('文法与输入'), run: T('回溯并提取'), dirty: T('文法或输入已修改。回溯并提取后更新右侧结果。'),
+    presets: backtrackPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -429,7 +438,11 @@ export default function App() {
     () => (inputKind === 'bounds' ? analyzeBounds(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult;
+  const backtrackResult = useMemo(
+    () => (inputKind === 'backtrack' ? analyzeBacktrack(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -462,6 +475,7 @@ export default function App() {
     speculate: { source: speculatePresets[0].code, draft: speculatePresets[0].code },
     vectorize: { source: vectorizePresets[0].code, draft: vectorizePresets[0].code },
     bounds: { source: boundsPresets[0].code, draft: boundsPresets[0].code },
+    backtrack: { source: backtrackPresets[0].code, draft: backtrackPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1229,7 +1243,7 @@ export default function App() {
                             {T('%% 下方是要分析的输入。终结符都是单个字符或字符类时，一个字符就是一个 Token，空格忽略；否则按实验 11 的办法切分：和终结符同名的单词、符号直接对应，文法里有 Num 时数字记作 Num，有 Id 时其余单词记作 Id。最多 24 个非终结符、60 条产生式、30 个 Token。')}
                           </p>
                         </details>
-                      ) : inputKind === 'grammar' || inputKind === 'lr' || inputKind === 'lalr' ? (
+                      ) : inputKind === 'grammar' || inputKind === 'lr' || inputKind === 'lalr' || inputKind === 'backtrack' ? (
                         <details className="language-help">
                           <summary>{T('文法怎么写？')}</summary>
                           <p>
@@ -1360,7 +1374,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'bounds' ? (
+                        {inputKind === 'backtrack' ? (
+                          backtrackResult?.ok && <BacktrackView key={source} analysis={backtrackResult.analysis} step={currentStep} />
+                        ) : inputKind === 'bounds' ? (
                           boundsResult?.ok && <BoundsView key={source} analysis={boundsResult.analysis} step={currentStep} />
                         ) : inputKind === 'vectorize' ? (
                           vectorizeResult?.ok && <VectorizeView key={source} analysis={vectorizeResult.analysis} step={currentStep} />
@@ -1852,7 +1868,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1922,6 +1938,10 @@ export default function App() {
                   <p>{T('第 39 个实验于 2026-12-13 从本地缓存重读原书第 07 讲“针对循环，重点优化”里的第二种：边界检查消除（引用数组成员时通常要检查下标是否越界，在循环里每次都检查代价相当高，例如做多个数组的向量运算的时候；编译器能确定循环里的下标——通常是循环变量或基于循环变量的归纳变量——不会越界，就可以消除边界检查的代码）。另核对 Wikipedia 的 Bounds-checking elimination（在要求边界检查的语言里，找出运行时不必检查的下标并去掉；循环条件保证了下标不越界是常见的例子）和 LLVM 的 InductiveRangeCheckElimination.cpp 开头的说明（把循环的迭代空间分成三段互不重叠的范围，主体循环可以证明不需要范围检查）。')}</p>
                   <a href={BOUNDS_CHECK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Bounds-checking elimination ↗</a>
                   <a href={LLVM_IRCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · InductiveRangeCheckElimination.cpp ↗</a>
+                  <p>{T('第 40 个实验于 2026-12-13 从本地缓存重读原书第 03 讲的递归下降一节：一个语法规则有多个可选的产生式时，只要有一个匹配成功就行，一个不成功就回退回来尝试另一个，这叫回溯；解析变量声明时，没有成功地匹配初始化部分就回溯、匹配 ε；递归下降的第二个缺点是产生式匹配失败时必须回溯，可能导致浪费，针对性的办法是预读后续的一个 Token 来选择产生式。另核对 Wikipedia 的 Recursive descent parser（带回溯的递归下降逐个尝试产生式，就算能停下来也可能需要指数时间；不需要回溯的预测分析器只适用于 LL(k) 文法，用线性时间）、LL parser 的 Left factoring 一节（两种写法以同一个符号开头时可以提取左公因子，例子是 A -> X | X Y Z 改成 A -> X B 和 B -> Y Z | ε）和 Parsing expression grammar（有序选择：第一种写法成功，第二种就被忽略，所以写法的顺序不能交换）。')}</p>
+                  <a href={RECURSIVE_DESCENT_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Recursive descent parser ↗</a>
+                  <a href={LEFT_FACTORING_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LL parser: Left factoring ↗</a>
+                  <a href={PEG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Parsing expression grammar ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2165,6 +2185,8 @@ function Home({
                               ? T('依赖距离 / 调换顺序 / 归约 / 别名 / 收尾循环')
                               : item.id === 'bounds'
                               ? T('下界与上界 / 差分约束 / 证明链 / 拆分循环 / 同一轮报错')
+                              : item.id === 'backtrack'
+                              ? T('完整回溯 / 有序选择 / 白读的 Token / 提取左公因子 / 最远失败位置')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2358,7 +2380,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'vectorize' || lesson.id === 'bounds'
+            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
@@ -2530,6 +2552,14 @@ function Reading({
             <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 07 讲（“针对循环，重点优化”的第二种，边界检查消除：引用数组成员时通常要检查下标是否越界，在循环里每次都检查代价相当高，例如做多个数组的向量运算的时候；编译器能确定循环中使用的数组下标——通常是循环变量或基于循环变量的归纳变量——不会越界，就可以消除边界检查的代码）。另核对 Wikipedia 的 Bounds-checking elimination（在要求边界检查的语言里，找出运行时不必检查的下标并去掉；常见的例子是循环条件保证了循环里的下标不越界）和 LLVM 的 InductiveRangeCheckElimination.cpp 开头的说明（把循环的迭代空间分成三段互不重叠的范围，主体循环可以证明不需要范围检查，前后两段照常检查）。差分约束和最短路的证明写法、按轮次划分的拆分循环、“不检查”时的连续内存反例和数组方言，是本项目的做法。')}</small>
             <a href={BOUNDS_CHECK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Bounds-checking elimination ↗</a>
             <a href={LLVM_IRCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · InductiveRangeCheckElimination.cpp ↗</a>
+          </>
+        )}
+        {lesson.id === 'backtrack' && (
+          <>
+            <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 03 讲（递归下降：一个规则有多个可选的产生式时，一个匹配不成功就回退回来尝试另一个，这叫回溯；解析变量声明时，没有成功地匹配初始化部分就回溯、匹配 ε；回溯可能导致浪费，办法是预读一个 Token 来选择产生式）。另核对 Wikipedia 的 Recursive descent parser（带回溯的递归下降逐个尝试产生式，可能需要指数时间；预测分析器不需要回溯、只适用于 LL(k) 文法）、LL parser 的 Left factoring 一节（A -> X | X Y Z 改成 A -> X B 和 B -> Y Z | ε）和 Parsing expression grammar（有序选择：第一种写法成功，第二种就被忽略）。完整回溯与选中就不回头的计数方式、最远失败位置的报告、把新名字接回原文法的对照，是本项目的做法。')}</small>
+            <a href={RECURSIVE_DESCENT_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Recursive descent parser ↗</a>
+            <a href={LEFT_FACTORING_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LL parser: Left factoring ↗</a>
+            <a href={PEG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Parsing expression grammar ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

@@ -96,6 +96,7 @@ async function labs() {
     speculate: (await import('../compiler/speculate')).analyzeSpeculation,
     vectorize: (await import('../compiler/vectorize')).analyzeVectorization,
     bounds: (await import('../compiler/bounds')).analyzeBounds,
+    backtrack: (await import('../compiler/backtrack')).analyzeBacktrack,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -134,6 +135,7 @@ async function labs() {
     ['speculate', (await import('./speculate')).speculatePresets, own.speculate],
     ['vectorize', (await import('./vectorize')).vectorizePresets, own.vectorize],
     ['bounds', (await import('./bounds')).boundsPresets, own.bounds],
+    ['backtrack', (await import('./backtrack')).backtrackPresets, own.backtrack],
   ];
   return lists;
 }
@@ -170,6 +172,7 @@ const CONTENT = {
   speculate: () => import('./speculate'),
   vectorize: () => import('./vectorize'),
   bounds: () => import('./bounds'),
+  backtrack: () => import('./backtrack'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

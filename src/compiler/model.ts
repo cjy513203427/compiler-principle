@@ -37,7 +37,8 @@ export type Stage =
   | 'lalr'
   | 'speculate'
   | 'vectorize'
-  | 'bounds';
+  | 'bounds'
+  | 'backtrack';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
