@@ -26,6 +26,7 @@ import { gengcPresets } from './content/gengc';
 import { lalrPresets } from './content/lalr';
 import { speculatePresets } from './content/speculate';
 import { vectorizePresets } from './content/vectorize';
+import { boundsPresets } from './content/bounds';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -255,6 +256,15 @@ it('opens the vectorization lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=vectorize&code=' + 'a'.repeat(2001)).source).toBe(vectorizePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { vectorize: '依赖距离' }, completed: ['vectorize'] }))
     .toEqual({ version: 1, notes: { vectorize: '依赖距离' }, completed: ['vectorize'] });
+});
+it('opens the bounds-check lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=bounds')).toMatchObject({ route: 'bounds', source: boundsPresets[0].code });
+  for (const preset of boundsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'bounds', boundsPresets[4].code, 2, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'bounds', source: boundsPresets[4].code, step: 2 });
+  expect(readUrl('?lab=bounds&code=' + 'a'.repeat(2001)).source).toBe(boundsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { bounds: '差分约束' }, completed: ['bounds'] }))
+    .toEqual({ version: 1, notes: { bounds: '差分约束' }, completed: ['bounds'] });
 });
 it('opens the context-free grammar lab with its preset and a bounded input', () => {
   expect(readUrl('?lab=contextfree')).toMatchObject({ route: 'contextfree', source: contextFreePresets[0].code });

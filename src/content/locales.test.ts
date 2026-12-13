@@ -95,6 +95,7 @@ async function labs() {
     lalr: (await import('../compiler/lalr')).analyzeLalr,
     speculate: (await import('../compiler/speculate')).analyzeSpeculation,
     vectorize: (await import('../compiler/vectorize')).analyzeVectorization,
+    bounds: (await import('../compiler/bounds')).analyzeBounds,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -132,6 +133,7 @@ async function labs() {
     ['lalr', (await import('./lalr')).lalrPresets, own.lalr],
     ['speculate', (await import('./speculate')).speculatePresets, own.speculate],
     ['vectorize', (await import('./vectorize')).vectorizePresets, own.vectorize],
+    ['bounds', (await import('./bounds')).boundsPresets, own.bounds],
   ];
   return lists;
 }
@@ -167,6 +169,7 @@ const CONTENT = {
   lalr: () => import('./lalr'),
   speculate: () => import('./speculate'),
   vectorize: () => import('./vectorize'),
+  bounds: () => import('./bounds'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

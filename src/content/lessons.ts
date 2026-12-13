@@ -29,6 +29,7 @@ import { gengcLesson } from './gengc';
 import { lalrLesson } from './lalr';
 import { speculateLesson } from './speculate';
 import { vectorizeLesson } from './vectorize';
+import { boundsLesson } from './bounds';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -976,6 +977,7 @@ export const lessons: Lesson[] = [
   lalrLesson,
   speculateLesson,
   vectorizeLesson,
+  boundsLesson,
 ];
 export const flowPresets = [
   {

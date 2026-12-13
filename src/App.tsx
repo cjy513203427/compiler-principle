@@ -79,6 +79,9 @@ import { SpeculateView } from './components/SpeculateView';
 import { analyzeVectorization } from './compiler/vectorize';
 import { AUTO_VECTORIZATION_REFERENCE, LLVM_VECTORIZERS_REFERENCE, vectorizePresets } from './content/vectorize';
 import { VectorizeView } from './components/VectorizeView';
+import { analyzeBounds } from './compiler/bounds';
+import { BOUNDS_CHECK_ELIMINATION_REFERENCE, LLVM_IRCE_REFERENCE, boundsPresets } from './content/bounds';
+import { BoundsView } from './components/BoundsView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -159,13 +162,14 @@ const stageNames: Record<Stage, string> = {
   lalr: T('LR(1) 与 LALR(1)'),
   speculate: T('推测优化与逆优化'),
   vectorize: T('循环向量化'),
+  bounds: T('边界检查消除'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -206,6 +210,11 @@ const inputCopy = {
     title: T('数组循环与向量宽度'), format: T('数组方言 + // simd 设置'), custom: T('自定义数组循环'), file: 'loops.simd',
     field: T('数组循环与向量宽度'), run: T('分析并向量化'), dirty: T('程序已修改。分析并向量化后更新右侧结果。'),
     presets: vectorizePresets,
+  },
+  bounds: {
+    title: T('数组循环与输入'), format: T('数组方言 + // input 输入'), custom: T('自定义数组循环'), file: 'loops.bce',
+    field: T('数组循环与输入'), run: T('证明并运行'), dirty: T('程序已修改。证明并运行后更新右侧结果。'),
+    presets: boundsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -416,7 +425,11 @@ export default function App() {
     () => (inputKind === 'vectorize' ? analyzeVectorization(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult;
+  const boundsResult = useMemo(
+    () => (inputKind === 'bounds' ? analyzeBounds(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -448,6 +461,7 @@ export default function App() {
     gengc: { source: gengcPresets[0].code, draft: gengcPresets[0].code },
     speculate: { source: speculatePresets[0].code, draft: speculatePresets[0].code },
     vectorize: { source: vectorizePresets[0].code, draft: vectorizePresets[0].code },
+    bounds: { source: boundsPresets[0].code, draft: boundsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1247,6 +1261,12 @@ export default function App() {
                           <p>{T('先声明：int a[16] = i * 2; 是 16 个元素的数组，初值是下标 i 的表达式，不写初值就是 0；int *p = a + 2; 是指向 a[2] 的指针，p[k] 就是 a[k + 2]；int s = 0; 是标量。然后写 for (i = 0; i < 16; i++) { … } 循环，循环里只有赋值语句，例如 a[i + 1] = b[i] * 3 + s; 或 s += a[i];，可用 + - * % 和括号，% 右边只能是正整数。')}</p>
                           <p>{T('数组下标只能写成 i、i + 常数或 i - 常数，超出数组时在执行前就报错。第一行可以写 // simd width=4，宽度可选 2 / 4 / 8 / 16，不写就是 4。最多 8 个数组和指针、8 个标量、6 个循环，每个循环最多 12 条语句，数组最长 1024。')}</p>
                         </details>
+                      ) : inputKind === 'bounds' ? (
+                        <details className="language-help">
+                          <summary>{T('数组循环和输入怎么写？')}</summary>
+                          <p>{T('第一行可以写 // input n=12 k=3，给出最多 4 个编译时不知道的输入（-1024–1024），证明时只知道它们的名字。然后在所有循环前面声明：int a[n + 1] = i * 2; 是长度为 n + 1 的数组，长度写整数或“输入 ± 整数”，初值是下标 i 的表达式，不写就是 0；int s = 0; 是标量，初值只能用输入和整数。')}</p>
+                          <p>{T('循环写成 for (i = 0; i < n; i++) { … } 或 for (i = n - 1; i >= 0; i--) { … }，起点和终点是整数，或输入、外层循环变量、a.length 加减一个整数，最多套 3 层。循环体里是赋值语句和内层循环，例如 b[i] = a[i + k] * 3 + s; 或 s += a[i];，可用 + - * % 和括号，% 右边只能是正整数。最多 6 个数组、6 个标量、8 个循环，每个循环最多 10 条语句；每种做法最多执行 20000 步。')}</p>
+                        </details>
                       ) : inputKind === 'speculate' ? (
                         <details className="language-help">
                           <summary>{T('程序和编译的设置怎么写？')}</summary>
@@ -1340,7 +1360,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'vectorize' ? (
+                        {inputKind === 'bounds' ? (
+                          boundsResult?.ok && <BoundsView key={source} analysis={boundsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'vectorize' ? (
                           vectorizeResult?.ok && <VectorizeView key={source} analysis={vectorizeResult.analysis} step={currentStep} />
                         ) : inputKind === 'speculate' ? (
                           speculateResult?.ok && <SpeculateView key={source} analysis={speculateResult.analysis} step={currentStep} />
@@ -1830,7 +1852,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1897,6 +1919,9 @@ export default function App() {
                   <p>{T('第 38 个实验于 2026-12-13 从本地缓存重读原书第 07 讲：“化零为整，向量计算”一节（很多 CPU 支持 SIMD 指令，一条指令计算多个数据；AVX-512 用 512 位寄存器，一条 add 能把 16 个整数加到另外 16 个整数上；16 万个整数相加时每次读 16 个、循环 1 万次，最后把 16 个数相加；超字级并行把基本块里的多个变量组成向量），循环优化里的循环向量化（在循环展开的基础上把多次计算合成一个向量计算），以及依赖分析与别名分析（指针可能让同一个地址有多个名字，编译器要知道是不是别名才能决定能否优化）。另核对 LLVM 文档《Auto-Vectorization in LLVM》（2026-12-13 版：不能确定两个数组不重叠时插入运行时检查，重叠就执行标量版本；归约变量变成向量，循环结束时把各元素合起来，浮点数归约需要允许重排的编译选项；轮数未知或不是宽度的倍数时保留标量循环执行最后几轮；SLP 向量化器把相似的独立指令合成向量指令）和 Wikipedia 的 Automatic vectorization 条目（依赖图只需保留距离不超过向量长度的依赖；a[i] = a[i] + a[i + 1] 先取右边再存，可以向量化；按向量长度分段；运行时检查放在循环前，剩下的轮数由普通循环执行）。按依赖距离判断宽度、调换语句顺序、只数条数的对照和“不检查依赖”的反例，是本项目的做法。')}</p>
                   <a href={LLVM_VECTORIZERS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Auto-Vectorization in LLVM ↗</a>
                   <a href={AUTO_VECTORIZATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Automatic vectorization ↗</a>
+                  <p>{T('第 39 个实验于 2026-12-13 从本地缓存重读原书第 07 讲“针对循环，重点优化”里的第二种：边界检查消除（引用数组成员时通常要检查下标是否越界，在循环里每次都检查代价相当高，例如做多个数组的向量运算的时候；编译器能确定循环里的下标——通常是循环变量或基于循环变量的归纳变量——不会越界，就可以消除边界检查的代码）。另核对 Wikipedia 的 Bounds-checking elimination（在要求边界检查的语言里，找出运行时不必检查的下标并去掉；循环条件保证了下标不越界是常见的例子）和 LLVM 的 InductiveRangeCheckElimination.cpp 开头的说明（把循环的迭代空间分成三段互不重叠的范围，主体循环可以证明不需要范围检查）。')}</p>
+                  <a href={BOUNDS_CHECK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Bounds-checking elimination ↗</a>
+                  <a href={LLVM_IRCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · InductiveRangeCheckElimination.cpp ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2138,6 +2163,8 @@ function Home({
                               ? T('剖析 / 守卫 / 帧状态 / 逆优化 / 重新编译')
                               : item.id === 'vectorize'
                               ? T('依赖距离 / 调换顺序 / 归约 / 别名 / 收尾循环')
+                              : item.id === 'bounds'
+                              ? T('下界与上界 / 差分约束 / 证明链 / 拆分循环 / 同一轮报错')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2331,7 +2358,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'vectorize'
+            lesson.id === 'vectorize' || lesson.id === 'bounds'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
@@ -2496,6 +2523,13 @@ function Reading({
             <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 07 讲（“化零为整，向量计算”：SIMD 指令在一条指令里计算多个数据，AVX-512 的一条 add 把 16 个整数加到另外 16 个上，16 万个整数相加改成每次读 16 个、循环 1 万次、最后把 16 个数相加；超字级并行与循环向量化；循环向量化建立在循环展开的基础上；依赖分析与别名分析）。另核对 LLVM 的《Auto-Vectorization in LLVM》（运行时检查数组是否重叠，重叠就执行标量版本；加法、乘法等归约在循环结束时把各通道合起来；轮数不是宽度的倍数时用标量循环执行剩下几轮；SLP 向量化器合并相似的独立指令）和 Wikipedia 的 Automatic vectorization（距离不超过向量长度的依赖才需要留在依赖图里，a[i] = a[i] + a[i + 1] 先读后写可以向量化，向后的依赖可以通过调整语句顺序变成向前的）。只数条数的对照、“不检查依赖”的反例和数组方言，是本项目的做法。')}</small>
             <a href={LLVM_VECTORIZERS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Auto-Vectorization in LLVM ↗</a>
             <a href={AUTO_VECTORIZATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Automatic vectorization ↗</a>
+          </>
+        )}
+        {lesson.id === 'bounds' && (
+          <>
+            <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 07 讲（“针对循环，重点优化”的第二种，边界检查消除：引用数组成员时通常要检查下标是否越界，在循环里每次都检查代价相当高，例如做多个数组的向量运算的时候；编译器能确定循环中使用的数组下标——通常是循环变量或基于循环变量的归纳变量——不会越界，就可以消除边界检查的代码）。另核对 Wikipedia 的 Bounds-checking elimination（在要求边界检查的语言里，找出运行时不必检查的下标并去掉；常见的例子是循环条件保证了循环里的下标不越界）和 LLVM 的 InductiveRangeCheckElimination.cpp 开头的说明（把循环的迭代空间分成三段互不重叠的范围，主体循环可以证明不需要范围检查，前后两段照常检查）。差分约束和最短路的证明写法、按轮次划分的拆分循环、“不检查”时的连续内存反例和数组方言，是本项目的做法。')}</small>
+            <a href={BOUNDS_CHECK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Bounds-checking elimination ↗</a>
+            <a href={LLVM_IRCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · InductiveRangeCheckElimination.cpp ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

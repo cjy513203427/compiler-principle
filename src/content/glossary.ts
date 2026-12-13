@@ -310,4 +310,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'vectorize', step: 3, term: T('依赖距离'), english: 'Dependence distance', definition: T('两次访问碰到同一个元素要隔的轮数；下标是 i 加常数时，就是两个常数之差。距离小于向量宽度的真依赖妨碍向量化。') },
   { lab: 'vectorize', step: 6, term: T('归约'), english: 'Reduction', definition: T('用加法、乘法这类换了次序结果不变的运算把一串值合成一个，比如 s += a[i]；向量化时每条通道各算一个部分结果，最后再合起来。') },
   { lab: 'vectorize', step: 7, term: T('别名分析'), english: 'Alias analysis', definition: T('判断两个名字（比如两个指针）会不会指向同一块内存；不知道时编译器只能当作可能重叠。') },
+  { lab: 'bounds', step: 1, term: T('边界检查'), english: 'Bounds check', definition: T('读写数组元素之前检查下标不小于 0、小于数组长度，不满足就报错，不让程序读写数组以外的内存。') },
+  { lab: 'bounds', step: 2, term: T('边界检查消除'), english: 'Bounds-check elimination', definition: T('编译器证明某个下标一定不越界，就去掉它的边界检查；循环里的下标常能由循环条件证明。') },
+  { lab: 'bounds', step: 3, term: T('差分约束'), english: 'Difference constraint', definition: T('形如 x - y ≤ c 的不等式；把每条看成一条边，几条能连起来推出的结论就是一条路，最短路给出最紧的结论。') },
+  { lab: 'bounds', step: 5, term: T('拆分循环'), english: 'Loop splitting', definition: T('把循环按循环变量的范围分成几段分别处理；边界检查消除时，中间那段一定不越界、不用检查，前后两段照常检查。') },
 ];

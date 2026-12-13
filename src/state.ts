@@ -34,6 +34,7 @@ import { gengcPresets } from './content/gengc';
 import { lalrPresets } from './content/lalr';
 import { speculatePresets } from './content/speculate';
 import { vectorizePresets } from './content/vectorize';
+import { boundsPresets } from './content/bounds';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -79,6 +80,8 @@ export function readUrl(search: string) {
         ? speculatePresets[0].code
         : route === 'vectorize'
         ? vectorizePresets[0].code
+        : route === 'bounds'
+        ? boundsPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

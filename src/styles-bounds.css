@@ -1,0 +1,5 @@
+/* Lab 39: the verdict that is neither proved nor kept, and the proof chains that may be long. */
+.bounds-split { color: #8a5a00; font-weight: 600; }
+.bounds-checks td:last-child { min-width: 16em; overflow-wrap: anywhere; }
+.bounds-list { margin: 6px 0; padding-left: 1.2em; }
+.bounds-list li { margin: 4px 0; overflow-wrap: anywhere; }

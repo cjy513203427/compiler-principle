@@ -40,6 +40,7 @@ const LABS = [
   'lalr',
   'speculate',
   'vectorize',
+  'bounds',
 ];
 const NAMES = {
   en: {
