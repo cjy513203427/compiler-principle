@@ -97,6 +97,7 @@ async function labs() {
     vectorize: (await import('../compiler/vectorize')).analyzeVectorization,
     bounds: (await import('../compiler/bounds')).analyzeBounds,
     backtrack: (await import('../compiler/backtrack')).analyzeBacktrack,
+    closure: (await import('../compiler/closure')).analyzeClosures,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -136,6 +137,7 @@ async function labs() {
     ['vectorize', (await import('./vectorize')).vectorizePresets, own.vectorize],
     ['bounds', (await import('./bounds')).boundsPresets, own.bounds],
     ['backtrack', (await import('./backtrack')).backtrackPresets, own.backtrack],
+    ['closure', (await import('./closure')).closurePresets, own.closure],
   ];
   return lists;
 }
@@ -173,6 +175,7 @@ const CONTENT = {
   vectorize: () => import('./vectorize'),
   bounds: () => import('./bounds'),
   backtrack: () => import('./backtrack'),
+  closure: () => import('./closure'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

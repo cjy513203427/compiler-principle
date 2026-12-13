@@ -31,6 +31,7 @@ import { speculateLesson } from './speculate';
 import { vectorizeLesson } from './vectorize';
 import { boundsLesson } from './bounds';
 import { backtrackLesson } from './backtrack';
+import { closureLesson } from './closure';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -980,6 +981,7 @@ export const lessons: Lesson[] = [
   vectorizeLesson,
   boundsLesson,
   backtrackLesson,
+  closureLesson,
 ];
 export const flowPresets = [
   {

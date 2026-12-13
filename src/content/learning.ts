@@ -25,9 +25,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'middle',
     title: T('程序表示与调用'),
     description: T(
-      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，最后跨函数分析效果、传播常量与内联。',
+      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，然后让函数可以当值返回，看闭包怎样带上外层函数的变量、哪些变量要放到堆上，最后跨函数分析效果、传播常量与内联。',
     ),
-    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'interproc'],
+    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'closure', 'interproc'],
   },
   {
     id: 'backend',
@@ -73,7 +73,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   flowopt: { before: ['loopopt', 'dominance'], after: ['pre', 'schedule'] },
   tailcall: { before: ['interproc', 'codegen'], after: ['loopopt', 'gc'] },
   machines: { before: ['vm', 'irforms'], after: ['regalloc', 'functions', 'codegen'] },
-  activation: { before: ['functions', 'machines'], after: ['interproc', 'codegen', 'gc', 'escape'] },
+  activation: { before: ['functions', 'machines'], after: ['closure', 'interproc', 'codegen', 'gc', 'escape'] },
   escape: { before: ['gc', 'interproc', 'activation'], after: ['gengc', 'regalloc', 'optimize'] },
   gengc: { before: ['gc', 'escape'], after: ['codegen', 'activation'] },
   lalr: { before: ['lr', 'grammar'], after: ['contextfree', 'attribute'] },
@@ -81,4 +81,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['bounds', 'codegen', 'machines', 'regalloc'] },
   bounds: { before: ['loopopt', 'cse', 'vectorize'], after: ['speculate', 'codegen', 'flowopt'] },
   backtrack: { before: ['grammar', 'automata'], after: ['lr', 'contextfree'] },
+  closure: { before: ['activation', 'semantic'], after: ['escape', 'gc', 'interproc'] },
 };

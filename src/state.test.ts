@@ -28,6 +28,7 @@ import { speculatePresets } from './content/speculate';
 import { vectorizePresets } from './content/vectorize';
 import { boundsPresets } from './content/bounds';
 import { backtrackPresets } from './content/backtrack';
+import { closurePresets } from './content/closure';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -284,4 +285,14 @@ it('opens the backtracking lab with its preset and a bounded grammar', () => {
   expect(readUrl('?lab=backtrack&code=' + 'a'.repeat(2001)).source).toBe(backtrackPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { backtrack: '有序选择' }, completed: ['backtrack'] }))
     .toEqual({ version: 1, notes: { backtrack: '有序选择' }, completed: ['backtrack'] });
+});
+
+it('opens the closure lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=closure')).toMatchObject({ route: 'closure', source: closurePresets[0].code });
+  for (const preset of closurePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'closure', closurePresets[4].code, 7, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'closure', source: closurePresets[4].code, step: 7 });
+  expect(readUrl('?lab=closure&code=' + 'a'.repeat(2001)).source).toBe(closurePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { closure: '自由变量' }, completed: ['closure'] }))
+    .toEqual({ version: 1, notes: { closure: '自由变量' }, completed: ['closure'] });
 });

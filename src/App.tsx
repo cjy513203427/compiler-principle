@@ -85,6 +85,9 @@ import { BoundsView } from './components/BoundsView';
 import { analyzeBacktrack } from './compiler/backtrack';
 import { LEFT_FACTORING_REFERENCE, PEG_REFERENCE, RECURSIVE_DESCENT_REFERENCE, backtrackPresets } from './content/backtrack';
 import { BacktrackView } from './components/BacktrackView';
+import { analyzeClosures } from './compiler/closure';
+import { CLOSURE_REFERENCE, FUNARG_REFERENCE, GO_CAPTURE_REFERENCE, UPVALUE_REFERENCE, closurePresets } from './content/closure';
+import { ClosureView } from './components/ClosureView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -167,13 +170,14 @@ const stageNames: Record<Stage, string> = {
   vectorize: T('循环向量化'),
   bounds: T('边界检查消除'),
   backtrack: T('回溯与左公因子'),
+  closure: T('闭包与自由变量'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -224,6 +228,11 @@ const inputCopy = {
     title: T('文法与输入'), format: T('产生式 / %% / 输入'), custom: T('自定义文法'), file: 'grammar.bt',
     field: T('文法与输入'), run: T('回溯并提取'), dirty: T('文法或输入已修改。回溯并提取后更新右侧结果。'),
     presets: backtrackPresets,
+  },
+  closure: {
+    title: T('闭包程序'), format: T('闭包方言'), custom: T('自定义闭包程序'), file: 'closures.fn',
+    field: T('闭包程序代码'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
+    presets: closurePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -442,7 +451,11 @@ export default function App() {
     () => (inputKind === 'backtrack' ? analyzeBacktrack(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult;
+  const closureResult = useMemo(
+    () => (inputKind === 'closure' ? analyzeClosures(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -476,6 +489,7 @@ export default function App() {
     vectorize: { source: vectorizePresets[0].code, draft: vectorizePresets[0].code },
     bounds: { source: boundsPresets[0].code, draft: boundsPresets[0].code },
     backtrack: { source: backtrackPresets[0].code, draft: backtrackPresets[0].code },
+    closure: { source: closurePresets[0].code, draft: closurePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1299,6 +1313,12 @@ export default function App() {
                           <p>{T('先写类：class Point { int x; int y; }，只有字段，字段类型是 int、bool 或类名，不写初值。new Point(1, 2) 按字段顺序给出全部初值，p.x 读字段，p.x = 3; 写字段。变量、形参和返回值的类型也可以是类名，对象引用可以是 null，但不能用 == 比较。')}</p>
                           <p>{T('最外层写类、全局变量和函数，全局变量的初值只能是常数，对象引用只能是 null；程序从 int main() 开始执行。函数体支持 if / else、while、print、return 和块作用域，每条路径都要 return。最多 8 个类、每类 6 个字段、32 处 new、16 个函数；每个版本最多执行 20000 条语句、创建 5000 个对象、调用 64 层。')}</p>
                         </details>
+                      ) : inputKind === 'closure' ? (
+                        <details className="language-help">
+                          <summary>{T('闭包方言怎么写？')}</summary>
+                          <p>{T('var x = 1; 声明变量，x = x + 1; 赋值；func add(a, b) { return a + b; } 声明函数。函数可以写在函数、if 和 while 的主体里，也可以当值传递、返回和存进变量，用 f(1) 或 make(1)(2) 调用。值只有整数、true / false 和函数，不写类型。支持 + - * / 和比较、一元负号、括号、if / else、while、print 和 // 注释；print 只能输出整数和真假值。')}</p>
+                          <p>{T('名字要先声明后使用，不能和外面看得到的名字同名；函数名不能被赋值。每个函数的每条路径都要 return 一个值。顶层的语句按顺序执行，顶层的变量和函数放在静态数据区。最多 16 个函数、套 4 层，每个函数最多 6 个形参、24 个名字；每种做法最多执行 20000 条语句、调用 64 层、输出 60 行。')}</p>
+                        </details>
                       ) : inputKind === 'activation' ? (
                         <details className="language-help">
                           <summary>{T('嵌套函数方言怎么写？')}</summary>
@@ -1374,7 +1394,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'backtrack' ? (
+                        {inputKind === 'closure' ? (
+                          closureResult?.ok && <ClosureView key={source} analysis={closureResult.analysis} step={currentStep} />
+                        ) : inputKind === 'backtrack' ? (
                           backtrackResult?.ok && <BacktrackView key={source} analysis={backtrackResult.analysis} step={currentStep} />
                         ) : inputKind === 'bounds' ? (
                           boundsResult?.ok && <BoundsView key={source} analysis={boundsResult.analysis} step={currentStep} />
@@ -1868,7 +1890,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、闭包与自由变量、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1942,6 +1964,11 @@ export default function App() {
                   <a href={RECURSIVE_DESCENT_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Recursive descent parser ↗</a>
                   <a href={LEFT_FACTORING_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LL parser: Left factoring ↗</a>
                   <a href={PEG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Parsing expression grammar ↗</a>
+                  <p>{T('第 41 个实验于 2026-12-13 从本地缓存重读原书第 04 讲“上下文相关的分析”里的两个场景：闭包分析（很多语言都支持闭包，要正确地使用闭包，就必须在编译期知道哪些变量是自由变量，也就是在本函数外面定义、却被这个函数中的代码所使用的变量，运行期编译器会用特殊的内存管理机制来管理这些变量）和引用消解（也叫名称消解）。向上的 funarg 问题，以及把活动记录都放到堆上、创建闭包时拷贝变量的值、Java 只允许引用 effectively final 的外层变量，按 Wikipedia 的 Funarg problem 核对；闭包是存放函数和环境的记录、按引用捕获变量，按 Wikipedia 的 Closure 核对；打开和关闭的 upvalue、循环里每一轮是不是新变量，按 Crafting Interpreters 的 Closures 一章核对；没被取过地址、不再赋值、不超过 128 字节的变量按值捕获，按 Go 编译器 escape.go 里的 flowClosure 核对。')}</p>
+                  <a href={FUNARG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Funarg problem ↗</a>
+                  <a href={CLOSURE_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Closure (computer programming) ↗</a>
+                  <a href={UPVALUE_REFERENCE} target="_blank" rel="noreferrer">Crafting Interpreters · Closures ↗</a>
+                  <a href={GO_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Go · cmd/compile/internal/escape/escape.go ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2187,6 +2214,8 @@ function Home({
                               ? T('下界与上界 / 差分约束 / 证明链 / 拆分循环 / 同一轮报错')
                               : item.id === 'backtrack'
                               ? T('完整回溯 / 有序选择 / 白读的 Token / 提取左公因子 / 最远失败位置')
+                              : item.id === 'closure'
+                              ? T('引用消解 / 自由变量 / 按值捕获 / 装箱 / 拆掉的栈帧')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2380,7 +2409,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack'
+            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
@@ -2560,6 +2589,15 @@ function Reading({
             <a href={RECURSIVE_DESCENT_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Recursive descent parser ↗</a>
             <a href={LEFT_FACTORING_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · LL parser: Left factoring ↗</a>
             <a href={PEG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Parsing expression grammar ↗</a>
+          </>
+        )}
+        {lesson.id === 'closure' && (
+          <>
+            <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 04 讲（上下文相关的分析：场景 2 闭包分析，编译期要知道哪些变量是自由变量，运行期用特殊的内存管理机制管理它们；场景 3 引用消解）；补充核对 Wikipedia 的 Funarg problem 与 Closure、Crafting Interpreters 的 Closures 一章，以及 Go 编译器 escape.go 里按值捕获的规则。')}</small>
+            <a href={FUNARG_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Funarg problem ↗</a>
+            <a href={CLOSURE_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Closure (computer programming) ↗</a>
+            <a href={UPVALUE_REFERENCE} target="_blank" rel="noreferrer">Crafting Interpreters · Closures ↗</a>
+            <a href={GO_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Go · escape.go ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

@@ -36,6 +36,7 @@ import { speculatePresets } from './content/speculate';
 import { vectorizePresets } from './content/vectorize';
 import { boundsPresets } from './content/bounds';
 import { backtrackPresets } from './content/backtrack';
+import { closurePresets } from './content/closure';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -85,6 +86,8 @@ export function readUrl(search: string) {
         ? boundsPresets[0].code
         : route === 'backtrack'
         ? backtrackPresets[0].code
+        : route === 'closure'
+        ? closurePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

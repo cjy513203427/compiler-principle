@@ -13,6 +13,7 @@ import { analyzeSpeculation } from '../compiler/speculate';
 import { analyzeVectorization } from '../compiler/vectorize';
 import { analyzeBounds } from '../compiler/bounds';
 import { analyzeBacktrack } from '../compiler/backtrack';
+import { analyzeClosures } from '../compiler/closure';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -31,6 +32,7 @@ import { speculatePresets } from './speculate';
 import { vectorizePresets } from './vectorize';
 import { boundsPresets } from './bounds';
 import { backtrackPresets } from './backtrack';
+import { closurePresets } from './closure';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -101,6 +103,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['vectorize', vectorizePresets, analyzeVectorization],
   ['bounds', boundsPresets, analyzeBounds],
   ['backtrack', backtrackPresets, analyzeBacktrack],
+  ['closure', closurePresets, analyzeClosures],
 ];
 
 /**
@@ -173,6 +176,7 @@ const panelFiles: Record<string, string> = {
   'VectorizeView.tsx': 'vectorize',
   'BoundsView.tsx': 'bounds',
   'BacktrackView.tsx': 'backtrack',
+  'ClosureView.tsx': 'closure',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

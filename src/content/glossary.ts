@@ -317,4 +317,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'backtrack', step: 3, term: T('有序选择'), english: 'Ordered choice', definition: T('按顺序试写法，第一种认得出来的就定下来，后面走不通也不回来改；PEG 就是这样规定的。') },
   { lab: 'backtrack', step: 5, term: T('提取左公因子'), english: 'Left factoring', definition: T("把几种写法相同的开头提出来只写一次，各自剩下的部分交给一个新名字，如 A -> X | X Y Z 改成 A -> X A' 和 A' -> ε | Y Z。") },
   { lab: 'backtrack', step: 8, term: T('最远失败位置'), english: 'Farthest failure', definition: T('回溯解析失败时，所有失败里读得最远的那一次所在的位置；本页用它报告错误出在哪里。') },
+  { lab: 'closure', step: 2, term: T('引用消解'), english: 'Reference resolution', definition: T('给程序里的每个名字找到它指向的声明，也叫名称消解；从用到名字的地方开始，按作用域一层层往外找。') },
+  { lab: 'closure', step: 3, term: T('自由变量'), english: 'Free variable', definition: T('在本函数外面定义、却被本函数的代码用到的变量；外层函数返回以后，闭包还要用它们。') },
+  { lab: 'closure', step: 5, term: T('按值捕获'), english: 'Capture by value', definition: T('创建闭包时把自由变量的值拷贝一份放进闭包；只适合声明以后不再被赋值的变量。') },
+  { lab: 'closure', step: 6, term: T('装箱'), english: 'Boxing', definition: T('把变量放进堆上的一个小格子，栈帧和闭包里都只放指向它的引用，谁改了大家都看得到；本页给被捕获、又会被赋值的变量装箱。') },
 ];

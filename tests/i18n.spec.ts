@@ -42,6 +42,7 @@ const LABS = [
   'vectorize',
   'bounds',
   'backtrack',
+  'closure',
 ];
 const NAMES = {
   en: {

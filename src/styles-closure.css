@@ -1,0 +1,22 @@
+/* Lab 41: frames and heap objects side by side, captured variables in the tables and the listing. */
+.clo-memory { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.clo-memory h4 { margin: 4px 0; }
+.clo-frames,
+.clo-heap { margin: 6px 0; padding-left: 0; list-style: none; }
+.clo-frames > li,
+.clo-heap > li { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.clo-frames > li.current,
+.clo-heap > li.current { background: var(--lime); border-color: var(--green); }
+.clo-heap > li > span { margin-left: 8px; }
+.clo-cells { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+.clo-cells li { display: flex; gap: 4px; align-items: baseline; }
+.clo-cells small,
+.clo-frames small,
+.clo-heap small { color: var(--muted); }
+.closure-view tr.current,
+.closure-view tr.clo-free { background: var(--lime); }
+.closure-view tr.clo-box-row td:last-child { color: #8a5a00; font-weight: 600; }
+.closure-view tr.clo-copy-row td:last-child { color: var(--green); font-weight: 600; }
+.clo-code .code-row code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.clo-code .code-row.current { background: var(--lime); }
+.clo-violations { margin: 6px 0; padding-left: 18px; }
