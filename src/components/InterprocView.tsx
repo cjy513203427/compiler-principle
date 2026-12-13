@@ -3,7 +3,7 @@ import { factText } from '../compiler/dataflow';
 import { instructionText } from '../compiler/ir';
 import { MAIN_FUNCTION } from '../compiler/functions';
 import { pInstructionText, type InterprocAnalysis, type PInstruction } from '../compiler/interproc';
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { Tx } from '../i18n/jsx';
 import { CodeBlock } from './CodeBlock';
 import '../styles-interproc.css';
@@ -127,7 +127,7 @@ export function InterprocView({ analysis, step }: { analysis: InterprocAnalysis;
               </tbody>
             </table>
           </div>
-          <p className="figure-caption">{T('“形参 / 返回值”是跨过程常量传播的结果：数字表示处处相同的常量，⊤ 表示不止一种值，⊥ 表示还没有值传进来。')}{analysis.summaries[selected]?.reasons.length ? T('{#0}：{#1}。', displayName(selected), analysis.summaries[selected].reasons.join(T('；'))) : ''}</p>
+          <p className="figure-caption">{sentences([T('“形参 / 返回值”是跨过程常量传播的结果：数字表示处处相同的常量，⊤ 表示不止一种值，⊥ 表示还没有值传进来。'), (analysis.summaries[selected]?.reasons.length ?? 0) > 0 && T('{#0}：{#1}。', displayName(selected), analysis.summaries[selected].reasons.join(T('；')))])}</p>
         </section>
       </div>
 

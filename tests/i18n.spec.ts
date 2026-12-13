@@ -268,6 +268,60 @@ async function overlappingText(page: Page) {
   });
 }
 
+/**
+ * Sentences run together on screen (“…LR(0) state 1.Every item…”): text translated piece by
+ * piece and placed side by side, in code or in JSX, needs sentences() from src/i18n. Text is read
+ * one block at a time; code, line breaks and the Chinese parts end a run, and an inline element
+ * with a margin or padding on that side counts as a space. Words that start with a quote, a single
+ * letter and a dot, or contain @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter;
+ * links are skipped too.
+ */
+async function joinedSentences(page: Page) {
+  return page.evaluate(() => {
+    const SKIP = 'svg, pre, code, kbd, samp, textarea, select, script, style, [lang="zh-CN"]';
+    const blocks = new Map<Element, Element>();
+    const blockOf = (el: Element): Element => {
+      if (!blocks.has(el))
+        blocks.set(
+          el,
+          getComputedStyle(el).display.startsWith('inline') && el.parentElement ? blockOf(el.parentElement) : el,
+        );
+      return blocks.get(el)!;
+    };
+    const spaced = (el: Element, side: 'Left' | 'Right') => {
+      const style = getComputedStyle(el);
+      return parseFloat(style[`margin${side}`]) + parseFloat(style[`padding${side}`]) > 0;
+    };
+    const runs: string[] = [];
+    let block: Element | null = null;
+    let text = '';
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node instanceof Element) {
+        if (node.tagName === 'BR' || node.matches(SKIP)) text += '\n';
+        else if (spaced(node, 'Left') || (node.previousElementSibling && spaced(node.previousElementSibling, 'Right')))
+          text += ' ';
+        continue;
+      }
+      const el = node.parentElement;
+      if (!el || el.closest(SKIP)) continue;
+      if (blockOf(el) !== block) {
+        runs.push(text);
+        text = '';
+        block = blockOf(el);
+      }
+      text += node.textContent;
+    }
+    runs.push(text);
+    return runs.flatMap((run) =>
+      [...run.matchAll(/\S*[a-z0-9)\]”’%äöüß][.!?][A-ZÄÖÜ]\S*/g)]
+        .map(([word]) => word)
+        .filter((word) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\//.test(word))
+        .map((word) => word.slice(0, 80)),
+    );
+  });
+}
+
 /** Opens the course contents on narrow screens, where the language switch lives. */
 async function openContents(page: Page, label: string) {
   const toggle = page.getByRole('button', { name: label });
@@ -277,6 +331,7 @@ async function openContents(page: Page, label: string) {
 
 async function check(page: Page, label: string) {
   expect(await chineseLeftovers(page), label).toEqual([]);
+  expect(await joinedSentences(page), `${label} sentences run together`).toEqual([]);
   expect(await overflow(page), `${label} horizontal overflow`).toBeLessThanOrEqual(1);
   expect(await spilledText(page), `${label} text outside its box`).toEqual([]);
   expect(await overlappingText(page), `${label} overlapping text`).toEqual([]);

@@ -2,7 +2,8 @@
  * Page and compiler modules translate when they are imported, so each language reloads them after
  * switching the locale. These tests run every preset in English and German, check that the results
  * match the Chinese run (translated presets differ only in comments), and scan every exported text
- * and every analysis result for leftover Chinese or missing-translation warnings.
+ * and every analysis result for leftover Chinese, sentences run together or missing-translation
+ * warnings.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,18 @@ function strings(value: unknown, path = '', seen = new Set<unknown>()): [string,
 }
 const chinese = (pairs: [string, string][]) =>
   pairs.filter(([, text]) => CJK.test(text) && !SOURCE_KEY.test(text)).map(([p, t]) => `${p}: ${t}`);
+
+/**
+ * Sentences translated one by one and then run together (“…LR(0) state 1.Every item…”):
+ * Chinese needs no space between sentences, English and German do, so join them with
+ * sentences() from src/i18n. Words that start with a quote, a single letter and a dot, or contain
+ * @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter; links are skipped too.
+ */
+const JOINED = /\S*[a-z0-9)\]”’%äöüß][.!?][A-ZÄÖÜ]\S*/g;
+const joined = (pairs: [string, string][]) =>
+  pairs.flatMap(([path, text]) =>
+    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\//.test(word)).map(([word]) => `${path}: ${word}`),
+  );
 
 /** Numbers and booleans of a result in walk order: everything a translation must not change. */
 function fingerprint(value: unknown, skipPositions: boolean, seen = new Set<unknown>()): unknown[] {
@@ -207,6 +220,7 @@ describe('presets in every language', () => {
     it(`${locale}: every preset gives the Chinese results, in ${locale} only`, { timeout: 180_000 }, async () => {
       await useLocale(locale);
       const leftovers: string[] = [];
+      const runTogether = new Set<string>();
       const differences: string[] = [];
       for (const [lab, presets, run] of await labs())
         for (const preset of presets) {
@@ -215,6 +229,8 @@ describe('presets in every language', () => {
           expect(zh, key).toBeDefined();
           const result = run(preset.code);
           leftovers.push(...chinese(strings(result, key)));
+          // Paths without numbers, so a message repeated in every step is reported once.
+          for (const found of joined(strings(result, key))) runTogether.add(found.replace(/\.\d+/g, ''));
           const sameCode = zh!.code === preset.code;
           if (okOf(result) !== zh!.ok) differences.push(`${key}: ok ${okOf(result)} vs ${zh!.ok}`);
           else if (sameCode ? fingerprint(result, false).join() !== zh!.full.join()
@@ -225,6 +241,7 @@ describe('presets in every language', () => {
         }
       expect(differences).toEqual([]);
       expect(leftovers.slice(0, 20)).toEqual([]);
+      expect([...runTogether].slice(0, 20)).toEqual([]);
       expect(warnings.filter((w) => String(w[0]).includes('[i18n]'))).toEqual([]);
     });
 
@@ -232,8 +249,14 @@ describe('presets in every language', () => {
     it(`${locale}: content modules export no Chinese`, { timeout: 180_000 }, async () => {
       await useLocale(locale);
       const leftovers: string[] = [];
-      for (const [name, load] of Object.entries(CONTENT)) leftovers.push(...chinese(strings(await load(), name)));
+      const runTogether: string[] = [];
+      for (const [name, load] of Object.entries(CONTENT)) {
+        const pairs = strings(await load(), name);
+        leftovers.push(...chinese(pairs));
+        runTogether.push(...joined(pairs));
+      }
       expect(leftovers).toEqual([]);
+      expect(runTogether).toEqual([]);
       expect(warnings.filter((w) => String(w[0]).includes('[i18n]'))).toEqual([]);
     });
 });

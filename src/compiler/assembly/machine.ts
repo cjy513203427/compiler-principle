@@ -1,4 +1,4 @@
-import { T } from '../../i18n';
+import { sentences, T } from '../../i18n';
 import {
   type Access,
   type Alias,
@@ -308,7 +308,8 @@ export function runAssembly(program: Program, budget = MAX_ASSEMBLY_STEPS): Exec
     }
   }
   const limited = pc < code.length && !halted;
-  if (limited) steps.at(-1)!.message += ' ' + T('已达到 {#0} 条指令的教学回放上限。', limit);
+  if (limited)
+    steps.at(-1)!.message = sentences([steps.at(-1)!.message, T('已达到 {#0} 条指令的教学回放上限。', limit)]);
   return {
     steps,
     instructions: code,

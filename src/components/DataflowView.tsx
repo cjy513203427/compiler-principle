@@ -3,7 +3,7 @@ import type { Compilation, OptimizationOptions } from '../compiler';
 import { factText } from '../compiler/dataflow';
 import { instructionText } from '../compiler/ir';
 import { shareUrl } from '../state';
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 
 export function DataflowView({
   result,
@@ -265,16 +265,18 @@ export function DataflowView({
           )}
         </strong>
         <p>
-          {inconclusive
-            ? T('执行达到回放上限，暂不能判断完整行为是否一致。')
-            : equivalent
-              ? T('两版程序的输出与错误一致。')
-              : T('发现行为差异，请检查。')}
-          {T(
-            '原始输出 [{#0}] → 优化输出 [{#1}]',
-            result.baseline!.output.slice(-12).map(String).join(', '),
-            result.execution!.output.slice(-12).map(String).join(', '),
-          )}
+          {sentences([
+            inconclusive
+              ? T('执行达到回放上限，暂不能判断完整行为是否一致。')
+              : equivalent
+                ? T('两版程序的输出与错误一致。')
+                : T('发现行为差异，请检查。'),
+            T(
+              '原始输出 [{#0}] → 优化输出 [{#1}]',
+              result.baseline!.output.slice(-12).map(String).join(', '),
+              result.execution!.output.slice(-12).map(String).join(', '),
+            ),
+          ])}
         </p>
         <a href={shareUrl(window.location.href, 'optimize', source, 0, options)}>
           {T('查看这段程序的优化前后对照 ↗')}

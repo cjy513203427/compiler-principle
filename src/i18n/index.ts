@@ -85,3 +85,12 @@ export function T(zh: string, ...args: unknown[]): string {
   const text = translate(zh);
   return args.length ? text.replace(PLACEHOLDER, (_, i: string) => String(args[Number(i)])) : text;
 }
+
+/**
+ * Joins sentences that were translated one by one: Chinese runs them together, English and
+ * German put a space between them. Empty parts (`''`, `false`, `null`, `undefined`) are left out.
+ * `sentences([T('执行 {#0}。', op), T('条件为真。')])` → “Execute X. The condition is true.”
+ */
+export function sentences(parts: readonly (string | false | null | undefined)[]): string {
+  return parts.filter((part): part is string => !!part).join(LOCALE === 'zh' ? '' : ' ');
+}

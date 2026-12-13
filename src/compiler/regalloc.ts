@@ -1,4 +1,4 @@
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { referencedVariables, MAX_ANALYSIS_PASSES } from './dataflow';
 import { evaluateBinary } from './operations';
 import { instructionText } from './ir';
@@ -394,7 +394,11 @@ export function executeRegisters(code: RegisterInstruction[], count: number, slo
       ...(latency ? { cycles: nextIssue, stalls } : {}), ...extra });
   while (pc < code.length) {
     if (executed >= limit) {
-      if (record) steps.at(-1)!.message += T(' 已达到 {#0} 条指令的回放上限，执行被暂停；这不等于证明程序不会终止。', limit);
+      if (record)
+        steps.at(-1)!.message = sentences([
+          steps.at(-1)!.message,
+          T('已达到 {#0} 条指令的回放上限，执行被暂停；这不等于证明程序不会终止。', limit),
+        ]);
       return finish({ limited: true });
     }
     const instruction = code[pc];

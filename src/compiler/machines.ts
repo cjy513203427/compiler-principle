@@ -1,4 +1,4 @@
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { evaluateBinary } from './operations';
 import type { Analysis, Expr, Program, Stmt, Value } from './model';
 import type { Execution } from './vm';
@@ -676,9 +676,10 @@ export function analyzeMachines(source: string, ast: Program, analysis: Analysis
       registers: [...registers],
       output: [...output],
       error,
-      message:
-        T('运行 {#0}：栈机执行 {#1} 条，寄存器机执行 {#2} 条。', text, stackSteps.length, registerSteps.length) +
-        (error ? T('两台机器都在同一个运算上停下：{#0}', error) : ''),
+      message: sentences([
+        T('运行 {#0}：栈机执行 {#1} 条，寄存器机执行 {#2} 条。', text, stackSteps.length, registerSteps.length),
+        error && T('两台机器都在同一个运算上停下：{#0}', error),
+      ]),
     });
   }
   const framesTruncated = statements.length > COMPILE_FRAMES || segment < Math.max(stackSegments.length, registerSegments.length) || stackRun.traceTruncated || registerRun.traceTruncated;

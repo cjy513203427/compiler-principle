@@ -3,7 +3,7 @@
 // Reuses the grammar text format and FIRST / FOLLOW from grammar.ts and the LR(0) automaton and SLR table
 // from lr.ts, so the LALR states carry the same numbers as lab 12.
 
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import {
   END,
   EPSILON,
@@ -347,7 +347,7 @@ function lr1Message(
         : T('再按点后面的符号 {#0} 分别前进，没有新状态。', symbols.join(' '))
       : T('所有项目的点都在末尾：下一个 Token 是向前看之一时才规约。'),
   );
-  return parts.join('');
+  return sentences(parts);
 }
 
 // ---------- LALR(1): merge LR(1) states with the same core ----------
@@ -602,7 +602,7 @@ function mergeMessages(
         ),
       );
     else if (reducing.length) parts.push(T('合并后的规约格子没有和别的动作撞上，不影响 LALR(1) 解析。'));
-    steps.push({ state: state.id, message: parts.join('') });
+    steps.push({ state: state.id, message: sentences(parts) });
   }
   return steps;
 }
@@ -652,7 +652,7 @@ function tableMessage(
       );
       break;
     }
-    return parts.join('') + verdict;
+    return sentences([...parts, verdict]);
   }
   if (kind === 'lalr') {
     const parts = [T('LALR(1) 表：状态和转移都和 SLR(1) 相同，只是规约改看合并后的向前看。')];
@@ -676,7 +676,7 @@ function tableMessage(
           merge,
         ),
       );
-    return parts.join('');
+    return sentences(parts);
   }
   const head =
     table.states > tables.lalr.states
@@ -686,12 +686,12 @@ function tableMessage(
           table.states - tables.lalr.states,
         )
       : T('LR(1) 表：{#0} 个状态，和 LALR(1) 一样多。', table.states);
-  return (
-    head +
-    (table.conflicts.length
+  return sentences([
+    head,
+    table.conflicts.length
       ? T('表里仍有{#0}：多看一个 Token 也分不开，常见原因是文法有歧义。', conflictText(table))
-      : verdict)
-  );
+      : verdict,
+  ]);
 }
 
 function parseFrames(
@@ -758,14 +758,17 @@ function parseFrames(
       );
       if (reducing && stopping && !explained) {
         explained = true;
-        message += T(
-          'LR(1) 的向前看只记在这个位置真能跟在后面的 Token；合并后的状态和 FOLLOW 集合把别处的也算了进来，所以还会规约。但它们不会多移进一个 Token，最后在同一个位置报错。',
-        );
+        message = sentences([
+          message,
+          T(
+            'LR(1) 的向前看只记在这个位置真能跟在后面的 Token；合并后的状态和 FOLLOW 集合把别处的也算了进来，所以还会规约。但它们不会多移进一个 Token，最后在同一个位置报错。',
+          ),
+        ]);
       }
     }
     if (k === 0)
-      message =
-        (active.length > 1
+      message = sentences([
+        active.length > 1
           ? skipped.length
             ? T(
                 '{#0} 的表有冲突，不能解析；下面让 {#1} 同步走，动作相同的步只写一次。',
@@ -773,7 +776,9 @@ function parseFrames(
                 names(active),
               )
             : T('三张表都没有冲突，下面让它们同步走，动作相同的步只写一次。')
-          : T('只有 {#0} 的表没有冲突，下面用它解析。', names(active))) + message;
+          : T('只有 {#0} 的表没有冲突，下面用它解析。', names(active)),
+        message,
+      ]);
     frames.push({ phase: 'parse', index: k, message });
   }
   return frames;
@@ -815,5 +820,5 @@ function completeMessage(
       ),
     );
   }
-  return parts.join('');
+  return sentences(parts);
 }

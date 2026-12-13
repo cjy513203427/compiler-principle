@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Compilation } from '../compiler';
 import { instructionText } from '../compiler/ir';
 import type { ControlEdge } from '../compiler/cfg';
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 
 const edgeLabel = (kind: ControlEdge['kind']) =>
   ({ true: 'true', false: 'false', jump: T('跳转'), next: T('顺序') })[kind];
@@ -234,11 +234,13 @@ export function ControlFlowView({ result, step }: { result: Compilation; step: n
       <div className="cfg-route-history">
         <span>{T('实际路径')}</span>
         <code>
-          {trace
-            .slice(Math.max(1, step - 10), step + 1)
-            .map((frame) => frame.block)
-            .join(' → ') || T('尚未执行')}
-          {step > 11 ? T('（仅显示最近步骤）') : ''}
+          {sentences([
+            trace
+              .slice(Math.max(1, step - 10), step + 1)
+              .map((frame) => frame.block)
+              .join(' → ') || T('尚未执行'),
+            step > 11 && T('（仅显示最近步骤）'),
+          ])}
         </code>
       </div>
     </div>

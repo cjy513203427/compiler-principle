@@ -1,4 +1,4 @@
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { evaluateBinary } from './operations';
 import { type Instruction, type Operand, type Bytecode, type VmStep, type Value } from './model';
 
@@ -138,9 +138,12 @@ export function execute(code: Bytecode[], budget = MAX_VM_STEPS): Execution {
           if (typeof condition !== 'boolean') throw new Error(T('条件跳转需要 bool 值。'));
           conditionResult = condition;
           if (!condition) nextPc = instruction.target;
-          message += condition
-            ? T('条件为 {#0}，顺序进入真分支。', condition)
-            : T('条件为 {#0}，跳转到 PC {#1}。', condition, nextPc);
+          message = sentences([
+            message,
+            condition
+              ? T('条件为 {#0}，顺序进入真分支。', condition)
+              : T('条件为 {#0}，跳转到 PC {#1}。', condition, nextPc),
+          ]);
           break;
         }
         case 'HALT':
@@ -151,7 +154,7 @@ export function execute(code: Bytecode[], budget = MAX_VM_STEPS): Execution {
           const left = pop();
           stack.push(evaluateBinary(operators[instruction.op], left, right));
           if (instruction.op === 'SUB' || instruction.op === 'DIV')
-            message += T('先弹出右操作数，再弹出左操作数。');
+            message = sentences([message, T('先弹出右操作数，再弹出左操作数。')]);
         }
       }
       if (nextPc < 0 || nextPc > code.length) throw new Error(T('跳转地址越界。'));
@@ -180,8 +183,10 @@ export function execute(code: Bytecode[], budget = MAX_VM_STEPS): Execution {
     }
   }
   if (pc < code.length) {
-    steps.at(-1)!.message +=
-      ' ' + T('已达到 {#0} 条指令的回放上限，执行被暂停；这不等于证明程序不会终止。', limit);
+    steps.at(-1)!.message = sentences([
+      steps.at(-1)!.message,
+      T('已达到 {#0} 条指令的回放上限，执行被暂停；这不等于证明程序不会终止。', limit),
+    ]);
     return { steps, output, halted: false, limited: true };
   }
   return { steps, output, halted: false, limited: false };

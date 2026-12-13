@@ -13,7 +13,7 @@ import {
   type AttributeOrder,
   type InstanceStatus,
 } from '../compiler/attribute';
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { Tx } from '../i18n/jsx';
 import '../styles-grammar.css';
 import '../styles-attribute.css';
@@ -303,8 +303,10 @@ export function AttributeView({ analysis, step }: { analysis: AttributeAnalysis;
           {renderNode(analysis.root)}
         </ul>
         <p className="g-legend">
-          {T('↑ 综合属性，↓ 继承属性；? 还没算，✕ 出错，— 算不出来。粗框是这一步算的属性，虚线框是它要读的属性。')}
-          {order === 'reduce' && T('淡色的节点还没被解析出来。')}
+          {sentences([
+            T('↑ 综合属性，↓ 继承属性；? 还没算，✕ 出错，— 算不出来。粗框是这一步算的属性，虚线框是它要读的属性。'),
+            order === 'reduce' && T('淡色的节点还没被解析出来。'),
+          ])}
         </p>
       </section>
       {final && (

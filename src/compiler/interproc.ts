@@ -1,4 +1,4 @@
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { compileFunctions, MAIN_FUNCTION, type CallProgram } from './functions';
 import { executeFunctions, MAX_CALL_DEPTH, MAX_CALL_STEPS } from './functions-vm';
 import { analyzeConstants, joinFact, sameFact, factText, type Fact } from './dataflow';
@@ -634,7 +634,12 @@ export function analyzeInterprocedural(program: CallProgram): InterprocAnalysis 
   const unreachableText = graph.functions.length > graph.reachable.length
     ? T('从 main 到不了：{#0}。', graph.functions.filter((name) => !graph.reachable.includes(name)).join(T('、')))
     : '';
-  push({ kind: 'graph', message: T('调用图：{#0} 条调用边，{#1} 个调用点。{#2}{#3}按强连通分量自底向上，先总结被调函数，再总结调用者。', graph.edges.length, graph.sites.length, recursiveText, unreachableText) });
+  push({ kind: 'graph', message: sentences([
+    T('调用图：{#0} 条调用边，{#1} 个调用点。', graph.edges.length, graph.sites.length),
+    recursiveText,
+    unreachableText,
+    T('按强连通分量自底向上，先总结被调函数，再总结调用者。'),
+  ]) });
   for (const name of graph.sccs.flat()) {
     const summary = summaries[name];
     push({ kind: 'summary', fn: name, message: summary.pure

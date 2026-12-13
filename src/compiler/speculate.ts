@@ -1,4 +1,4 @@
-import { LOCALE, T } from '../i18n';
+import { sentences, T } from '../i18n';
 import { compileFunctions, MAIN_FUNCTION, type CallFunction, type CallInstruction, type CallProgram } from './functions';
 import { MAX_CALL_DEPTH } from './functions-vm';
 import { evaluateBinary } from './operations';
@@ -173,7 +173,6 @@ export interface SpecAnalysis {
 }
 
 /** Chinese sentences follow each other directly; English and German need a space between them. */
-const sentences = (parts: string[]) => parts.join(LOCALE === 'zh' ? '' : ' ');
 
 /* ------------------------------------------------------------ the setting */
 
