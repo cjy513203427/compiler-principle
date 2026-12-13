@@ -42,6 +42,7 @@ const picks: Record<Stage, string[]> = {
   escape: ['Fixed point', 'Conservative', 'Stack frame', 'Register', 'Heap', 'Reference', 'Garbage collection (GC)', 'Inlining'],
   gengc: ['Garbage collection (GC)', 'Root', 'Heap', 'Tri-color marking', 'Stop-and-copy', 'Mark-compact', 'Safepoint'],
   speculate: ['Bytecode', 'Operand stack', 'Three-address code', 'Temporary', 'Conditional constant propagation', 'Dead code elimination', 'Inlining', 'Escape analysis'],
+  vectorize: ['Basic block', 'Register', 'True dependence (RAW)', 'Anti-dependence (WAR)', 'Output dependence (WAW)', 'Loop unrolling'],
   lalr: ['FIRST set', 'FOLLOW set', 'Conflict', 'Reduce', 'Rightmost derivation', 'Item', 'Simple LR(1)', 'Ambiguity'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],

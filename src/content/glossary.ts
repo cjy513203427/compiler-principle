@@ -304,4 +304,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'speculate', step: 3, term: T('守卫'), english: 'Guard', definition: T('推测编译的代码里检查推测是否成立的指令；不成立就触发逆优化。') },
   { lab: 'speculate', step: 4, term: T('逆优化'), english: 'Deoptimization', definition: T('推测落空时放弃编译代码，按帧状态恢复局部变量，回到解释器从对应的字节码接着执行。') },
   { lab: 'speculate', step: 5, term: T('帧状态'), english: 'Frame state', definition: T('编译器在守卫处记下的信息：回到哪条字节码，每个局部变量和操作数栈里的值从哪里取；逆优化时用它重建解释器的栈帧。') },
+  { lab: 'vectorize', step: 1, term: 'SIMD', english: 'SIMD (single instruction, multiple data)', definition: T('一条指令同时对一个宽寄存器里的好几个数做同样的运算，比如 AVX-512 的一条 add 加 16 对整数。') },
+  { lab: 'vectorize', step: 1, term: T('向量化'), english: 'Vectorization', definition: T('把一次算一个数的代码改写成用 SIMD 指令一次算好几个数；循环向量化把几轮合成一组一起算。') },
+  { lab: 'vectorize', step: 2, term: T('收尾循环'), english: 'Remainder loop (epilogue)', definition: T('循环按向量宽度分组以后，凑不满一组的最后几轮交给原来的标量循环执行。') },
+  { lab: 'vectorize', step: 3, term: T('依赖距离'), english: 'Dependence distance', definition: T('两次访问碰到同一个元素要隔的轮数；下标是 i 加常数时，就是两个常数之差。距离小于向量宽度的真依赖妨碍向量化。') },
+  { lab: 'vectorize', step: 6, term: T('归约'), english: 'Reduction', definition: T('用加法、乘法这类换了次序结果不变的运算把一串值合成一个，比如 s += a[i]；向量化时每条通道各算一个部分结果，最后再合起来。') },
+  { lab: 'vectorize', step: 7, term: T('别名分析'), english: 'Alias analysis', definition: T('判断两个名字（比如两个指针）会不会指向同一块内存；不知道时编译器只能当作可能重叠。') },
 ];

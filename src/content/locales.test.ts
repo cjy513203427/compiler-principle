@@ -94,6 +94,7 @@ async function labs() {
     gengc: (await import('../compiler/gengc')).analyzeGenGcSource,
     lalr: (await import('../compiler/lalr')).analyzeLalr,
     speculate: (await import('../compiler/speculate')).analyzeSpeculation,
+    vectorize: (await import('../compiler/vectorize')).analyzeVectorization,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -130,6 +131,7 @@ async function labs() {
     ['gengc', (await import('./gengc')).gengcPresets, own.gengc],
     ['lalr', (await import('./lalr')).lalrPresets, own.lalr],
     ['speculate', (await import('./speculate')).speculatePresets, own.speculate],
+    ['vectorize', (await import('./vectorize')).vectorizePresets, own.vectorize],
   ];
   return lists;
 }
@@ -164,6 +166,7 @@ const CONTENT = {
   gengc: () => import('./gengc'),
   lalr: () => import('./lalr'),
   speculate: () => import('./speculate'),
+  vectorize: () => import('./vectorize'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

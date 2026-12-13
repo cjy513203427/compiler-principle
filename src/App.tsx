@@ -76,6 +76,9 @@ import { LalrView } from './components/LalrView';
 import { analyzeSpeculation } from './compiler/speculate';
 import { GRAAL_FRAME_STATE_REFERENCE, V8_SPECULATION_REFERENCE, speculatePresets } from './content/speculate';
 import { SpeculateView } from './components/SpeculateView';
+import { analyzeVectorization } from './compiler/vectorize';
+import { AUTO_VECTORIZATION_REFERENCE, LLVM_VECTORIZERS_REFERENCE, vectorizePresets } from './content/vectorize';
+import { VectorizeView } from './components/VectorizeView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -155,13 +158,14 @@ const stageNames: Record<Stage, string> = {
   gengc: T('分代收集与增量收集'),
   lalr: T('LR(1) 与 LALR(1)'),
   speculate: T('推测优化与逆优化'),
+  vectorize: T('循环向量化'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -197,6 +201,11 @@ const inputCopy = {
     title: T('函数程序与编译的设置'), format: T('Mini C / 函数方言 + // jit 设置'), custom: T('自定义函数程序'), file: 'program.jit',
     field: T('函数程序与编译的设置'), run: T('解释并编译'), dirty: T('程序已修改。解释并编译后更新右侧结果。'),
     presets: speculatePresets,
+  },
+  vectorize: {
+    title: T('数组循环与向量宽度'), format: T('数组方言 + // simd 设置'), custom: T('自定义数组循环'), file: 'loops.simd',
+    field: T('数组循环与向量宽度'), run: T('分析并向量化'), dirty: T('程序已修改。分析并向量化后更新右侧结果。'),
+    presets: vectorizePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -403,7 +412,11 @@ export default function App() {
     () => (inputKind === 'speculate' ? analyzeSpeculation(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult;
+  const vectorizeResult = useMemo(
+    () => (inputKind === 'vectorize' ? analyzeVectorization(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -434,6 +447,7 @@ export default function App() {
     escape: { source: escapePresets[0].code, draft: escapePresets[0].code },
     gengc: { source: gengcPresets[0].code, draft: gengcPresets[0].code },
     speculate: { source: speculatePresets[0].code, draft: speculatePresets[0].code },
+    vectorize: { source: vectorizePresets[0].code, draft: vectorizePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1227,6 +1241,12 @@ export default function App() {
                           <p>{T('每行一个对象：名字 大小 -> 引用1, 引用2（大小 1–8 格，按声明顺序紧挨着放进堆）。root a, b 写出根；heap N 指定堆容量；request N 指定回收后要申请的连续空间。# 开头为注释。')}</p>
                           <p>{T('%% 下方是程序依次做的修改：drop x 去掉一个根，root x 新增一个根，link x -> y 新增引用，cut x -> y 删除引用。程序只能修改当前可达的对象。最多 24 个对象、24 个操作、1200 字符。')}</p>
                         </details>
+                      ) : inputKind === 'vectorize' ? (
+                        <details className="language-help">
+                          <summary>{T('数组循环怎么写？')}</summary>
+                          <p>{T('先声明：int a[16] = i * 2; 是 16 个元素的数组，初值是下标 i 的表达式，不写初值就是 0；int *p = a + 2; 是指向 a[2] 的指针，p[k] 就是 a[k + 2]；int s = 0; 是标量。然后写 for (i = 0; i < 16; i++) { … } 循环，循环里只有赋值语句，例如 a[i + 1] = b[i] * 3 + s; 或 s += a[i];，可用 + - * % 和括号，% 右边只能是正整数。')}</p>
+                          <p>{T('数组下标只能写成 i、i + 常数或 i - 常数，超出数组时在执行前就报错。第一行可以写 // simd width=4，宽度可选 2 / 4 / 8 / 16，不写就是 4。最多 8 个数组和指针、8 个标量、6 个循环，每个循环最多 12 条语句，数组最长 1024。')}</p>
+                        </details>
                       ) : inputKind === 'speculate' ? (
                         <details className="language-help">
                           <summary>{T('程序和编译的设置怎么写？')}</summary>
@@ -1320,7 +1340,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'speculate' ? (
+                        {inputKind === 'vectorize' ? (
+                          vectorizeResult?.ok && <VectorizeView key={source} analysis={vectorizeResult.analysis} step={currentStep} />
+                        ) : inputKind === 'speculate' ? (
                           speculateResult?.ok && <SpeculateView key={source} analysis={speculateResult.analysis} step={currentStep} />
                         ) : inputKind === 'gengc' ? (
                           gengcResult?.ok && <GenGcView key={source} analysis={gengcResult.analysis} step={currentStep} />
@@ -1808,7 +1830,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与指针别名分析、向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1872,6 +1894,9 @@ export default function App() {
                   <p>{T('第 37 个实验于 2026-12-12 从本地缓存重读原书第 15 讲“基于推理的优化”一节：JIT 编译还会根据运行时收集的统计信息做优化；atLeastTen 被调用上万次、只有 9 次小于 10 时只编译另一个分支，参数换成 i%10 时反过来，遇到推测以外的情况导致逆优化，IR 里的 FrameState 节点保存栈帧状态供逆优化使用；只用来输出调试信息的分支根本不用生成代码；去掉导致逃逸的分支以后可以继续做逃逸分析；“全生命周期”优化。原书图 9、图 10 的说明文字与正文正好相反，本页按正文。另核对 Benedikt Meurer 2017 年的《An Introduction to Speculative Optimization in V8》（Ignition 把类型反馈记进 Feedback Vector，TurboFan 按反馈插入检查，检查失败就逆优化回字节码；反馈只在格上往前走，以免反复优化、逆优化；函数再次变热时会重新优化）和 Graal 源码中 FrameState.java 的注释（帧状态记录某一点的局部变量、操作数栈和锁住的对象，可作为调试或逆优化信息；bci 是这个帧状态对应的字节码位置）。OpenJDK 维基返回 403，没有重试。冷热的比例阈值、推测失败过的地方不再推测、按条数对照和“漏掉常量”的反例，是本项目的做法。')}</p>
                   <a href={V8_SPECULATION_REFERENCE} target="_blank" rel="noreferrer">Benedikt Meurer · An Introduction to Speculative Optimization in V8 ↗</a>
                   <a href={GRAAL_FRAME_STATE_REFERENCE} target="_blank" rel="noreferrer">Graal · FrameState.java ↗</a>
+                  <p>{T('第 38 个实验于 2026-12-13 从本地缓存重读原书第 07 讲：“化零为整，向量计算”一节（很多 CPU 支持 SIMD 指令，一条指令计算多个数据；AVX-512 用 512 位寄存器，一条 add 能把 16 个整数加到另外 16 个整数上；16 万个整数相加时每次读 16 个、循环 1 万次，最后把 16 个数相加；超字级并行把基本块里的多个变量组成向量），循环优化里的循环向量化（在循环展开的基础上把多次计算合成一个向量计算），以及依赖分析与别名分析（指针可能让同一个地址有多个名字，编译器要知道是不是别名才能决定能否优化）。另核对 LLVM 文档《Auto-Vectorization in LLVM》（2026-12-13 版：不能确定两个数组不重叠时插入运行时检查，重叠就执行标量版本；归约变量变成向量，循环结束时把各元素合起来，浮点数归约需要允许重排的编译选项；轮数未知或不是宽度的倍数时保留标量循环执行最后几轮；SLP 向量化器把相似的独立指令合成向量指令）和 Wikipedia 的 Automatic vectorization 条目（依赖图只需保留距离不超过向量长度的依赖；a[i] = a[i] + a[i + 1] 先取右边再存，可以向量化；按向量长度分段；运行时检查放在循环前，剩下的轮数由普通循环执行）。按依赖距离判断宽度、调换语句顺序、只数条数的对照和“不检查依赖”的反例，是本项目的做法。')}</p>
+                  <a href={LLVM_VECTORIZERS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Auto-Vectorization in LLVM ↗</a>
+                  <a href={AUTO_VECTORIZATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Automatic vectorization ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2111,6 +2136,8 @@ function Home({
                               ? T('向前看 / 规范 LR(1) / 合并状态 / 报错前的规约')
                               : item.id === 'speculate'
                               ? T('剖析 / 守卫 / 帧状态 / 逆优化 / 重新编译')
+                              : item.id === 'vectorize'
+                              ? T('依赖距离 / 调换顺序 / 归约 / 别名 / 收尾循环')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2304,7 +2331,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
+            lesson.id === 'vectorize'
+              ? '2026-12-13'
+              : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
               : lesson.id === 'escape'
               ? '2026-12-11'
@@ -2460,6 +2489,13 @@ function Reading({
             <small>{T('概念来源：2026-12-12 从本地缓存重读原书第 15 讲“基于推理的优化”一节（JIT 根据运行时收集的统计信息做优化，atLeastTen 只编译常走的分支，遇到另一种情况导致逆优化，IR 里的 FrameState 节点保存栈帧状态；只输出调试信息的分支不用生成代码；去掉导致逃逸的分支带来新的优化机会；“全生命周期”优化）和内联一节的多态内联。另核对 Benedikt Meurer 的《An Introduction to Speculative Optimization in V8》（解释器把反馈记进 Feedback Vector，TurboFan 按反馈插入检查，检查失败就逆优化回字节码，反馈只往前变以免反复逆优化）和 Graal 的 FrameState.java（帧状态记录局部变量、操作数栈和锁住的对象，可用于逆优化）。按次数比例决定冷的一边、推测失败过的地方不再推测、只数条数的对照和“漏掉常量”的反例，是本项目的做法。')}</small>
             <a href={V8_SPECULATION_REFERENCE} target="_blank" rel="noreferrer">Benedikt Meurer · Speculative Optimization in V8 ↗</a>
             <a href={GRAAL_FRAME_STATE_REFERENCE} target="_blank" rel="noreferrer">Graal · FrameState.java ↗</a>
+          </>
+        )}
+        {lesson.id === 'vectorize' && (
+          <>
+            <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 07 讲（“化零为整，向量计算”：SIMD 指令在一条指令里计算多个数据，AVX-512 的一条 add 把 16 个整数加到另外 16 个上，16 万个整数相加改成每次读 16 个、循环 1 万次、最后把 16 个数相加；超字级并行与循环向量化；循环向量化建立在循环展开的基础上；依赖分析与别名分析）。另核对 LLVM 的《Auto-Vectorization in LLVM》（运行时检查数组是否重叠，重叠就执行标量版本；加法、乘法等归约在循环结束时把各通道合起来；轮数不是宽度的倍数时用标量循环执行剩下几轮；SLP 向量化器合并相似的独立指令）和 Wikipedia 的 Automatic vectorization（距离不超过向量长度的依赖才需要留在依赖图里，a[i] = a[i] + a[i + 1] 先读后写可以向量化，向后的依赖可以通过调整语句顺序变成向前的）。只数条数的对照、“不检查依赖”的反例和数组方言，是本项目的做法。')}</small>
+            <a href={LLVM_VECTORIZERS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Auto-Vectorization in LLVM ↗</a>
+            <a href={AUTO_VECTORIZATION_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Automatic vectorization ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

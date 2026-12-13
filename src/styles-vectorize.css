@@ -1,0 +1,8 @@
+/* Scalar and vector code side by side; one column on a phone. */
+.vectorize-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 12px 0; }
+.vectorize-columns > * { min-width: 0; }
+.vectorize-rows .code-row code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vectorize-rows .code-row > b { white-space: normal; text-align: right; }
+.vectorize-section { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: #6f6150; }
+.vectorize-values { margin: 0; overflow-wrap: anywhere; }
+.vectorize-values code { white-space: normal; }

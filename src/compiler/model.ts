@@ -35,7 +35,8 @@ export type Stage =
   | 'escape'
   | 'gengc'
   | 'lalr'
-  | 'speculate';
+  | 'speculate'
+  | 'vectorize';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

@@ -39,6 +39,7 @@ const LABS = [
   'gengc',
   'lalr',
   'speculate',
+  'vectorize',
 ];
 const NAMES = {
   en: {

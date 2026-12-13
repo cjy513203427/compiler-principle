@@ -33,9 +33,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'backend',
     title: T('优化、后端与运行时'),
     description: T(
-      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，分代收集与增量收集又怎样缩短收集时的停顿；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边，推测落空时再退回解释器。',
+      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，把互不影响的几轮循环合成一组、用一条向量指令一起算，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，分代收集与增量收集又怎样缩短收集时的停顿；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边，推测落空时再退回解释器。',
     ),
-    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'codegen', 'tailcall', 'gc', 'escape', 'gengc', 'speculate'],
+    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'vectorize', 'codegen', 'tailcall', 'gc', 'escape', 'gengc', 'speculate'],
   },
 ];
 
@@ -78,4 +78,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   gengc: { before: ['gc', 'escape'], after: ['codegen', 'activation'] },
   lalr: { before: ['lr', 'grammar'], after: ['contextfree', 'attribute'] },
   speculate: { before: ['functions', 'interproc', 'dataflow'], after: ['escape', 'codegen', 'vm'] },
+  vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['codegen', 'machines', 'regalloc'] },
 };

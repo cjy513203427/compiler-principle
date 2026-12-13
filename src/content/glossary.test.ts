@@ -10,6 +10,7 @@ import { analyzeEscapeSource } from '../compiler/escape';
 import { analyzeGenGcSource } from '../compiler/gengc';
 import { analyzeLalr } from '../compiler/lalr';
 import { analyzeSpeculation } from '../compiler/speculate';
+import { analyzeVectorization } from '../compiler/vectorize';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -25,6 +26,7 @@ import { escapePresets } from './escape';
 import { gengcPresets } from './gengc';
 import { lalrPresets } from './lalr';
 import { speculatePresets } from './speculate';
+import { vectorizePresets } from './vectorize';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -92,6 +94,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['gengc', gengcPresets, analyzeGenGcSource],
   ['lalr', lalrPresets, analyzeLalr],
   ['speculate', speculatePresets, analyzeSpeculation],
+  ['vectorize', vectorizePresets, analyzeVectorization],
 ];
 
 /**
@@ -161,6 +164,7 @@ const panelFiles: Record<string, string> = {
   'GenGcView.tsx': 'gengc',
   'LalrView.tsx': 'lalr',
   'SpeculateView.tsx': 'speculate',
+  'VectorizeView.tsx': 'vectorize',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -235,6 +239,7 @@ describe('glossary', () => {
     'gc 分代收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
     'gc 增量收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
+    'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
