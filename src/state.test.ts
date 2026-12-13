@@ -29,6 +29,7 @@ import { vectorizePresets } from './content/vectorize';
 import { boundsPresets } from './content/bounds';
 import { backtrackPresets } from './content/backtrack';
 import { closurePresets } from './content/closure';
+import { typeInferPresets } from './content/typeinfer';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -295,4 +296,14 @@ it('opens the closure lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=closure&code=' + 'a'.repeat(2001)).source).toBe(closurePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { closure: '自由变量' }, completed: ['closure'] }))
     .toEqual({ version: 1, notes: { closure: '自由变量' }, completed: ['closure'] });
+});
+
+it('opens the type inference lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=typeinfer')).toMatchObject({ route: 'typeinfer', source: typeInferPresets[0].code });
+  for (const preset of typeInferPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'typeinfer', typeInferPresets[4].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'typeinfer', source: typeInferPresets[4].code, step: 5 });
+  expect(readUrl('?lab=typeinfer&code=' + 'a'.repeat(2001)).source).toBe(typeInferPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { typeinfer: '类型变量' }, completed: ['typeinfer'] }))
+    .toEqual({ version: 1, notes: { typeinfer: '类型变量' }, completed: ['typeinfer'] });
 });

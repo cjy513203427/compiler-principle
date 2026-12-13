@@ -532,6 +532,15 @@ interface RefFn {
   fn: number;
   env: RefScope;
 }
+/** What the reference interpreter reports to an observer; values are as the program sees them. */
+export type ReferenceEvent =
+  | { kind: 'bind'; var: number; value: unknown; line: number }
+  | { kind: 'read'; var: number; value: unknown; line: number }
+  | { kind: 'return'; fn: number; value: unknown; line: number }
+  /** A check the interpreter makes on a value's kind: operands, a condition, a callee, a printed value. */
+  | { kind: 'check'; line: number };
+/** The function a value is a closure of, or null for an integer or a truth value. */
+export const functionOf = (value: unknown): number | null => (isFn(value) ? (value as RefFn).fn : null);
 export interface ReferenceRun {
   output: string[];
   stop: RunStop;
@@ -542,8 +551,8 @@ export interface ReferenceRun {
 }
 
 /** Every declaration makes a fresh cell, closures keep the scope they were made in, names are looked up by walking scopes. */
-export function runReference(program: ClosureProgram): ReferenceRun {
-  const { functions, useOf, vars } = program;
+export function runReference(program: ClosureProgram, observe?: (event: ReferenceEvent) => void): ReferenceRun {
+  const { functions, useOf, vars, declOf, info } = program;
   const output: string[] = [];
   const violations: string[] = [];
   let steps = 0;
@@ -584,18 +593,24 @@ export function runReference(program: ClosureProgram): ReferenceRun {
       case 'name': {
         const cell = find(ctx.scope, e.name);
         check(e.id, cell, ctx.activation, ctx.fn);
+        observe?.({ kind: 'read', var: useOf.get(e.id)!.var, value: cell.value, line });
         return cell.value;
       }
-      case 'neg':
-        return binary('-', 0, evaluate(e.operand, ctx), Object.is, line);
+      case 'neg': {
+        const operand = evaluate(e.operand, ctx);
+        observe?.({ kind: 'check', line });
+        return binary('-', 0, operand, Object.is, line);
+      }
       case 'binary': {
         const left = evaluate(e.left, ctx);
         const right = evaluate(e.right, ctx);
+        if (e.operator !== '==' && e.operator !== '!=') observe?.({ kind: 'check', line });
         return binary(e.operator, left, right, Object.is, line);
       }
       case 'call': {
         const callee = evaluate(e.callee, ctx);
         const args = e.args.map((arg) => evaluate(arg, ctx));
+        observe?.({ kind: 'check', line });
         if (!isFn(callee)) throw callError(program, undefined, args.length, line);
         const target = callee as RefFn;
         const g = functions[target.fn];
@@ -605,12 +620,16 @@ export function runReference(program: ClosureProgram): ReferenceRun {
         depth++;
         const activation = ++activations;
         const scope: RefScope = { cells: new Map(), parent: target.env };
-        g.params.forEach((p, i) => scope.cells.set(p.name, { value: args[i], activation }));
+        g.params.forEach((p, i) => {
+          scope.cells.set(p.name, { value: args[i], activation });
+          observe?.({ kind: 'bind', var: info[g.id].params[i], value: args[i], line });
+        });
         try {
           list(g.body, { scope, activation, fn: g.id });
         } catch (signal) {
           if (signal instanceof Return) {
             depth--;
+            observe?.({ kind: 'return', fn: g.id, value: signal.value, line });
             return signal.value;
           }
           throw signal;
@@ -627,12 +646,16 @@ export function runReference(program: ClosureProgram): ReferenceRun {
     if (++steps > CLOSURE_LIMITS.steps) throw limitHalt('steps');
     const line = program.lineAt(s.start);
     switch (s.kind) {
-      case 'var':
-        ctx.scope.cells.set(s.name, { value: evaluate(s.value, ctx), activation: ctx.activation });
+      case 'var': {
+        const value = evaluate(s.value, ctx);
+        ctx.scope.cells.set(s.name, { value, activation: ctx.activation });
+        observe?.({ kind: 'bind', var: declOf.get(s.id)!, value, line });
         return;
+      }
       case 'func': {
         const value: RefFn = { kind: 'fn', fn: s.fn, env: ctx.scope };
         ctx.scope.cells.set(functions[s.fn].name, { value, activation: ctx.activation });
+        observe?.({ kind: 'bind', var: declOf.get(s.id)!, value, line });
         return;
       }
       case 'assign': {
@@ -640,10 +663,12 @@ export function runReference(program: ClosureProgram): ReferenceRun {
         const cell = find(ctx.scope, s.name);
         check(s.id, cell, ctx.activation, ctx.fn);
         cell.value = value;
+        observe?.({ kind: 'bind', var: useOf.get(s.id)!.var, value, line });
         return;
       }
       case 'print': {
         const value = evaluate(s.value, ctx);
+        observe?.({ kind: 'check', line });
         if (isFn(value)) throw printError(line);
         if (output.length === CLOSURE_LIMITS.output) throw limitHalt('output');
         output.push(String(value));
@@ -656,6 +681,7 @@ export function runReference(program: ClosureProgram): ReferenceRun {
         return;
       case 'if': {
         const condition = evaluate(s.condition, ctx);
+        observe?.({ kind: 'check', line });
         if (typeof condition !== 'boolean') throw conditionError(line);
         if (condition) list(s.then, inner(ctx));
         else if (s.otherwise) list(s.otherwise, inner(ctx));
@@ -664,6 +690,7 @@ export function runReference(program: ClosureProgram): ReferenceRun {
       case 'while':
         for (;;) {
           const condition = evaluate(s.condition, ctx);
+          observe?.({ kind: 'check', line });
           if (typeof condition !== 'boolean') throw conditionError(line);
           if (!condition) return;
           list(s.body, inner(ctx));

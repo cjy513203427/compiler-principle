@@ -43,6 +43,7 @@ const LABS = [
   'bounds',
   'backtrack',
   'closure',
+  'typeinfer',
 ];
 const NAMES = {
   en: {

@@ -1,0 +1,19 @@
+/* Lab 42: types that change at this step, generalized names, the four ways of inferring. */
+.ti-type { white-space: normal; overflow-wrap: anywhere; }
+.ti-mark { margin-left: 8px; color: var(--green); font-weight: 600; }
+.typeinfer-view tr.ti-changed,
+.typeinfer-view tr.ti-poly { background: var(--lime); }
+.typeinfer-view tr.ti-missed td:nth-child(3) { color: #b42318; font-weight: 700; }
+.ti-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.ti-pairs dt { color: var(--muted); }
+.ti-pairs dd { margin: 0; min-width: 0; }
+.ti-error { border-color: #f0b3ad; }
+.ti-error-text { color: #b42318; }
+.ti-violations { margin: 6px 0; padding-left: 18px; }
+.typeinfer-view .loopopt-equivalence h4 { margin-top: 14px; }
+.ti-code .code-row code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.ti-code .code-row.current { background: var(--lime); }
+@media (max-width: 520px) {
+  .ti-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .ti-pairs dd { margin-bottom: 6px; }
+}

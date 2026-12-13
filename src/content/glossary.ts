@@ -321,4 +321,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'closure', step: 3, term: T('自由变量'), english: 'Free variable', definition: T('在本函数外面定义、却被本函数的代码用到的变量；外层函数返回以后，闭包还要用它们。') },
   { lab: 'closure', step: 5, term: T('按值捕获'), english: 'Capture by value', definition: T('创建闭包时把自由变量的值拷贝一份放进闭包；只适合声明以后不再被赋值的变量。') },
   { lab: 'closure', step: 6, term: T('装箱'), english: 'Boxing', definition: T('把变量放进堆上的一个小格子，栈帧和闭包里都只放指向它的引用，谁改了大家都看得到；本页给被捕获、又会被赋值的变量装箱。') },
+  { lab: 'typeinfer', step: 1, term: T('类型推断'), english: 'Type inference', definition: T('不写类型，编译器从声明右边的值和名字的用法算出每个名字的类型；本页用 Hindley–Milner 推断，算出最一般的类型。') },
+  { lab: 'typeinfer', step: 2, term: T('类型变量'), english: 'Type variable', definition: T("还不知道的类型先用的占位名字，本页写作 'a、'b；各处的用法会把它定下来。") },
+  { lab: 'typeinfer', step: 4, term: T('出现检查'), english: 'Occurs check', definition: T('让类型变量等于一个类型之前，先看这个类型里面有没有这个类型变量；有就报错，否则类型会无穷无尽地套下去。') },
+  { lab: 'typeinfer', step: 5, term: T('泛化'), english: 'Generalization', definition: T('函数推断完以后，把外面的名字的类型里都没有的类型变量换成任意类型，记作 ∀；本页只泛化 func，不泛化形参和 var。') },
+  { lab: 'typeinfer', step: 5, term: T('实例化'), english: 'Instantiation', definition: T('每用到一次泛化过的名字，都把 ∀ 后面的类型变量换成新的类型变量，各处用法互不影响。') },
 ];

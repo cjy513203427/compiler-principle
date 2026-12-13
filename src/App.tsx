@@ -88,6 +88,9 @@ import { BacktrackView } from './components/BacktrackView';
 import { analyzeClosures } from './compiler/closure';
 import { CLOSURE_REFERENCE, FUNARG_REFERENCE, GO_CAPTURE_REFERENCE, UPVALUE_REFERENCE, closurePresets } from './content/closure';
 import { ClosureView } from './components/ClosureView';
+import { analyzeTypeInference } from './compiler/typeinfer';
+import { HM_REFERENCE, OCAML_POLY_REFERENCE, OCCURS_REFERENCE, typeInferPresets } from './content/typeinfer';
+import { TypeInferView } from './components/TypeInferView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -171,13 +174,14 @@ const stageNames: Record<Stage, string> = {
   bounds: T('边界检查消除'),
   backtrack: T('回溯与左公因子'),
   closure: T('闭包与自由变量'),
+  typeinfer: T('类型推断'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -233,6 +237,11 @@ const inputCopy = {
     title: T('闭包程序'), format: T('闭包方言'), custom: T('自定义闭包程序'), file: 'closures.fn',
     field: T('闭包程序代码'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
     presets: closurePresets,
+  },
+  typeinfer: {
+    title: T('不写类型的程序'), format: T('闭包方言'), custom: T('自定义程序'), file: 'infer.fn',
+    field: T('程序代码'), run: T('推断并运行'), dirty: T('程序已修改。推断并运行后更新右侧结果。'),
+    presets: typeInferPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -455,7 +464,11 @@ export default function App() {
     () => (inputKind === 'closure' ? analyzeClosures(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult;
+  const typeInferResult = useMemo(
+    () => (inputKind === 'typeinfer' ? analyzeTypeInference(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -490,6 +503,7 @@ export default function App() {
     bounds: { source: boundsPresets[0].code, draft: boundsPresets[0].code },
     backtrack: { source: backtrackPresets[0].code, draft: backtrackPresets[0].code },
     closure: { source: closurePresets[0].code, draft: closurePresets[0].code },
+    typeinfer: { source: typeInferPresets[0].code, draft: typeInferPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1313,6 +1327,12 @@ export default function App() {
                           <p>{T('先写类：class Point { int x; int y; }，只有字段，字段类型是 int、bool 或类名，不写初值。new Point(1, 2) 按字段顺序给出全部初值，p.x 读字段，p.x = 3; 写字段。变量、形参和返回值的类型也可以是类名，对象引用可以是 null，但不能用 == 比较。')}</p>
                           <p>{T('最外层写类、全局变量和函数，全局变量的初值只能是常数，对象引用只能是 null；程序从 int main() 开始执行。函数体支持 if / else、while、print、return 和块作用域，每条路径都要 return。最多 8 个类、每类 6 个字段、32 处 new、16 个函数；每个版本最多执行 20000 条语句、创建 5000 个对象、调用 64 层。')}</p>
                         </details>
+                      ) : inputKind === 'typeinfer' ? (
+                        <details className="language-help">
+                          <summary>{T('不写类型的程序怎么写？')}</summary>
+                          <p>{T('写法和实验 41 的闭包方言一样：var x = 1; 声明变量，x = x + 1; 赋值，func add(a, b) { return a + b; } 声明函数；函数可以写在函数里，也可以当值传递、返回和存进变量。不写任何类型，值只有整数、true / false 和函数。')}</p>
+                          <p>{T('类型由本页推断，有 int、bool 和函数类型，比如 (int, int) → bool。推断不出来或者对不上时，右侧显示第一个类型错误，程序照样交给参考解释器执行，用来对照。名字要先声明后使用，不能和外面看得到的名字同名，函数名不能被赋值，每条路径都要 return。最多 16 个函数、套 4 层；推断最多 200000 步，执行最多 20000 条语句、调用 64 层、输出 60 行。')}</p>
+                        </details>
                       ) : inputKind === 'closure' ? (
                         <details className="language-help">
                           <summary>{T('闭包方言怎么写？')}</summary>
@@ -1394,7 +1414,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'closure' ? (
+                        {inputKind === 'typeinfer' ? (
+                          typeInferResult?.ok && <TypeInferView key={source} analysis={typeInferResult.analysis} step={currentStep} />
+                        ) : inputKind === 'closure' ? (
                           closureResult?.ok && <ClosureView key={source} analysis={closureResult.analysis} step={currentStep} />
                         ) : inputKind === 'backtrack' ? (
                           backtrackResult?.ok && <BacktrackView key={source} analysis={backtrackResult.analysis} step={currentStep} />
@@ -1890,7 +1912,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、闭包与自由变量、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1969,6 +1991,10 @@ export default function App() {
                   <a href={CLOSURE_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Closure (computer programming) ↗</a>
                   <a href={UPVALUE_REFERENCE} target="_blank" rel="noreferrer">Crafting Interpreters · Closures ↗</a>
                   <a href={GO_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Go · cmd/compile/internal/escape/escape.go ↗</a>
+                  <p>{T('第 42 个实验于 2026-12-13 从本地缓存重读原书第 04 讲的类型分析和处理：现代语言普遍增加了类型推断的能力；基于属性计算的方法可以做类型检查，也可以做类型推断，有些现代语言声明变量时可以不写类型，从声明语句的右边推断出来。不写类型也能推断出最一般的类型、形参只能是单态的、只量化上下文里没有约束的类型变量、实例化时换成新的类型变量、Algorithm J 用并查集记录类型变量、用出现检查防止递归类型、λx.(x x) 推断不出类型，按 Wikipedia 的 Hindley–Milner type system 核对；变量和含有它的结构合一时失败，按 Wikipedia 的 Occurs check 核对；弱类型变量和值限制，以及这条限制是保守的，按 OCaml 手册的 Polymorphism and its limitations 一章核对。')}</p>
+                  <a href={HM_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Hindley–Milner type system ↗</a>
+                  <a href={OCCURS_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Occurs check ↗</a>
+                  <a href={OCAML_POLY_REFERENCE} target="_blank" rel="noreferrer">OCaml · Polymorphism and its limitations ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2216,6 +2242,8 @@ function Home({
                               ? T('完整回溯 / 有序选择 / 白读的 Token / 提取左公因子 / 最远失败位置')
                               : item.id === 'closure'
                               ? T('引用消解 / 自由变量 / 按值捕获 / 装箱 / 拆掉的栈帧')
+                              : item.id === 'typeinfer'
+                              ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
                               ? T('三色标记 / 引用计数 / 碎片')
                               : item.id === 'schedule'
@@ -2409,7 +2437,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure'
+            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
@@ -2598,6 +2626,14 @@ function Reading({
             <a href={CLOSURE_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Closure (computer programming) ↗</a>
             <a href={UPVALUE_REFERENCE} target="_blank" rel="noreferrer">Crafting Interpreters · Closures ↗</a>
             <a href={GO_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Go · escape.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'typeinfer' && (
+          <>
+            <small>{T('概念来源：2026-12-13 从本地缓存重读原书第 04 讲（类型分析和处理：现代语言普遍增加了类型推断的能力；属性计算既能做类型检查，也能做类型推断，变量的类型可以从声明语句的右边推断出来）；补充核对 Wikipedia 的 Hindley–Milner type system 与 Occurs check，以及 OCaml 手册里的值限制。四种做法的对照和执行时的核对是本项目的做法。')}</small>
+            <a href={HM_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Hindley–Milner type system ↗</a>
+            <a href={OCCURS_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Occurs check ↗</a>
+            <a href={OCAML_POLY_REFERENCE} target="_blank" rel="noreferrer">OCaml · Polymorphism and its limitations ↗</a>
           </>
         )}
         {lesson.id === 'machines' && (

@@ -25,9 +25,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'middle',
     title: T('程序表示与调用'),
     description: T(
-      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，然后让函数可以当值返回，看闭包怎样带上外层函数的变量、哪些变量要放到堆上，最后跨函数分析效果、传播常量与内联。',
+      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，然后让函数可以当值返回，看闭包怎样带上外层函数的变量、哪些变量要放到堆上，再一个类型都不写，看编译器怎样推断出每个名字的类型，最后跨函数分析效果、传播常量与内联。',
     ),
-    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'closure', 'interproc'],
+    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'closure', 'typeinfer', 'interproc'],
   },
   {
     id: 'backend',
@@ -64,7 +64,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   ssaopt: { before: ['ssa', 'outssa', 'dataflow'], after: ['regalloc', 'cse'] },
   codegen: { before: ['regalloc', 'schedule'], after: ['tailcall', 'functions', 'gc'] },
   interproc: { before: ['functions', 'dataflow'], after: ['tailcall', 'optimize', 'codegen'] },
-  attribute: { before: ['lr', 'semantic'], after: ['ir'] },
+  attribute: { before: ['lr', 'semantic'], after: ['ir', 'typeinfer'] },
   loopopt: { before: ['cse', 'dataflow'], after: ['flowopt', 'pre', 'regalloc', 'codegen'] },
   pre: { before: ['cse', 'ssa', 'outssa'], after: ['regalloc', 'ssaopt'] },
   contextfree: { before: ['lr', 'automata'], after: ['attribute', 'grammar'] },
@@ -81,5 +81,6 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['bounds', 'codegen', 'machines', 'regalloc'] },
   bounds: { before: ['loopopt', 'cse', 'vectorize'], after: ['speculate', 'codegen', 'flowopt'] },
   backtrack: { before: ['grammar', 'automata'], after: ['lr', 'contextfree'] },
-  closure: { before: ['activation', 'semantic'], after: ['escape', 'gc', 'interproc'] },
+  closure: { before: ['activation', 'semantic'], after: ['typeinfer', 'escape', 'gc', 'interproc'] },
+  typeinfer: { before: ['closure', 'semantic', 'attribute'], after: ['interproc', 'speculate'] },
 };

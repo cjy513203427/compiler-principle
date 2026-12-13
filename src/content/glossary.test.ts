@@ -14,6 +14,7 @@ import { analyzeVectorization } from '../compiler/vectorize';
 import { analyzeBounds } from '../compiler/bounds';
 import { analyzeBacktrack } from '../compiler/backtrack';
 import { analyzeClosures } from '../compiler/closure';
+import { analyzeTypeInference } from '../compiler/typeinfer';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -33,6 +34,7 @@ import { vectorizePresets } from './vectorize';
 import { boundsPresets } from './bounds';
 import { backtrackPresets } from './backtrack';
 import { closurePresets } from './closure';
+import { typeInferPresets } from './typeinfer';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -104,6 +106,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['bounds', boundsPresets, analyzeBounds],
   ['backtrack', backtrackPresets, analyzeBacktrack],
   ['closure', closurePresets, analyzeClosures],
+  ['typeinfer', typeInferPresets, analyzeTypeInference],
 ];
 
 /**
@@ -177,6 +180,7 @@ const panelFiles: Record<string, string> = {
   'BoundsView.tsx': 'bounds',
   'BacktrackView.tsx': 'backtrack',
   'ClosureView.tsx': 'closure',
+  'TypeInferView.tsx': 'typeinfer',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
