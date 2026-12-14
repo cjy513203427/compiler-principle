@@ -331,4 +331,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'flowcheck', step: 3, term: T('执行不到的语句'), english: 'Unreachable statement', definition: T('前一条语句不能正常完成，所以永远走不到的语句，比如 return 后面紧跟的语句；Java 把它当作编译错误。') },
   { lab: 'flowcheck', step: 5, term: T('条件编译'), english: 'Conditional compilation', definition: T('用一个常量决定某段代码要不要起作用，改常量再编译就能打开或关掉；Java 的 if 不看常量条件判断可达，就是为了这样写不报错。') },
   { lab: 'flowcheck', step: 6, term: T('确定赋值'), english: 'Definite assignment', definition: T('从开头走到某处的每一条路径上都给变量赋过值；Java 要求读局部变量之前它必须确定赋值，两条路汇合时取交集。') },
+  { lab: 'refcount', step: 2, term: T('持有者'), english: 'Owner', definition: T('拿着一个对象的引用、在计数里算一份的地方：变量、字段、全局变量，或者表达式算到一半暂存的值。') },
+  { lab: 'refcount', step: 4, term: T('成对消去'), english: 'Retain/release pair elimination', definition: T('删掉对同一个值先 +1、后 −1 的一对加减；条件是中间没有任何可能让计数减少的操作。') },
+  { lab: 'refcount', step: 5, term: T('借用引用'), english: 'Borrowed reference', definition: T('指着对象却不算持有者的引用：别的持有者保证对象在这段时间里活着，所以不用加减计数。') },
+  { lab: 'refcount', step: 7, term: T('转交'), english: 'Move', definition: T('变量最后一次被读时，把它那一份计数直接交给新的持有者：不再 +1，变量清空。') },
+  { lab: 'refcount', step: 8, term: T('原子操作'), english: 'Atomic operation', definition: T('几个线程同时执行也不会互相打断的操作；可能被多个线程拿到的对象，计数要这样加减，代价比普通加减高。') },
 ];

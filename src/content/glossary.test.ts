@@ -16,6 +16,7 @@ import { analyzeBacktrack } from '../compiler/backtrack';
 import { analyzeClosures } from '../compiler/closure';
 import { analyzeTypeInference } from '../compiler/typeinfer';
 import { analyzeFlow } from '../compiler/flowcheck';
+import { analyzeRefcount } from '../compiler/refcount';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -37,6 +38,7 @@ import { backtrackPresets } from './backtrack';
 import { closurePresets } from './closure';
 import { typeInferPresets } from './typeinfer';
 import { flowCheckPresets } from './flowcheck';
+import { refcountPresets } from './refcount';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -110,6 +112,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['closure', closurePresets, analyzeClosures],
   ['typeinfer', typeInferPresets, analyzeTypeInference],
   ['flowcheck', flowCheckPresets, analyzeFlow],
+  ['refcount', refcountPresets, analyzeRefcount],
 ];
 
 /**
@@ -185,6 +188,7 @@ const panelFiles: Record<string, string> = {
   'ClosureView.tsx': 'closure',
   'TypeInferView.tsx': 'typeinfer',
   'FlowCheckView.tsx': 'flowcheck',
+  'RefcountView.tsx': 'refcount',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

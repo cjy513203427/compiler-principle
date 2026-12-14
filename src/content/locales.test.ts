@@ -100,6 +100,7 @@ async function labs() {
     closure: (await import('../compiler/closure')).analyzeClosures,
     typeinfer: (await import('../compiler/typeinfer')).analyzeTypeInference,
     flowcheck: (await import('../compiler/flowcheck')).analyzeFlow,
+    refcount: (await import('../compiler/refcount')).analyzeRefcount,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -142,6 +143,7 @@ async function labs() {
     ['closure', (await import('./closure')).closurePresets, own.closure],
     ['typeinfer', (await import('./typeinfer')).typeInferPresets, own.typeinfer],
     ['flowcheck', (await import('./flowcheck')).flowCheckPresets, own.flowcheck],
+    ['refcount', (await import('./refcount')).refcountPresets, own.refcount],
   ];
   return lists;
 }
@@ -182,6 +184,7 @@ const CONTENT = {
   closure: () => import('./closure'),
   typeinfer: () => import('./typeinfer'),
   flowcheck: () => import('./flowcheck'),
+  refcount: () => import('./refcount'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

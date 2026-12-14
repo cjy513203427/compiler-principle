@@ -94,6 +94,9 @@ import { TypeInferView } from './components/TypeInferView';
 import { analyzeFlow } from './compiler/flowcheck';
 import { GO_TERMINATING_REFERENCE, JLS_DA_REFERENCE, JLS_REACH_REFERENCE, flowCheckPresets } from './content/flowcheck';
 import { FlowCheckView } from './components/FlowCheckView';
+import { analyzeRefcount } from './compiler/refcount';
+import { CLANG_ARC_REFERENCE, LEAN_RC_REFERENCE, PYTHON_BORROW_REFERENCE, refcountPresets } from './content/refcount';
+import { RefcountView } from './components/RefcountView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -179,13 +182,14 @@ const stageNames: Record<Stage, string> = {
   closure: T('闭包与自由变量'),
   typeinfer: T('类型推断'),
   flowcheck: T('控制流检查'),
+  refcount: T('引用计数的插入与省略'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -251,6 +255,11 @@ const inputCopy = {
     title: T('控制流程序'), format: T('控制流方言'), custom: T('自定义程序'), file: 'flow.fn',
     field: T('程序代码'), run: T('检查并运行'), dirty: T('程序已修改。检查并运行后更新右侧结果。'),
     presets: flowCheckPresets,
+  },
+  refcount: {
+    title: T('对象程序'), format: T('Mini C / 对象方言'), custom: T('自定义对象程序'), file: 'refcount.mc',
+    field: T('对象程序代码'), run: T('插入加减并运行'), dirty: T('程序已修改。插入加减并运行后更新右侧结果。'),
+    presets: refcountPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -481,7 +490,11 @@ export default function App() {
     () => (inputKind === 'flowcheck' ? analyzeFlow(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult;
+  const refcountResult = useMemo(
+    () => (inputKind === 'refcount' ? analyzeRefcount(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -518,6 +531,7 @@ export default function App() {
     closure: { source: closurePresets[0].code, draft: closurePresets[0].code },
     typeinfer: { source: typeInferPresets[0].code, draft: typeInferPresets[0].code },
     flowcheck: { source: flowCheckPresets[0].code, draft: flowCheckPresets[0].code },
+    refcount: { source: refcountPresets[0].code, draft: refcountPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1335,11 +1349,14 @@ export default function App() {
                           <p>{T('程序用实验 34 的对象方言：class 只有字段，new Point(1, 2) 按字段顺序给出初值，p.x 读写字段，对象引用可以是 null；程序从 int main() 开始执行。每条路径都要 return。')}</p>
                           <p>{T('第一行可以写 // heap young=192 old=384 age=2 step=2：young 是新生代每一半的字节数（32–2048），old 是老年代的字节数（32–8192），age 是熬过几次新生代收集晋升（1–8），step 是增量收集每次申请对象时处理几个灰色对象（1–16）。不写的项用这些默认值。每种做法最多执行 20000 条语句、申请 5000 个对象。')}</p>
                         </details>
-                      ) : inputKind === 'escape' ? (
+                      ) : inputKind === 'escape' || inputKind === 'refcount' ? (
                         <details className="language-help">
                           <summary>{T('对象方言怎么写？')}</summary>
                           <p>{T('先写类：class Point { int x; int y; }，只有字段，字段类型是 int、bool 或类名，不写初值。new Point(1, 2) 按字段顺序给出全部初值，p.x 读字段，p.x = 3; 写字段。变量、形参和返回值的类型也可以是类名，对象引用可以是 null，但不能用 == 比较。')}</p>
                           <p>{T('最外层写类、全局变量和函数，全局变量的初值只能是常数，对象引用只能是 null；程序从 int main() 开始执行。函数体支持 if / else、while、print、return 和块作用域，每条路径都要 return。最多 8 个类、每类 6 个字段、32 处 new、16 个函数；每个版本最多执行 20000 条语句、创建 5000 个对象、调用 64 层。')}</p>
+                          {inputKind === 'refcount' && (
+                            <p>{T('右侧先按最朴素的规矩插入 +1 和 −1，再依次做成对消去、借用和最后一次使用时转交，另有一版故意不保护借出去的对象。每一版都带着真实的计数执行一遍：用到已经回收的对象就停下报错，main 返回后检查有没有泄漏。')}</p>
+                          )}
                         </details>
                       ) : inputKind === 'flowcheck' ? (
                         <details className="language-help">
@@ -1434,7 +1451,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'flowcheck' ? (
+                        {inputKind === 'refcount' ? (
+                          refcountResult?.ok && <RefcountView key={source} analysis={refcountResult.analysis} step={currentStep} />
+                        ) : inputKind === 'flowcheck' ? (
                           flowCheckResult?.ok && <FlowCheckView key={source} analysis={flowCheckResult.analysis} step={currentStep} />
                         ) : inputKind === 'typeinfer' ? (
                           typeInferResult?.ok && <TypeInferView key={source} analysis={typeInferResult.analysis} step={currentStep} />
@@ -1934,7 +1953,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集与引用计数）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2270,6 +2289,8 @@ function Home({
                               ? T('引用消解 / 自由变量 / 按值捕获 / 装箱 / 拆掉的栈帧')
                               : item.id === 'flowcheck'
                               ? T('能否正常完成 / 执行不到的语句 / 缺少 return / 确定赋值 / 和运行对照')
+                              : item.id === 'refcount'
+                              ? T('朴素插入 / 成对消去 / 借用 / 转交 / 加锁')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2465,7 +2486,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'flowcheck'
+            lesson.id === 'flowcheck' || lesson.id === 'refcount'
               ? '2026-12-14'
               : lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
@@ -2664,6 +2685,14 @@ function Reading({
             <a href={JLS_REACH_REFERENCE} target="_blank" rel="noreferrer">JLS · 14.22 Unreachable Statements ↗</a>
             <a href={JLS_DA_REFERENCE} target="_blank" rel="noreferrer">JLS · 16 Definite Assignment ↗</a>
             <a href={GO_TERMINATING_REFERENCE} target="_blank" rel="noreferrer">Go spec · Terminating statements ↗</a>
+          </>
+        )}
+        {lesson.id === 'refcount' && (
+          <>
+            <small>{T('概念来源：2026-12-14 从本地缓存重读原书第 32 讲（引用计数；Python 由解释器在执行字节码时增减 ob_refcnt；编译成机器码的语言要由编译器生成增减引用数的指令；多线程下改计数要加锁，可用逃逸分析让不逃逸或只是参数逃逸的对象不加锁；调用期间调用者引用着对象，可以省掉进入和退出函数时的增减）；补充核对 Clang 的 Objective-C ARC 规范（函数按 +0 传递对象、consumed 形参与返回已保留的值、可以去掉中间没有 release 的一对 retain / release）、Python dis 文档里 3.14 新增的 LOAD_FAST_BORROW，以及 Ullrich 与 de Moura 在 IFL 2019 的论文摘要（借用引用与自动推断借用标注）。五个版本的插入规则、执行时的核对和对照是本项目的做法。')}</small>
+            <a href={CLANG_ARC_REFERENCE} target="_blank" rel="noreferrer">Clang · Objective-C Automatic Reference Counting ↗</a>
+            <a href={PYTHON_BORROW_REFERENCE} target="_blank" rel="noreferrer">Python · dis: LOAD_FAST_BORROW ↗</a>
+            <a href={LEAN_RC_REFERENCE} target="_blank" rel="noreferrer">arXiv · Counting Immutable Beans ↗</a>
           </>
         )}
         {lesson.id === 'typeinfer' && (

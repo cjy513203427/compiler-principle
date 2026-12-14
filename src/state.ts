@@ -39,6 +39,7 @@ import { backtrackPresets } from './content/backtrack';
 import { closurePresets } from './content/closure';
 import { typeInferPresets } from './content/typeinfer';
 import { flowCheckPresets } from './content/flowcheck';
+import { refcountPresets } from './content/refcount';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -94,6 +95,8 @@ export function readUrl(search: string) {
         ? typeInferPresets[0].code
         : route === 'flowcheck'
         ? flowCheckPresets[0].code
+        : route === 'refcount'
+        ? refcountPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

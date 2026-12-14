@@ -28,15 +28,27 @@ const HELPERS: Record<string, string> = {
   setP: 'int setP(Node n, Point p) {\n  n.p = p;\n  return 0;\n}',
   peek: 'int peek(Node n) {\n  Node m = n.next;\n  if (m.v > 0) {\n    return m.v;\n  }\n  return n.v;\n}',
 };
+/**
+ * Extra helpers for lab 44 (reference counting): callees that clear the global or the field their
+ * argument came from, reassign a parameter, or return a local object. Only offered on request, so the
+ * programs of labs 34 and 35 stay exactly the same.
+ */
+const REFCOUNT_HELPERS: Record<string, string> = {
+  clearG: 'int clearG(Point p) {\n  gp = null;\n  return p.x + p.y;\n}',
+  clearN: 'int clearN(Node n, Point p) {\n  n.p = null;\n  return p.x;\n}',
+  swapP: 'Point swapP(Point p, Point q) {\n  p = q;\n  return p;\n}',
+  hop: 'int hop(Node n) {\n  int v = n.v;\n  n = n.next;\n  return v;\n}',
+  makeN: 'Node makeN(int a, Node t) {\n  Node m = new Node(a, t, null);\n  return m;\n}',
+};
 
-export function randomObjectProgram(seed: number): string {
+export function randomObjectProgram(seed: number, settings: { refcount?: boolean } = {}): string {
   const rand = mulberry32(seed);
   const int = (n: number) => Math.floor(rand() * n);
   const chance = (p: number) => rand() < p;
   const pick = <T,>(items: T[]): T => items[int(items.length)];
-  const names = Object.keys(HELPERS);
+  const names = settings.refcount ? [...Object.keys(HELPERS), ...Object.keys(REFCOUNT_HELPERS)] : Object.keys(HELPERS);
   const helpers = new Set<string>();
-  while (helpers.size < 5) helpers.add(pick(names));
+  while (helpers.size < (settings.refcount ? 6 : 5)) helpers.add(pick(names));
   const has = (name: string) => helpers.has(name);
   type Kind = 'int' | 'Point' | 'Node';
   const scopes: { name: string; kind: Kind }[][] = [[]];
@@ -63,6 +75,13 @@ export function randomObjectProgram(seed: number): string {
     if (nodes.length && has('link')) options.push(() => `link(${pick(nodes)}, ${pick(nodes)})`);
     if (points.length && has('ping')) options.push(() => `ping(${pick(points)}, ${int(4)})`);
     if (has('local')) options.push(() => `local(${int(5)})`);
+    if (has('clearG') && points.length) options.push(() => `clearG(${chance(0.6) ? 'gp' : pick(points)})`);
+    if (has('clearN') && nodes.length)
+      options.push(() => {
+        const n = pick(nodes);
+        return `clearN(${n}, ${n}.p)`;
+      });
+    if (has('hop') && nodes.length) options.push(() => `hop(${pick(nodes)})`);
     if (depth < 2) options.push(() => `${intExpr(depth + 1)} + ${intExpr(depth + 1)}`, () => `${intExpr(depth + 1)} * ${int(3)}`);
     return pick(options)();
   };
@@ -74,6 +93,7 @@ export function randomObjectProgram(seed: number): string {
     if (has('make')) options.push(() => `make(${int(5)})`);
     if (points.length) options.push(() => pick(points));
     if (points.length && has('same')) options.push(() => `same(${pick(points)})`);
+    if (has('swapP') && points.length) options.push(() => `swapP(${pick(points)}, ${pick(points)})`);
     if (nodes.length && has('firstP')) options.push(() => `firstP(${pick(nodes)})`);
     if (nodes.length) options.push(() => `${pick(nodes)}.p`);
     if (chance(0.15)) options.push(() => 'gp');
@@ -86,6 +106,7 @@ export function randomObjectProgram(seed: number): string {
     const point = points.length && chance(0.7) ? pick(points) : chance(0.5) ? 'null' : `new Point(${int(5)}, ${int(5)})`;
     const options: (() => string)[] = [() => `new Node(${intExpr(1)}, ${tail}, ${point})`, () => `new Node(${intExpr(1)}, ${tail}, ${point})`];
     if (nodes.length) options.push(() => pick(nodes));
+    if (has('makeN')) options.push(() => `makeN(${intExpr(1)}, ${nodes.length ? pick(nodes) : 'null'})`);
     if (chance(0.1)) options.push(() => 'gn');
     return pick(options)();
   };
@@ -153,7 +174,7 @@ export function randomObjectProgram(seed: number): string {
     'class Point {\n  int x;\n  int y;\n}',
     'class Node {\n  int v;\n  Node next;\n  Point p;\n}',
     'Point gp = null;\nNode gn = null;',
-    ...names.filter(has).map((name) => HELPERS[name]),
+    ...names.filter(has).map((name) => HELPERS[name] ?? REFCOUNT_HELPERS[name]),
     `int main() {\n${lines.join('\n')}\n  return 0;\n}`,
   ].join('\n');
 }

@@ -31,6 +31,7 @@ import { backtrackPresets } from './content/backtrack';
 import { closurePresets } from './content/closure';
 import { typeInferPresets } from './content/typeinfer';
 import { flowCheckPresets } from './content/flowcheck';
+import { refcountPresets } from './content/refcount';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -317,4 +318,14 @@ it('opens the control-flow check lab with its preset and a bounded program', () 
   expect(readUrl('?lab=flowcheck&code=' + 'a'.repeat(2001)).source).toBe(flowCheckPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { flowcheck: '确定赋值' }, completed: ['flowcheck'] }))
     .toEqual({ version: 1, notes: { flowcheck: '确定赋值' }, completed: ['flowcheck'] });
+});
+
+it('opens the reference counting lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=refcount')).toMatchObject({ route: 'refcount', source: refcountPresets[0].code });
+  for (const preset of refcountPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'refcount', refcountPresets[3].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'refcount', source: refcountPresets[3].code, step: 5 });
+  expect(readUrl('?lab=refcount&code=' + 'a'.repeat(2001)).source).toBe(refcountPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { refcount: '借用引用' }, completed: ['refcount'] }))
+    .toEqual({ version: 1, notes: { refcount: '借用引用' }, completed: ['refcount'] });
 });
