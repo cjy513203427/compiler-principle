@@ -1,0 +1,21 @@
+/* Lab 43: reachability, definitely assigned variables, errors and the four ways of checking. */
+.flowcheck-view tr.fc-changed { background: var(--lime); }
+.flowcheck-view tr.fc-bad td:nth-child(3),
+.flowcheck-view tr.fc-missed td:nth-child(3) { color: #b42318; font-weight: 700; }
+.fc-mark { margin-left: 8px; color: var(--green); font-weight: 600; }
+.fc-state.fc-no { color: #b42318; font-weight: 600; }
+.fc-state.fc-void { color: var(--muted); }
+.fc-reach { margin: 0 0 8px; }
+.fc-reach.fc-cut { color: var(--muted); }
+.fc-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.fc-pairs dt { color: var(--muted); }
+.fc-pairs dd { margin: 0; min-width: 0; }
+.fc-error { border-color: #f0b3ad; }
+.flowcheck-view .loopopt-card h4 { margin-top: 14px; }
+.fc-code .code-row code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.fc-code .code-row.current { background: var(--lime); }
+.fc-code .fc-note { color: #b42318; }
+@media (max-width: 520px) {
+  .fc-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .fc-pairs dd { margin-bottom: 6px; }
+}

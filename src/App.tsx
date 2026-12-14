@@ -91,6 +91,9 @@ import { ClosureView } from './components/ClosureView';
 import { analyzeTypeInference } from './compiler/typeinfer';
 import { HM_REFERENCE, OCAML_POLY_REFERENCE, OCCURS_REFERENCE, typeInferPresets } from './content/typeinfer';
 import { TypeInferView } from './components/TypeInferView';
+import { analyzeFlow } from './compiler/flowcheck';
+import { GO_TERMINATING_REFERENCE, JLS_DA_REFERENCE, JLS_REACH_REFERENCE, flowCheckPresets } from './content/flowcheck';
+import { FlowCheckView } from './components/FlowCheckView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -175,13 +178,14 @@ const stageNames: Record<Stage, string> = {
   backtrack: T('回溯与左公因子'),
   closure: T('闭包与自由变量'),
   typeinfer: T('类型推断'),
+  flowcheck: T('控制流检查'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -242,6 +246,11 @@ const inputCopy = {
     title: T('不写类型的程序'), format: T('闭包方言'), custom: T('自定义程序'), file: 'infer.fn',
     field: T('程序代码'), run: T('推断并运行'), dirty: T('程序已修改。推断并运行后更新右侧结果。'),
     presets: typeInferPresets,
+  },
+  flowcheck: {
+    title: T('控制流程序'), format: T('控制流方言'), custom: T('自定义程序'), file: 'flow.fn',
+    field: T('程序代码'), run: T('检查并运行'), dirty: T('程序已修改。检查并运行后更新右侧结果。'),
+    presets: flowCheckPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -468,7 +477,11 @@ export default function App() {
     () => (inputKind === 'typeinfer' ? analyzeTypeInference(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult;
+  const flowCheckResult = useMemo(
+    () => (inputKind === 'flowcheck' ? analyzeFlow(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -504,6 +517,7 @@ export default function App() {
     backtrack: { source: backtrackPresets[0].code, draft: backtrackPresets[0].code },
     closure: { source: closurePresets[0].code, draft: closurePresets[0].code },
     typeinfer: { source: typeInferPresets[0].code, draft: typeInferPresets[0].code },
+    flowcheck: { source: flowCheckPresets[0].code, draft: flowCheckPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1327,6 +1341,12 @@ export default function App() {
                           <p>{T('先写类：class Point { int x; int y; }，只有字段，字段类型是 int、bool 或类名，不写初值。new Point(1, 2) 按字段顺序给出全部初值，p.x 读字段，p.x = 3; 写字段。变量、形参和返回值的类型也可以是类名，对象引用可以是 null，但不能用 == 比较。')}</p>
                           <p>{T('最外层写类、全局变量和函数，全局变量的初值只能是常数，对象引用只能是 null；程序从 int main() 开始执行。函数体支持 if / else、while、print、return 和块作用域，每条路径都要 return。最多 8 个类、每类 6 个字段、32 处 new、16 个函数；每个版本最多执行 20000 条语句、创建 5000 个对象、调用 64 层。')}</p>
                         </details>
+                      ) : inputKind === 'flowcheck' ? (
+                        <details className="language-help">
+                          <summary>{T('控制流方言怎么写？')}</summary>
+                          <p>{T('最外层写函数和语句：func sign(n) { … } 定义函数，函数只能写在最外层，每个函数都要返回一个值；var x = 1; 声明变量并给值，var x; 只声明、先不给值，x = 2; 赋值。语句还有 print(…);、按名字调用函数、return、break、continue、if / else、while 和语句块，值只有整数和 true / false，没有 && 和 ||。')}</p>
+                          <p>{T('右侧先按 Java 的规则检查：执行不到的语句、缺少 return、读之前没赋值、break / continue / return 写错位置，都报错并接着检查；程序照样执行一遍，用来对照。函数看不到顶层的变量，名字要先声明后使用，不能和外面看得到的名字同名。最多 12 个函数；执行最多 20000 条语句、调用 64 层、输出 60 行。')}</p>
+                        </details>
                       ) : inputKind === 'typeinfer' ? (
                         <details className="language-help">
                           <summary>{T('不写类型的程序怎么写？')}</summary>
@@ -1414,7 +1434,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'typeinfer' ? (
+                        {inputKind === 'flowcheck' ? (
+                          flowCheckResult?.ok && <FlowCheckView key={source} analysis={flowCheckResult.analysis} step={currentStep} />
+                        ) : inputKind === 'typeinfer' ? (
                           typeInferResult?.ok && <TypeInferView key={source} analysis={typeInferResult.analysis} step={currentStep} />
                         ) : inputKind === 'closure' ? (
                           closureResult?.ok && <ClosureView key={source} analysis={closureResult.analysis} step={currentStep} />
@@ -1912,7 +1934,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -1995,6 +2017,10 @@ export default function App() {
                   <a href={HM_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Hindley–Milner type system ↗</a>
                   <a href={OCCURS_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Occurs check ↗</a>
                   <a href={OCAML_POLY_REFERENCE} target="_blank" rel="noreferrer">OCaml · Polymorphism and its limitations ↗</a>
+                  <p>{T('第 43 个实验于 2026-12-14 从本地缓存重读原书第 04 讲“上下文相关的分析”的场景 1，控制流检查：return、break 和 continue 等语句都与程序的控制流有关，必须符合控制流方面的规则；在 Java 里，返回值不是 void 时，退出函数体之前一定要执行一个 return 语句，要检查所有的控制流分支是否都以 return 结尾。能否正常完成、执行不到的语句是编译错误、while 认常量条件而 if 不认（为了条件编译），按 Java 语言规范第 14.22 节核对；有返回值的方法函数体能正常完成就报错，按第 8.4.7 节核对；读局部变量之前必须确定赋值、常量条件和 break 时的赋值状态、return 之后所有变量都算赋过值，按第 16 章核对；Go 的终止语句只认没写条件的 for，按 Go 规范的 Terminating statements 一节核对。')}</p>
+                  <a href={JLS_REACH_REFERENCE} target="_blank" rel="noreferrer">JLS SE 21 · 14.22 Unreachable Statements ↗</a>
+                  <a href={JLS_DA_REFERENCE} target="_blank" rel="noreferrer">JLS SE 21 · 16 Definite Assignment ↗</a>
+                  <a href={GO_TERMINATING_REFERENCE} target="_blank" rel="noreferrer">Go spec · Terminating statements ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2242,6 +2268,8 @@ function Home({
                               ? T('完整回溯 / 有序选择 / 白读的 Token / 提取左公因子 / 最远失败位置')
                               : item.id === 'closure'
                               ? T('引用消解 / 自由变量 / 按值捕获 / 装箱 / 拆掉的栈帧')
+                              : item.id === 'flowcheck'
+                              ? T('能否正常完成 / 执行不到的语句 / 缺少 return / 确定赋值 / 和运行对照')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2437,7 +2465,9 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
+            lesson.id === 'flowcheck'
+              ? '2026-12-14'
+              : lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
               ? '2026-12-12'
@@ -2626,6 +2656,14 @@ function Reading({
             <a href={CLOSURE_REFERENCE} target="_blank" rel="noreferrer">Wikipedia · Closure (computer programming) ↗</a>
             <a href={UPVALUE_REFERENCE} target="_blank" rel="noreferrer">Crafting Interpreters · Closures ↗</a>
             <a href={GO_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Go · escape.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'flowcheck' && (
+          <>
+            <small>{T('概念来源：2026-12-14 从本地缓存重读原书第 04 讲（场景 1：控制流检查。return、break 和 continue 必须符合控制流方面的规则，返回值不是 void 时要检查所有的控制流分支是否都以 return 结尾）；补充核对 Java 语言规范第 14.22 节、第 8.4.7 节与第 16 章，以及 Go 规范的终止语句。四种做法的对照和执行一遍的核对是本项目的做法。')}</small>
+            <a href={JLS_REACH_REFERENCE} target="_blank" rel="noreferrer">JLS · 14.22 Unreachable Statements ↗</a>
+            <a href={JLS_DA_REFERENCE} target="_blank" rel="noreferrer">JLS · 16 Definite Assignment ↗</a>
+            <a href={GO_TERMINATING_REFERENCE} target="_blank" rel="noreferrer">Go spec · Terminating statements ↗</a>
           </>
         )}
         {lesson.id === 'typeinfer' && (

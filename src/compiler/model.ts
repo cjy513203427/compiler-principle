@@ -40,7 +40,8 @@ export type Stage =
   | 'bounds'
   | 'backtrack'
   | 'closure'
-  | 'typeinfer';
+  | 'typeinfer'
+  | 'flowcheck';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

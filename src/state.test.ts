@@ -30,6 +30,7 @@ import { boundsPresets } from './content/bounds';
 import { backtrackPresets } from './content/backtrack';
 import { closurePresets } from './content/closure';
 import { typeInferPresets } from './content/typeinfer';
+import { flowCheckPresets } from './content/flowcheck';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -306,4 +307,14 @@ it('opens the type inference lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=typeinfer&code=' + 'a'.repeat(2001)).source).toBe(typeInferPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { typeinfer: '类型变量' }, completed: ['typeinfer'] }))
     .toEqual({ version: 1, notes: { typeinfer: '类型变量' }, completed: ['typeinfer'] });
+});
+
+it('opens the control-flow check lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=flowcheck')).toMatchObject({ route: 'flowcheck', source: flowCheckPresets[0].code });
+  for (const preset of flowCheckPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'flowcheck', flowCheckPresets[3].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'flowcheck', source: flowCheckPresets[3].code, step: 4 });
+  expect(readUrl('?lab=flowcheck&code=' + 'a'.repeat(2001)).source).toBe(flowCheckPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { flowcheck: '确定赋值' }, completed: ['flowcheck'] }))
+    .toEqual({ version: 1, notes: { flowcheck: '确定赋值' }, completed: ['flowcheck'] });
 });

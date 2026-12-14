@@ -44,6 +44,7 @@ const LABS = [
   'backtrack',
   'closure',
   'typeinfer',
+  'flowcheck',
 ];
 const NAMES = {
   en: {

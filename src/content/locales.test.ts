@@ -99,6 +99,7 @@ async function labs() {
     backtrack: (await import('../compiler/backtrack')).analyzeBacktrack,
     closure: (await import('../compiler/closure')).analyzeClosures,
     typeinfer: (await import('../compiler/typeinfer')).analyzeTypeInference,
+    flowcheck: (await import('../compiler/flowcheck')).analyzeFlow,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -140,6 +141,7 @@ async function labs() {
     ['backtrack', (await import('./backtrack')).backtrackPresets, own.backtrack],
     ['closure', (await import('./closure')).closurePresets, own.closure],
     ['typeinfer', (await import('./typeinfer')).typeInferPresets, own.typeinfer],
+    ['flowcheck', (await import('./flowcheck')).flowCheckPresets, own.flowcheck],
   ];
   return lists;
 }
@@ -179,6 +181,7 @@ const CONTENT = {
   backtrack: () => import('./backtrack'),
   closure: () => import('./closure'),
   typeinfer: () => import('./typeinfer'),
+  flowcheck: () => import('./flowcheck'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

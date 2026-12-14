@@ -47,6 +47,7 @@ const picks: Record<Stage, string[]> = {
   backtrack: ['Backtracking', 'Production', 'FIRST set', 'FOLLOW set', 'LL(1)', 'Conflict', 'Left recursion'],
   closure: ['Scope', 'Stack frame', 'Heap', 'Garbage collection (GC)', 'Static data area', 'Nested function', 'Access link', 'Escape analysis'],
   typeinfer: ['Semantic analysis', 'Type checking', 'Conservative', 'Parameter', 'Argument', 'Return value', 'Synthesized attribute'],
+  flowcheck: ['Semantic analysis', 'Statement', 'Control flow', 'Dataflow analysis', 'Return value'],
   lalr: ['FIRST set', 'FOLLOW set', 'Conflict', 'Reduce', 'Rightmost derivation', 'Item', 'Simple LR(1)', 'Ambiguity'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],

@@ -326,4 +326,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'typeinfer', step: 4, term: T('出现检查'), english: 'Occurs check', definition: T('让类型变量等于一个类型之前，先看这个类型里面有没有这个类型变量；有就报错，否则类型会无穷无尽地套下去。') },
   { lab: 'typeinfer', step: 5, term: T('泛化'), english: 'Generalization', definition: T('函数推断完以后，把外面的名字的类型里都没有的类型变量换成任意类型，记作 ∀；本页只泛化 func，不泛化形参和 var。') },
   { lab: 'typeinfer', step: 5, term: T('实例化'), english: 'Instantiation', definition: T('每用到一次泛化过的名字，都把 ∀ 后面的类型变量换成新的类型变量，各处用法互不影响。') },
+  { lab: 'flowcheck', step: 1, term: T('控制流检查'), english: 'Control-flow check', definition: T('语义分析的一部分：检查 return、break、continue 是否写在该写的地方，有返回值的函数是否每条路径都以 return 结束。') },
+  { lab: 'flowcheck', step: 2, term: T('正常完成'), english: 'Complete normally', definition: T('一条语句执行完以后接着往下走；return、break、continue 不能正常完成。Java 按语句的结构判断，不计算条件的值。') },
+  { lab: 'flowcheck', step: 3, term: T('执行不到的语句'), english: 'Unreachable statement', definition: T('前一条语句不能正常完成，所以永远走不到的语句，比如 return 后面紧跟的语句；Java 把它当作编译错误。') },
+  { lab: 'flowcheck', step: 5, term: T('条件编译'), english: 'Conditional compilation', definition: T('用一个常量决定某段代码要不要起作用，改常量再编译就能打开或关掉；Java 的 if 不看常量条件判断可达，就是为了这样写不报错。') },
+  { lab: 'flowcheck', step: 6, term: T('确定赋值'), english: 'Definite assignment', definition: T('从开头走到某处的每一条路径上都给变量赋过值；Java 要求读局部变量之前它必须确定赋值，两条路汇合时取交集。') },
 ];

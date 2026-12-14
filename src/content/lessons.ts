@@ -33,6 +33,7 @@ import { boundsLesson } from './bounds';
 import { backtrackLesson } from './backtrack';
 import { closureLesson } from './closure';
 import { typeInferLesson } from './typeinfer';
+import { flowCheckLesson } from './flowcheck';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -984,6 +985,7 @@ export const lessons: Lesson[] = [
   backtrackLesson,
   closureLesson,
   typeInferLesson,
+  flowCheckLesson,
 ];
 export const flowPresets = [
   {
