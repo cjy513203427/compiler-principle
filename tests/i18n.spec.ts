@@ -49,6 +49,7 @@ const LABS = [
   'safepoint',
   'devirt',
   'alias',
+  'burs',
 ];
 const NAMES = {
   en: {

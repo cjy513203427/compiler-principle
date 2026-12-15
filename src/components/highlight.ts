@@ -92,6 +92,8 @@ export function highlightLine(line: string, language: SnippetLanguage): Piece[] 
     case 'asm': {
       let first = true;
       return scan(line, [
+        // An ARM immediate such as #9 is a number; every other # starts a comment.
+        [/^#-?\d+\b/, 'number'],
         [/^[;#].*/, 'comment'],
         [/^\.?[A-Za-z_][\w.$]*:/, 'function'],
         [/^\.[A-Za-z_]\w*/, 'type'],
@@ -119,7 +121,7 @@ export function highlightLine(line: string, language: SnippetLanguage): Piece[] 
         [/^[\w./-]+\.(c|s|sh)\b/, 'string'],
       ]);
     case 'text':
-      // Slot names such as n#0 or fact@1.n#0 are identifiers, not comments.
-      return scan(line, [[/^[A-Za-z_][\w.@]*#\d+/, 'plain'], [/^#.*/, 'comment']]);
+      // Slot names such as n#0 or fact@1.n#0, and numbers such as #2 or #k, are not comments.
+      return scan(line, [[/^[A-Za-z_][\w.@]*#\d+/, 'plain'], [/^#(\d+|k)\b/, 'plain'], [/^#.*/, 'comment']]);
   }
 }

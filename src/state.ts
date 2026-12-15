@@ -43,6 +43,7 @@ import { refcountPresets } from './content/refcount';
 import { safepointPresets } from './content/safepoint';
 import { devirtPresets } from './content/devirt';
 import { aliasPresets } from './content/alias';
+import { bursPresets } from './content/burs';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -106,6 +107,8 @@ export function readUrl(search: string) {
         ? devirtPresets[0].code
         : route === 'alias'
         ? aliasPresets[0].code
+        : route === 'burs'
+        ? bursPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

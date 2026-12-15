@@ -1,0 +1,62 @@
+/* Lab 48: expression trees covered by numbered tiles, rule tables, minimal costs and the chosen instructions. */
+.bu-tree-scroll { overflow-x: auto; margin: 0 0 12px; padding: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: #fdfdfb; }
+.bu-tree-scroll:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.bu-tree { display: block; margin: 0 auto; }
+.bu-edge { stroke: #9aa69b; stroke-width: 1.3; stroke-dasharray: 4 3; }
+.bu-edge.bu-joined { stroke-width: 4; stroke-dasharray: none; }
+.bu-node rect { fill: #fff; stroke: #9aa69b; stroke-width: 1.3; }
+.bu-node text { font: 12px var(--mono); fill: #263b30; }
+.bu-node circle { fill: #263b30; }
+.bu-node .bu-badge { font: 700 10px var(--mono); fill: #fff; }
+.bu-node .bu-least { font-size: 10.5px; fill: #315d43; paint-order: stroke; stroke: #fdfdfb; stroke-width: 5px; stroke-linejoin: round; }
+.bu-node.later { opacity: 0.45; }
+.bu-node.current rect { stroke: #263b30; stroke-width: 3; }
+.bu-node.bu-t1 rect, .bu-chip.bu-t1 { fill: #dcebf7; background: #dcebf7; stroke: #2f6690; border-color: #2f6690; }
+.bu-node.bu-t2 rect, .bu-chip.bu-t2 { fill: #fbe6d0; background: #fbe6d0; stroke: #a45a1c; border-color: #a45a1c; }
+.bu-node.bu-t3 rect, .bu-chip.bu-t3 { fill: #e0f0dc; background: #e0f0dc; stroke: #3c7a3a; border-color: #3c7a3a; }
+.bu-node.bu-t4 rect, .bu-chip.bu-t4 { fill: #ecdff5; background: #ecdff5; stroke: #74499b; border-color: #74499b; }
+.bu-node.bu-t5 rect, .bu-chip.bu-t5 { fill: #fbdde0; background: #fbdde0; stroke: #a63d4d; border-color: #a63d4d; }
+.bu-node.bu-t0 rect, .bu-chip.bu-t0 { fill: #f4efc4; background: #f4efc4; stroke: #7d7218; border-color: #7d7218; }
+.bu-edge.bu-t1 { stroke: #2f6690; }
+.bu-edge.bu-t2 { stroke: #a45a1c; }
+.bu-edge.bu-t3 { stroke: #3c7a3a; }
+.bu-edge.bu-t4 { stroke: #74499b; }
+.bu-edge.bu-t5 { stroke: #a63d4d; }
+.bu-edge.bu-t0 { stroke: #7d7218; }
+.bu-chip { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid; border-radius: 10px; text-align: center; font: 700 11px/1.6 var(--mono); }
+.bu-table td code { white-space: nowrap; }
+.bu-table td:first-child { white-space: nowrap; }
+.bu-table .bu-total td { font-weight: 700; border-top: 2px solid var(--line); }
+.bu-table .bu-quiet td { color: var(--muted); }
+.bu-candidates .bu-kept td { font-weight: 700; }
+.bu-candidates .bu-kept td:last-child { color: #1f6b3a; }
+.bu-candidates td:last-child { white-space: nowrap; }
+.bu-work th { min-width: 6em; white-space: normal; vertical-align: bottom; }
+.bu-compare th { min-width: 3em; white-space: normal; vertical-align: bottom; }
+.bu-compare td:nth-child(2) { min-width: 8em; white-space: normal; }
+.bu-compare td:nth-child(3) { min-width: 7em; white-space: normal; }
+.burs-view tr.bu-bad td:nth-child(3), .bu-verdict.bu-different, .bu-verdict.bu-lucky { color: #b42318; font-weight: 700; }
+.bu-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; margin: 0 0 8px; font-size: 13px; }
+.bu-names div { display: flex; gap: 8px; min-width: 0; }
+.bu-names dt { flex: 0 0 3.2em; }
+.bu-names dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bu-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.bu-pairs dt { color: var(--muted); }
+.bu-pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bu-choices { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 12px; }
+.bu-choices label { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; font-size: 13px; color: var(--muted); }
+.bu-choices select { max-width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #263b30; font: 13px var(--mono); }
+.bu-code .code-row { flex-wrap: wrap; }
+.bu-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.bu-lines { flex: 1 0 100%; margin: 2px 0 2px; padding: 0 0 0 28px; list-style: none; font-size: 11px; line-height: 1.6; color: #9be3a8; white-space: normal; }
+.bu-lines code { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.bu-table th { white-space: nowrap; }
+.bu-work th { white-space: normal; min-width: 96px; }
+.bu-work th:first-child { min-width: 0; }
+.burs-view h4 { margin: 14px 0 6px; }
+@media (max-width: 520px) {
+  .bu-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .bu-pairs dd { margin-bottom: 6px; }
+  .bu-choices label { width: 100%; }
+  .bu-lines { padding-left: 12px; }
+}

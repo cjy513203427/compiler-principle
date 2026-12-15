@@ -355,4 +355,11 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'alias', step: 5, term: T('合并式'), english: "Unification-based analysis (Steensgaard's)", definition: T('看到指针赋值，就让两边指向同一组变量，组只合并、不拆开；每条赋值看一遍，很快但很粗。') },
   { lab: 'alias', step: 6, term: T('包含式'), english: "Inclusion-based analysis (Andersen's)", definition: T('看到 t = p，只让 t 的指向集合包含 p 的，反复检查直到不再变大；比合并式细，也更慢。') },
   { lab: 'alias', step: 7, term: T('流敏感'), english: 'Flow-sensitive', definition: T('分析时考虑语句的先后，在程序的每个位置各算一份结果；不考虑先后、只算一份的，叫流不敏感。') },
+
+  { lab: 'burs', step: 2, term: T('树覆盖'), english: 'Tree covering', definition: T('选指令的一种办法：每条指令能盖住树上的一小块，用若干条指令把整棵树不重叠地盖满。') },
+  { lab: 'burs', step: 2, term: T('寻址方式'), english: 'Addressing mode', definition: T('指令里写内存地址的格式，比如 x86 的 [a + i*4 + 8]：基址、乘过的下标和常数由硬件一起加好。') },
+  { lab: 'burs', step: 3, term: T('树文法'), english: 'Tree grammar', definition: T('描述一台机器有哪些指令的一组规则：左边是算出来的东西放在哪里，右边是树的一小块，再写上代价。') },
+  { lab: 'burs', step: 5, term: T('动态规划'), english: 'Dynamic programming', definition: T('先算小问题的最优答案并存下来，再拼出大问题的最优答案；选指令时，就是从叶子往上记下每种结果的最小代价。') },
+  { lab: 'burs', step: 6, term: T('自底向上重写系统'), english: 'Bottom-up rewrite system (BURS)', definition: T('把动态规划的全部比较提前做成一张表，编译时每个节点只查一次，就知道该用哪条规则。') },
+  { lab: 'burs', step: 8, term: T('两地址指令'), english: 'Two-address instruction', definition: T('把结果写回第一个操作数的指令，比如 x86 的 sub t1, y；原来的值还要用，就得先复制一份。') },
 ];

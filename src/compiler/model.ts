@@ -45,7 +45,8 @@ export type Stage =
   | 'refcount'
   | 'safepoint'
   | 'devirt'
-  | 'alias';
+  | 'alias'
+  | 'burs';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

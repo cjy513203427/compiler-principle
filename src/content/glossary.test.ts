@@ -20,6 +20,7 @@ import { analyzeRefcount } from '../compiler/refcount';
 import { analyzeSafepoint } from '../compiler/safepoint';
 import { analyzeDevirt } from '../compiler/devirt';
 import { analyzeAlias } from '../compiler/alias';
+import { analyzeBurs } from '../compiler/burs';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -45,6 +46,7 @@ import { refcountPresets } from './refcount';
 import { safepointPresets } from './safepoint';
 import { devirtPresets } from './devirt';
 import { aliasPresets } from './alias';
+import { bursPresets } from './burs';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -122,6 +124,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['safepoint', safepointPresets, analyzeSafepoint],
   ['devirt', devirtPresets, analyzeDevirt],
   ['alias', aliasPresets, analyzeAlias],
+  ['burs', bursPresets, analyzeBurs],
 ];
 
 /**
@@ -201,6 +204,7 @@ const panelFiles: Record<string, string> = {
   'SafepointView.tsx': 'safepoint',
   'DevirtView.tsx': 'devirt',
   'AliasView.tsx': 'alias',
+  'BursView.tsx': 'burs',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -270,6 +274,10 @@ describe('glossary', () => {
     'optimize 常量表': 'only inside 常量表达式 (constant expression), a different word',
     'interproc 常量表': 'the same 常量表达式, from the lab 05 optimizer it runs on main',
     'codegen 帧指针': 'the prologue comment on push rbp names it; lab 33 explains it',
+    'codegen 树覆盖': "labels the listing under this lab's own step on covering the tree; lab 48 compares the ways to do it",
+    'codegen 动态规划': 'the note names what maximal munch cannot promise and points to lab 48',
+    'codegen BURS': 'the same pointer to lab 48',
+    'codegen 自底向上重写系统': 'BURS spelled out in the same pointer to lab 48',
     'irforms 帧指针': 'its x86-64 listing carries the same push rbp comment; lab 33 explains it',
     'activation 逃逸分析': 'points ahead to lab 34, which explains it',
     'gc 分代收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',

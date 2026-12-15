@@ -35,6 +35,7 @@ import { refcountPresets } from './content/refcount';
 import { safepointPresets } from './content/safepoint';
 import { devirtPresets } from './content/devirt';
 import { aliasPresets } from './content/alias';
+import { bursPresets } from './content/burs';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -361,4 +362,14 @@ it('opens the alias analysis lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=alias&code=' + 'a'.repeat(2001)).source).toBe(aliasPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { alias: '指向集合' }, completed: ['alias'] }))
     .toEqual({ version: 1, notes: { alias: '指向集合' }, completed: ['alias'] });
+});
+
+it('opens the instruction selection lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=burs')).toMatchObject({ route: 'burs', source: bursPresets[0].code });
+  for (const preset of bursPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'burs', bursPresets[5].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'burs', source: bursPresets[5].code, step: 5 });
+  expect(readUrl('?lab=burs&code=' + 'a'.repeat(2001)).source).toBe(bursPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { burs: '状态' }, completed: ['burs'] }))
+    .toEqual({ version: 1, notes: { burs: '状态' }, completed: ['burs'] });
 });

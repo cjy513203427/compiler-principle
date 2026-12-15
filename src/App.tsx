@@ -106,6 +106,17 @@ import { DevirtView } from './components/DevirtView';
 import { analyzeAlias } from './compiler/alias';
 import { C_RESTRICT_REFERENCE, LLVM_ALIAS_REFERENCE, STEENSGAARD_REFERENCE, aliasPresets } from './content/alias';
 import { AliasView } from './components/AliasView';
+import { analyzeBurs } from './compiler/burs';
+import {
+  ARM_ARITHMETIC_REFERENCE,
+  ARM_CONSTANTS_REFERENCE,
+  BURS_LECTURE_REFERENCE,
+  IBURG_REFERENCE,
+  X86_IMUL_REFERENCE,
+  X86_LEA_REFERENCE,
+  bursPresets,
+} from './content/burs';
+import { BursView } from './components/BursView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -195,13 +206,14 @@ const stageNames: Record<Stage, string> = {
   safepoint: T('安全点与栈图'),
   devirt: T('虚方法与多态内联'),
   alias: T('别名分析与指针'),
+  burs: T('指令选择：怎样才最省'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -287,6 +299,11 @@ const inputCopy = {
     title: T('带指针的程序'), format: T('像 C 的方言 / & 与 *'), custom: T('自定义带指针的程序'), file: 'alias.c',
     field: T('带指针的程序代码'), run: T('分析指针并优化'), dirty: T('程序已修改。分析指针并优化后更新右侧结果。'),
     presets: aliasPresets,
+  },
+  burs: {
+    title: T('程序与代价'), format: T('直线程序 / cost 与 without'), custom: T('自定义直线程序'), file: 'burs.c',
+    field: T('直线程序代码'), run: T('选择指令并执行'), dirty: T('程序已修改。选择指令并执行后更新右侧结果。'),
+    presets: bursPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -533,7 +550,11 @@ export default function App() {
     () => (inputKind === 'alias' ? analyzeAlias(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult;
+  const bursResult = useMemo(
+    () => (inputKind === 'burs' ? analyzeBurs(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -574,6 +595,7 @@ export default function App() {
     safepoint: { source: safepointPresets[0].code, draft: safepointPresets[0].code },
     devirt: { source: devirtPresets[0].code, draft: devirtPresets[0].code },
     alias: { source: aliasPresets[0].code, draft: aliasPresets[0].code },
+    burs: { source: bursPresets[0].code, draft: bursPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1385,6 +1407,13 @@ export default function App() {
                           <p>{T('程序用实验 16 的函数方言：顶层定义形如 int add(int a, int b) { return a + b; }，用 add(3, 4) 调用；形参与返回值使用 int / bool，支持递归、块作用域、if / else、while 和 print。顶层语句一直由解释器执行，只有函数会被编译。')}</p>
                           <p>{T('第一行可以写 // jit hot=100 rare=0：hot 是函数被解释执行多少次以后编译（1–5000），rare 是冷的一边最多占这个条件执行次数的百分之几（0–20，0 表示一次也没走过才算冷）。不写的项用这些默认值。每种做法最多执行 200000 条字节码和指令、32 帧（含入口）。')}</p>
                         </details>
+                      ) : inputKind === 'burs' ? (
+                        <details className="language-help">
+                          <summary>{T('语句和代价怎么写？')}</summary>
+                          <p>{T('语句一条接一条，没有分支和循环：int x = 3; 声明变量，后面可以重新赋值；int a[4] = {5, 6}; 声明数组，没写到的元素是 0；a[i] = x * 2; 写内存；print(x); 输出。能用 +、-、* 和括号。')}</p>
+                          <p>{T('程序最前面可以写设置。without lea; 去掉一条指令；cost imul 1; 把一条指令的代价改成 1 到 20 的整数；cost memory 5; 改每次访问内存另加的代价。x86 有 mov、add、sub、imul、lea、shl、neg，ARM 有 mov、movt、mvn、add、sub、rsb、mul、mla、mls、ldr、str；同一个名字在两台机器上都有时，一起改。mov、movt、add、sub、imul、mul、ldr、str 不能去掉，没有它们，有的语句就翻译不出来。')}</p>
+                          <p>{T('右侧先把每条语句画成树，再列出两台机器的规则。每台机器有四个版本：一个节点一条指令、最大吞进、动态规划，以及故意漏掉一条规则的一版；四个版本都真的执行，再和直接走语法树的解释器对照。')}</p>
+                        </details>
                       ) : inputKind === 'alias' ? (
                         <details className="language-help">
                           <summary>{T('指针、数组和函数怎么写？')}</summary>
@@ -1514,7 +1543,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'alias' ? (
+                        {inputKind === 'burs' ? (
+                          bursResult?.ok && <BursView key={source} analysis={bursResult.analysis} step={currentStep} />
+                        ) : inputKind === 'alias' ? (
                           aliasResult?.ok && <AliasView key={source} analysis={aliasResult.analysis} step={currentStep} />
                         ) : inputKind === 'devirt' ? (
                           devirtResult?.ok && <DevirtView key={source} analysis={devirtResult.analysis} step={currentStep} />
@@ -2022,7 +2053,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2123,6 +2154,13 @@ export default function App() {
                   <a href={LLVM_ALIAS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Alias Analysis Infrastructure ↗</a>
                   <a href={C_RESTRICT_REFERENCE} target="_blank" rel="noreferrer">cppreference · restrict type qualifier ↗</a>
                   <a href={STEENSGAARD_REFERENCE} target="_blank" rel="noreferrer">Microsoft Research · Points-to Analysis in Almost Linear Time ↗</a>
+                  <p>{T('第 48 个实验于 2026-12-15 从本地缓存重读原书第 08 讲的指令选择：同样的功能挑代价最低的指令组合，后端按规则自动生成，算法有树覆盖和 BURS 等，例子是 clang 用一条 lea 完成三个数相加；第 07 讲用左移和加法代替 x * 9；并按单页规则抓取一次第 16 讲：Graal 从树根按规则匹配，HotSpot 的 C2 用 BURS。树文法、动态规划、状态与归一化的代价，按威斯康星大学 CS 701 第 15 讲的讲义核对；iburg 与 burg 的区别和标记所占的时间，按 iburg 论文核对；x86 的 imul 与 lea 按 felixcloutier.com 整理的指令说明核对；ARM 的常数、mla、mls 与移位操作数，按 Raymond Chen 的 ARM 系列文章核对。Arm 官方手册的网页没有读到正文，没有引用。')}</p>
+                  <a href={BURS_LECTURE_REFERENCE} target="_blank" rel="noreferrer">UW–Madison CS 701 · Instruction Selection / BURS (PDF) ↗</a>
+                  <a href={IBURG_REFERENCE} target="_blank" rel="noreferrer">Fraser, Hanson, Proebsting · iburg (PDF) ↗</a>
+                  <a href={X86_IMUL_REFERENCE} target="_blank" rel="noreferrer">x86 · IMUL ↗</a>
+                  <a href={X86_LEA_REFERENCE} target="_blank" rel="noreferrer">x86 · LEA ↗</a>
+                  <a href={ARM_CONSTANTS_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM constants ↗</a>
+                  <a href={ARM_ARITHMETIC_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM arithmetic ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2380,6 +2418,8 @@ function Home({
                               ? T('方法表 / 类层次分析 / 类型统计 / 多态内联')
                               : item.id === 'alias'
                               ? T('指向集合 / 合并式 / 包含式 / 流敏感 / 省掉读写')
+                              : item.id === 'burs'
+                              ? T('树覆盖 / 最大吞进 / 动态规划 / BURS / x86 与 ARM')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2575,7 +2615,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'devirt' || lesson.id === 'alias'
+            lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'burs'
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
@@ -2806,6 +2846,17 @@ function Reading({
             <a href={LLVM_ALIAS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Alias Analysis Infrastructure ↗</a>
             <a href={C_RESTRICT_REFERENCE} target="_blank" rel="noreferrer">cppreference · restrict type qualifier ↗</a>
             <a href={STEENSGAARD_REFERENCE} target="_blank" rel="noreferrer">Microsoft Research · Points-to Analysis in Almost Linear Time ↗</a>
+          </>
+        )}
+        {lesson.id === 'burs' && (
+          <>
+            <small>{T('概念来源：2026-12-15 从本地缓存重读原书第 08 讲（指令选择是在功能相同的指令组合里选代价最低的；Register-Memory 与 Load-Store 架构；根据对 CPU 的描述生成代码生成器；算法有树覆盖、BURS 等）与第 07 讲（x * 9 等于 x 左移 3 位再加 x），并抓取一次第 16 讲（Graal 从树根按规则匹配，HotSpot 的 C2 用 BURS）；补充核对威斯康星大学 CS 701 第 15 讲的讲义（树文法、标记、状态与归一化的代价）、1992 年的 iburg 论文（编译时做动态规划，或者提前把表做好，以及两者所占的时间）、x86 的 IMUL 与 LEA 说明，以及 Raymond Chen 关于 ARM 常数与算术指令的文章。Arm 官方手册的网页没有读到正文，没有引用。本页的语言、规则表、代价和四个版本为教学设计。')}</small>
+            <a href={BURS_LECTURE_REFERENCE} target="_blank" rel="noreferrer">UW–Madison CS 701 · Instruction Selection / BURS (PDF) ↗</a>
+            <a href={IBURG_REFERENCE} target="_blank" rel="noreferrer">Fraser, Hanson, Proebsting · iburg (PDF) ↗</a>
+            <a href={X86_IMUL_REFERENCE} target="_blank" rel="noreferrer">x86 · IMUL ↗</a>
+            <a href={X86_LEA_REFERENCE} target="_blank" rel="noreferrer">x86 · LEA ↗</a>
+            <a href={ARM_CONSTANTS_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM constants ↗</a>
+            <a href={ARM_ARITHMETIC_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM arithmetic ↗</a>
           </>
         )}
         {lesson.id === 'typeinfer' && (
