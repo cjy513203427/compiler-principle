@@ -28,17 +28,17 @@ npm run deploy
 
 ## 访问范围
 
-- 公开：`workers_dev: true`，地址为 `https://compiler-principle.cjyhobbyprojects.workers.dev`，任何持有链接的人都可访问。分享链接因此可以直接发给别人。
+- 正式地址：<https://compiler.jinyao-chen.com>，任何人都可访问，分享链接因此可以直接发给别人。由 `wrangler.jsonc` 的 `routes`（`custom_domain: true`）声明，部署时 Cloudflare 自动创建 DNS 记录与证书；不要在 DNS 页面手动添加 `compiler` 记录。
+- 旧地址 `https://compiler-principle.cjyhobbyprojects.workers.dev` 仍然公开（`workers_dev: true`），内容相同，不会跳转到正式地址。笔记按主机名保存在浏览器中，旧地址下的笔记不会出现在新地址，需要在旧地址导出后再导入。
 - `preview_urls: false`：不生成版本预览 URL。
-- 没有自定义域名或路由。
 - 英文、德文页面是同一个 Worker 下的 `/en/…`、`/de/…` 路径，由 `not_found_handling: single-page-application` 回退到 `index.html`，不需要额外配置；实验仍由 `?lab=…` 选择，访问范围与中文页面相同。
-- 改为私人访问时，在控制台 Worker → Settings → Domains & Routes → workers.dev 启用 Cloudflare Access；若以后添加自定义域名或预览 URL，也要分别加上相同的保护。
+- 改为私人访问时，在控制台 Worker → Settings → Domains & Routes → workers.dev 启用 Cloudflare Access，并为自定义域名加上相同的保护；若以后启用预览 URL，也要一并保护。
 
 ## 发布内容
 
 - 只上传 `dist/`：构建产物与 `public/` 中的图标和汇编附录样例。`.cache/` 中的原书缓存、抓取元数据和私人笔记都不会打包或上传。
 - 私人笔记仍只在访问者浏览器的 `localStorage` 中，不会发送到 Cloudflare。
-- 不加载 Cloudflare Web Analytics 或其他统计脚本，来源页“访问节制与离线内容”的说明依赖这一点。若要像兄弟项目那样统计访问量，需要先在控制台 Web Analytics 中为上面的 workers.dev 主机名添加站点，再在 `vite.config.ts` 中仅为部署构建插入脚本，并同步修改该说明与 README。
+- 不加载 Cloudflare Web Analytics 或其他统计脚本，来源页“访问节制与离线内容”的说明依赖这一点。`compiler.jinyao-chen.com` 经 Cloudflare 代理，控制台 Web Analytics 的自动设置可能向页面注入脚本，需要在那里确认本站没有启用。若要像兄弟项目那样统计访问量，需要先在控制台 Web Analytics 中为上面的主机名添加站点，再在 `vite.config.ts` 中仅为部署构建插入脚本，并同步修改该说明与 README。
 - Workers & Pages → Worker → Metrics 只有原始请求数，每个 JS、CSS 文件都算一次，爬虫也计入，不区分页面和访客。
 
 ## 官方参考

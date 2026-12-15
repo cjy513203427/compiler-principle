@@ -12,7 +12,9 @@
     // `/en/…`、`/de/…` 与其他未命中静态文件的路径回退到 index.html。
     "not_found_handling": "single-page-application",
   },
-  // 公开在 <name>.<账号子域>.workers.dev；不生成版本预览 URL。
+  // 正式地址。部署时由 Cloudflare 自动创建 DNS 记录与证书。
+  "routes": [{ "pattern": "compiler.jinyao-chen.com", "custom_domain": true }],
+  // 同时公开在 <name>.<账号子域>.workers.dev；不生成版本预览 URL。
   "workers_dev": true,
   "preview_urls": false,
 }
