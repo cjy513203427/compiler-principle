@@ -44,7 +44,8 @@ export type Stage =
   | 'flowcheck'
   | 'refcount'
   | 'safepoint'
-  | 'devirt';
+  | 'devirt'
+  | 'alias';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

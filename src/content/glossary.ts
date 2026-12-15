@@ -349,4 +349,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'devirt', step: 3, term: T('去虚化'), english: 'Devirtualization', definition: T('把虚方法调用变成直接调用，或者再进一步内联进来。') },
   { lab: 'devirt', step: 5, term: T('类型统计'), english: 'Type profile', definition: T('运行时在每个调用点记下的数：对象各是什么类、来过多少次。') },
   { lab: 'devirt', step: 6, term: T('多态内联'), english: 'Polymorphic inlining', definition: T('把一个调用点最常用的几种实现都内联进来，开头测试对象的类型选一个；都不是，就走原来的虚分派。') },
+
+  { lab: 'alias', step: 2, term: T('死写入消除'), english: 'Dead store elimination', definition: T('写进内存的值后面没有人再从内存里读，就删掉这次写；前提是它本身不会报错。') },
+  { lab: 'alias', step: 4, term: T('指向集合'), english: 'Points-to set', definition: T('一个指针可能指向的全部变量；两个指针的集合没有共同的变量，就一定不重叠。') },
+  { lab: 'alias', step: 5, term: T('合并式'), english: "Unification-based analysis (Steensgaard's)", definition: T('看到指针赋值，就让两边指向同一组变量，组只合并、不拆开；每条赋值看一遍，很快但很粗。') },
+  { lab: 'alias', step: 6, term: T('包含式'), english: "Inclusion-based analysis (Andersen's)", definition: T('看到 t = p，只让 t 的指向集合包含 p 的，反复检查直到不再变大；比合并式细，也更慢。') },
+  { lab: 'alias', step: 7, term: T('流敏感'), english: 'Flow-sensitive', definition: T('分析时考虑语句的先后，在程序的每个位置各算一份结果；不考虑先后、只算一份的，叫流不敏感。') },
 ];

@@ -1,0 +1,38 @@
+/* Lab 47: pointer assignments, points-to sets, saved loads and stores in the code and the listing, and the six versions. */
+.al-code .code-row { flex-wrap: wrap; }
+.al-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.al-chips { flex: 1 0 100%; white-space: normal; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 2px 0 0; padding: 0 0 0 28px; list-style: none; font-size: 11px; line-height: 1.5; }
+.al-chip { max-width: 100%; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; overflow-wrap: anywhere; }
+.al-chip code { font-family: var(--mono); font-size: 11px; }
+.al-chip.al-kept { color: #f5d38a; border-color: #7a6340; }
+.al-chip.al-saved { color: #9be3a8; border-color: #3d6b47; }
+.al-chip.al-stale { color: #ffb4a9; border-color: #a3473b; font-weight: 700; }
+.al-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.al-pairs dt { color: var(--muted); }
+.al-pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.al-verdict.al-different, .al-verdict.al-lucky { color: #b42318; font-weight: 700; }
+.al-list { margin: 0; padding-left: 18px; line-height: 1.8; }
+.al-list code { overflow-wrap: anywhere; }
+.al-function + .al-function { margin-top: 14px; }
+.al-function h4 { margin: 0 0 6px; }
+.al-function h4 small { color: var(--muted); font-weight: 400; }
+.alias-view h4 { margin: 14px 0 6px; }
+.al-table td code { white-space: nowrap; }
+.al-ins td { padding-block: 4px; }
+.al-ins td:nth-child(4) { min-width: 9em; white-space: normal; color: var(--muted); }
+.al-ins tr.al-access td:nth-child(3) { font-weight: 700; }
+.al-ins tr.al-gone td:nth-child(3) { color: var(--muted); }
+.al-sets th { min-width: 5em; white-space: normal; vertical-align: bottom; }
+.al-sets td:nth-child(2) { white-space: nowrap; }
+.al-sets td.al-single code, .al-rounds td.al-grown code { font-weight: 700; }
+.al-rounds td.al-wide { color: #b42318; }
+.al-table tr.al-merged { background: var(--lime); }
+.al-compare th { min-width: 3.4em; white-space: normal; vertical-align: bottom; }
+.al-compare td:first-child { min-width: 8em; white-space: normal; }
+.al-compare td:nth-child(2) { min-width: 9em; white-space: normal; }
+.alias-view tr.al-bad td:nth-child(2) { color: #b42318; font-weight: 700; }
+@media (max-width: 520px) {
+  .al-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .al-pairs dd { margin-bottom: 6px; }
+  .al-chips { padding-left: 0; }
+}

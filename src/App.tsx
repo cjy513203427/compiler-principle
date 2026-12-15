@@ -103,6 +103,9 @@ import { SafepointView } from './components/SafepointView';
 import { analyzeDevirt } from './compiler/devirt';
 import { DOTNET_GDV_REFERENCE, JVMS_SELECTION_REFERENCE, devirtPresets } from './content/devirt';
 import { DevirtView } from './components/DevirtView';
+import { analyzeAlias } from './compiler/alias';
+import { C_RESTRICT_REFERENCE, LLVM_ALIAS_REFERENCE, STEENSGAARD_REFERENCE, aliasPresets } from './content/alias';
+import { AliasView } from './components/AliasView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -191,13 +194,14 @@ const stageNames: Record<Stage, string> = {
   refcount: T('引用计数的插入与省略'),
   safepoint: T('安全点与栈图'),
   devirt: T('虚方法与多态内联'),
+  alias: T('别名分析与指针'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -278,6 +282,11 @@ const inputCopy = {
     title: T('带继承的程序'), format: T('Mini C / 类与方法'), custom: T('自定义带继承的程序'), file: 'devirt.mc',
     field: T('带继承的程序代码'), run: T('分析并内联'), dirty: T('程序已修改。分析并内联后更新右侧结果。'),
     presets: devirtPresets,
+  },
+  alias: {
+    title: T('带指针的程序'), format: T('像 C 的方言 / & 与 *'), custom: T('自定义带指针的程序'), file: 'alias.c',
+    field: T('带指针的程序代码'), run: T('分析指针并优化'), dirty: T('程序已修改。分析指针并优化后更新右侧结果。'),
+    presets: aliasPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -520,7 +529,11 @@ export default function App() {
     () => (inputKind === 'devirt' ? analyzeDevirt(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult;
+  const aliasResult = useMemo(
+    () => (inputKind === 'alias' ? analyzeAlias(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -560,6 +573,7 @@ export default function App() {
     refcount: { source: refcountPresets[0].code, draft: refcountPresets[0].code },
     safepoint: { source: safepointPresets[0].code, draft: safepointPresets[0].code },
     devirt: { source: devirtPresets[0].code, draft: devirtPresets[0].code },
+    alias: { source: aliasPresets[0].code, draft: aliasPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1371,6 +1385,13 @@ export default function App() {
                           <p>{T('程序用实验 16 的函数方言：顶层定义形如 int add(int a, int b) { return a + b; }，用 add(3, 4) 调用；形参与返回值使用 int / bool，支持递归、块作用域、if / else、while 和 print。顶层语句一直由解释器执行，只有函数会被编译。')}</p>
                           <p>{T('第一行可以写 // jit hot=100 rare=0：hot 是函数被解释执行多少次以后编译（1–5000），rare 是冷的一边最多占这个条件执行次数的百分之几（0–20，0 表示一次也没走过才算冷）。不写的项用这些默认值。每种做法最多执行 200000 条字节码和指令、32 帧（含入口）。')}</p>
                         </details>
+                      ) : inputKind === 'alias' ? (
+                        <details className="language-help">
+                          <summary>{T('指针、数组和函数怎么写？')}</summary>
+                          <p>{T('全局变量写在函数外面，都要写初值：int x = 1; int *p = &x; int **pp = &p; int a[4] = {1, 2}; 数组没写到的元素是 0。& 只能取全局变量或数组元素的地址，例如 &x、&a[2]；*p 读或写 p 指向的变量，指针也可以是 null。')}</p>
+                          <p>{T('函数写成 void add(int *p, int n) { … }，也可以返回 int 或指针。形参和局部变量放在寄存器里，不能取地址。程序从 int main() 开始执行；有返回类型的函数，每条路径都要 return。语句有声明、赋值、调用、if / else、while 和 print；条件要写成比较，例如 i < 6、p != null。')}</p>
+                          <p>{T('没有指针加减（p + 1、p[i]）、结构体、malloc 和类型转换。右侧先列出内存里的变量，再让六个版本各跑一遍：不做分析、看谁取过地址、合并式、包含式、按语句顺序，以及故意当作从不重叠的一版。')}</p>
+                        </details>
                       ) : inputKind === 'devirt' ? (
                         <details className="language-help">
                           <summary>{T('类、方法和内联的设置怎么写？')}</summary>
@@ -1493,7 +1514,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'devirt' ? (
+                        {inputKind === 'alias' ? (
+                          aliasResult?.ok && <AliasView key={source} analysis={aliasResult.analysis} step={currentStep} />
+                        ) : inputKind === 'devirt' ? (
                           devirtResult?.ok && <DevirtView key={source} analysis={devirtResult.analysis} step={currentStep} />
                         ) : inputKind === 'safepoint' ? (
                           safepointResult?.ok && <SafepointView key={source} analysis={safepointResult.analysis} step={currentStep} />
@@ -1999,7 +2022,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2096,6 +2119,10 @@ export default function App() {
                   <p>{T('第 46 个实验于 2026-12-15 从本地缓存重读原书第 15 讲的内联一节：方法要够热又不太大才内联，add2 调用 getX 和 getY，final 或 private 的方法可以放心内联，虚分派按对象的类型选实现，多态内联先统计用到了哪几个实现，再在开头测试对象的类型，都不匹配时退回虚分派。按对象的类选方法、找不到再顺着父类往上找，按 JVM 规范 SE 21 第 5.4.6 节核对；用 if-then-else 代替虚调用、类型测试与方法测试的取舍、代码变大和完全猜错时的代价，按 .NET 运行时的 Guarded Devirtualization 设计文档核对。')}</p>
                   <a href={JVMS_SELECTION_REFERENCE} target="_blank" rel="noreferrer">JVMS SE 21 · 5.4.6 Method Selection ↗</a>
                   <a href={DOTNET_GDV_REFERENCE} target="_blank" rel="noreferrer">.NET runtime · Guarded Devirtualization ↗</a>
+                  <p>{T('第 47 个实验于 2026-12-15 从本地缓存重读原书第 07 讲的“代码优化所依赖的分析方法”：优化要靠控制流分析、数据流分析、依赖分析和别名分析；在能使用指针的语言里，同一个内存地址可能有多个别名，编译器要知道不同的变量是不是别名，才能决定能否做某些优化；并用到第 08 讲“内存访问比寄存器访问大约慢 100 倍”。别名查询的四种回答、没有取过地址的全局变量、Mod / Ref 信息，以及循环外提、重复读写和死写入消除怎样使用它，按 LLVM 的 Alias Analysis 文档核对；restrict 的保证按 cppreference 核对；合并式按 Steensgaard 论文的摘要页核对。Andersen 的博士论文没有读到原文。')}</p>
+                  <a href={LLVM_ALIAS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Alias Analysis Infrastructure ↗</a>
+                  <a href={C_RESTRICT_REFERENCE} target="_blank" rel="noreferrer">cppreference · restrict type qualifier ↗</a>
+                  <a href={STEENSGAARD_REFERENCE} target="_blank" rel="noreferrer">Microsoft Research · Points-to Analysis in Almost Linear Time ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2351,6 +2378,8 @@ function Home({
                               ? T('派生指针 / 安全点 / 栈图 / 轮询 / 随时停下')
                               : item.id === 'devirt'
                               ? T('方法表 / 类层次分析 / 类型统计 / 多态内联')
+                              : item.id === 'alias'
+                              ? T('指向集合 / 合并式 / 包含式 / 流敏感 / 省掉读写')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2546,7 +2575,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'devirt'
+            lesson.id === 'devirt' || lesson.id === 'alias'
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
@@ -2769,6 +2798,14 @@ function Reading({
             <small>{T('概念来源：2026-12-15 从本地缓存重读原书第 15 讲的内联一节（内联省掉调用的开销，方法要够热又不太大，add2 调用 getX 和 getY，final 或 private 的方法不会被覆盖，虚分派，多态内联先统计用到了哪几个实现、开头测试对象的类型、都不匹配时退回虚分派，缺点是代码变多，提前编译没有运行时信息）；补充核对 JVM 规范 SE 21 第 5.4.6 节（private 方法直接选中，其余从对象的类开始顺着父类找）与 .NET 运行时的 Guarded Devirtualization 设计文档（用 if-then-else 代替虚调用、类型测试与方法测试、代码变大、完全猜错时比不优化还慢）。原书引用的论文《Inlining of Virtual Methods》没有读到原文。本页的语言、指令、六个版本与设置为教学设计。')}</small>
             <a href={JVMS_SELECTION_REFERENCE} target="_blank" rel="noreferrer">JVMS SE 21 · 5.4.6 Method Selection ↗</a>
             <a href={DOTNET_GDV_REFERENCE} target="_blank" rel="noreferrer">.NET runtime · Guarded Devirtualization ↗</a>
+          </>
+        )}
+        {lesson.id === 'alias' && (
+          <>
+            <small>{T('概念来源：2026-12-15 从本地缓存重读原书第 07 讲的“代码优化所依赖的分析方法”（控制流分析、数据流分析、依赖分析、别名分析；同一个内存地址可能有多个别名，因为不同的指针都可能指向同一个地址）与第 08 讲（内存访问比寄存器访问大约慢 100 倍）；补充核对 LLVM 的 Alias Analysis 文档（MustAlias、PartialAlias、MayAlias 与 NoAlias，-basic-aa、-globalsmodref-aa 与 -steens-aa，-licm、-gvn 和 -dse 怎样使用结果）、cppreference 的 restrict 词条，以及 Steensgaard 论文的摘要页（流不敏感、过程间、几乎线性的时间）。Andersen 的博士论文没有读到原文。本页的语言、指令、六个版本与三种优化为教学设计。')}</small>
+            <a href={LLVM_ALIAS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Alias Analysis Infrastructure ↗</a>
+            <a href={C_RESTRICT_REFERENCE} target="_blank" rel="noreferrer">cppreference · restrict type qualifier ↗</a>
+            <a href={STEENSGAARD_REFERENCE} target="_blank" rel="noreferrer">Microsoft Research · Points-to Analysis in Almost Linear Time ↗</a>
           </>
         )}
         {lesson.id === 'typeinfer' && (

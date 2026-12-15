@@ -34,6 +34,7 @@ import { flowCheckPresets } from './content/flowcheck';
 import { refcountPresets } from './content/refcount';
 import { safepointPresets } from './content/safepoint';
 import { devirtPresets } from './content/devirt';
+import { aliasPresets } from './content/alias';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -350,4 +351,14 @@ it('opens the virtual method lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=devirt&code=' + 'a'.repeat(2001)).source).toBe(devirtPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { devirt: '退路' }, completed: ['devirt'] }))
     .toEqual({ version: 1, notes: { devirt: '退路' }, completed: ['devirt'] });
+});
+
+it('opens the alias analysis lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=alias')).toMatchObject({ route: 'alias', source: aliasPresets[0].code });
+  for (const preset of aliasPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'alias', aliasPresets[3].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'alias', source: aliasPresets[3].code, step: 5 });
+  expect(readUrl('?lab=alias&code=' + 'a'.repeat(2001)).source).toBe(aliasPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { alias: '指向集合' }, completed: ['alias'] }))
+    .toEqual({ version: 1, notes: { alias: '指向集合' }, completed: ['alias'] });
 });

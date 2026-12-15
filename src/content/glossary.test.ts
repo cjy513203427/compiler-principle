@@ -19,6 +19,7 @@ import { analyzeFlow } from '../compiler/flowcheck';
 import { analyzeRefcount } from '../compiler/refcount';
 import { analyzeSafepoint } from '../compiler/safepoint';
 import { analyzeDevirt } from '../compiler/devirt';
+import { analyzeAlias } from '../compiler/alias';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -43,6 +44,7 @@ import { flowCheckPresets } from './flowcheck';
 import { refcountPresets } from './refcount';
 import { safepointPresets } from './safepoint';
 import { devirtPresets } from './devirt';
+import { aliasPresets } from './alias';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -119,6 +121,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['refcount', refcountPresets, analyzeRefcount],
   ['safepoint', safepointPresets, analyzeSafepoint],
   ['devirt', devirtPresets, analyzeDevirt],
+  ['alias', aliasPresets, analyzeAlias],
 ];
 
 /**
@@ -197,6 +200,7 @@ const panelFiles: Record<string, string> = {
   'RefcountView.tsx': 'refcount',
   'SafepointView.tsx': 'safepoint',
   'DevirtView.tsx': 'devirt',
+  'AliasView.tsx': 'alias',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

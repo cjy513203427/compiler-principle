@@ -48,6 +48,7 @@ const LABS = [
   'refcount',
   'safepoint',
   'devirt',
+  'alias',
 ];
 const NAMES = {
   en: {

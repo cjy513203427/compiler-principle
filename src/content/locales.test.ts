@@ -103,6 +103,7 @@ async function labs() {
     refcount: (await import('../compiler/refcount')).analyzeRefcount,
     safepoint: (await import('../compiler/safepoint')).analyzeSafepoint,
     devirt: (await import('../compiler/devirt')).analyzeDevirt,
+    alias: (await import('../compiler/alias')).analyzeAlias,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -148,6 +149,7 @@ async function labs() {
     ['refcount', (await import('./refcount')).refcountPresets, own.refcount],
     ['safepoint', (await import('./safepoint')).safepointPresets, own.safepoint],
     ['devirt', (await import('./devirt')).devirtPresets, own.devirt],
+    ['alias', (await import('./alias')).aliasPresets, own.alias],
   ];
   return lists;
 }
@@ -191,6 +193,7 @@ const CONTENT = {
   refcount: () => import('./refcount'),
   safepoint: () => import('./safepoint'),
   devirt: () => import('./devirt'),
+  alias: () => import('./alias'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
