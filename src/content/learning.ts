@@ -33,9 +33,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'backend',
     title: T('优化、后端与运行时'),
     description: T(
-      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，把互不影响的几轮循环合成一组、用一条向量指令一起算，证明循环里的下标不会越界、去掉数组的边界检查，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，怎样替引用计数插入加减、再省掉多余的那些，分代收集与增量收集又怎样缩短收集时的停顿；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边，推测落空时再退回解释器。',
+      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，再把值分到有限寄存器、重排指令，把互不影响的几轮循环合成一组、用一条向量指令一起算，证明循环里的下标不会越界、去掉数组的边界检查，然后把 IR 真正翻译成 x86-64 汇编，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，怎样替引用计数插入加减、再省掉多余的那些，分代收集与增量收集又怎样缩短收集时的停顿，搬动对象的收集器又怎样靠编译器插入的安全点和栈图找到每一个旧地址；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边，推测落空时再退回解释器。',
     ),
-    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'vectorize', 'bounds', 'codegen', 'tailcall', 'gc', 'escape', 'refcount', 'gengc', 'speculate'],
+    stages: ['cse', 'loopopt', 'flowopt', 'pre', 'regalloc', 'schedule', 'vectorize', 'bounds', 'codegen', 'tailcall', 'gc', 'escape', 'refcount', 'gengc', 'safepoint', 'speculate'],
   },
 ];
 
@@ -75,7 +75,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   machines: { before: ['vm', 'irforms'], after: ['regalloc', 'functions', 'codegen'] },
   activation: { before: ['functions', 'machines'], after: ['closure', 'interproc', 'codegen', 'gc', 'escape'] },
   escape: { before: ['gc', 'interproc', 'activation'], after: ['refcount', 'gengc', 'regalloc', 'optimize'] },
-  gengc: { before: ['gc', 'escape'], after: ['codegen', 'activation'] },
+  gengc: { before: ['gc', 'escape'], after: ['safepoint', 'codegen', 'activation'] },
   lalr: { before: ['lr', 'grammar'], after: ['contextfree', 'attribute'] },
   speculate: { before: ['functions', 'interproc', 'dataflow'], after: ['escape', 'codegen', 'vm'] },
   vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['bounds', 'codegen', 'machines', 'regalloc'] },
@@ -85,4 +85,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   typeinfer: { before: ['closure', 'semantic', 'attribute'], after: ['interproc', 'speculate'] },
   flowcheck: { before: ['semantic', 'cfg', 'dataflow'], after: ['dominance', 'closure', 'typeinfer'] },
   refcount: { before: ['gc', 'escape', 'dataflow'], after: ['gengc', 'interproc', 'speculate'] },
+  safepoint: { before: ['gengc', 'gc', 'dataflow'], after: ['speculate', 'regalloc', 'codegen'] },
 };

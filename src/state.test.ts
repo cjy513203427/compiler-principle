@@ -32,6 +32,7 @@ import { closurePresets } from './content/closure';
 import { typeInferPresets } from './content/typeinfer';
 import { flowCheckPresets } from './content/flowcheck';
 import { refcountPresets } from './content/refcount';
+import { safepointPresets } from './content/safepoint';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -328,4 +329,14 @@ it('opens the reference counting lab with its preset and a bounded program', () 
   expect(readUrl('?lab=refcount&code=' + 'a'.repeat(2001)).source).toBe(refcountPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { refcount: '借用引用' }, completed: ['refcount'] }))
     .toEqual({ version: 1, notes: { refcount: '借用引用' }, completed: ['refcount'] });
+});
+
+it('opens the safepoint lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=safepoint')).toMatchObject({ route: 'safepoint', source: safepointPresets[0].code });
+  for (const preset of safepointPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'safepoint', safepointPresets[3].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'safepoint', source: safepointPresets[3].code, step: 4 });
+  expect(readUrl('?lab=safepoint&code=' + 'a'.repeat(2001)).source).toBe(safepointPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { safepoint: '栈图' }, completed: ['safepoint'] }))
+    .toEqual({ version: 1, notes: { safepoint: '栈图' }, completed: ['safepoint'] });
 });

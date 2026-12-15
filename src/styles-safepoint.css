@@ -1,0 +1,35 @@
+/* Lab 45: safepoints and their stack maps under each program line, the collections, and the five versions. */
+.sp-code .code-row { flex-wrap: wrap; }
+.sp-code .code-row code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.sp-chips { flex: 1 0 100%; white-space: normal; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 0 0; padding: 0 0 0 28px; list-style: none; font-family: var(--mono); font-size: 11px; line-height: 1.5; }
+.sp-chip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; max-width: 100%; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; }
+.sp-chip.sp-new { color: #f5d38a; border-color: #7a6340; }
+.sp-chip.sp-call { color: #9cc8f5; border-color: #3f5f80; }
+.sp-chip.sp-loop, .sp-chip.sp-entry { color: #9be3a8; border-color: #3d6b47; }
+.sp-chip .sp-kind { white-space: nowrap; }
+.sp-chip .sp-map { color: #c9c9c9; overflow-wrap: anywhere; }
+.sp-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.sp-pairs dt { color: var(--muted); }
+.sp-pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sp-verdict.sp-broken, .sp-verdict.sp-oom, .sp-verdict.sp-different { color: #b42318; font-weight: 700; }
+.sp-function + .sp-function { margin-top: 14px; }
+.sp-function h4 { margin: 0 0 6px; }
+.sp-ins td:nth-child(3) { white-space: nowrap; }
+.sp-ins td:nth-child(n + 4) { min-width: 8em; white-space: normal; }
+.sp-ins td:nth-child(n + 5) { min-width: 10em; }
+.safepoint-view tr.sp-point { background: var(--lime); }
+.safepoint-view tr.sp-derived td:nth-child(3) { font-weight: 700; }
+.safepoint-view tr.sp-missed { background: #fde2e1; }
+.safepoint-view tr.sp-missed td:last-child { color: #b42318; font-weight: 700; }
+.safepoint-view tr.sp-bad td:last-child { color: #b42318; font-weight: 700; }
+.sp-roots td:nth-child(2) { min-width: 10em; white-space: normal; }
+.sp-list { margin: 0 0 8px; padding-left: 20px; }
+.sp-compare th { white-space: nowrap; }
+.sp-compare td:first-child { min-width: 9em; white-space: normal; }
+.sp-compare td:last-child { min-width: 12em; white-space: normal; }
+@media (max-width: 520px) {
+  .sp-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .sp-pairs dd { margin-bottom: 6px; }
+  .sp-chips { padding-left: 0; }
+  .sp-chip .sp-kind { white-space: normal; }
+}

@@ -336,4 +336,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'refcount', step: 5, term: T('借用引用'), english: 'Borrowed reference', definition: T('指着对象却不算持有者的引用：别的持有者保证对象在这段时间里活着，所以不用加减计数。') },
   { lab: 'refcount', step: 7, term: T('转交'), english: 'Move', definition: T('变量最后一次被读时，把它那一份计数直接交给新的持有者：不再 +1，变量清空。') },
   { lab: 'refcount', step: 8, term: T('原子操作'), english: 'Atomic operation', definition: T('几个线程同时执行也不会互相打断的操作；可能被多个线程拿到的对象，计数要这样加减，代价比普通加减高。') },
+  { lab: 'safepoint', step: 2, term: T('派生指针'), english: 'Derived pointer', definition: T('由对象地址加上偏移量算出来的地址，比如字段的地址；对象搬走以后，要按它的新地址重新算出。') },
+  { lab: 'safepoint', step: 4, term: T('栈图'), english: 'Stack map', definition: T('编译器在每个安全点记下的表：这一帧哪些位置放着对象地址，哪些是派生指针、又是由哪个对象算出来的。') },
+  { lab: 'safepoint', step: 4, term: T('精确式收集'), english: 'Precise GC', definition: T('确切知道每个地址放在哪里的垃圾收集：靠编译器给的栈图和对象的字段布局，不会把整数当成指针，所以能放心搬动对象。') },
+  { lab: 'safepoint', step: 5, term: T('轮询'), english: 'Safepoint poll', definition: T('编译器插在循环回边和函数入口的一小段检查：有人请求收集，就在这里停下。') },
+  { lab: 'safepoint', step: 5, term: T('异步抢占'), english: 'Asynchronous preemption', definition: T('不必等线程自己走到检查点，运行时就能从外面打断它、让它停下。') },
 ];

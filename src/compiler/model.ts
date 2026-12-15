@@ -42,7 +42,8 @@ export type Stage =
   | 'closure'
   | 'typeinfer'
   | 'flowcheck'
-  | 'refcount';
+  | 'refcount'
+  | 'safepoint';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

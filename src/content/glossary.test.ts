@@ -17,6 +17,7 @@ import { analyzeClosures } from '../compiler/closure';
 import { analyzeTypeInference } from '../compiler/typeinfer';
 import { analyzeFlow } from '../compiler/flowcheck';
 import { analyzeRefcount } from '../compiler/refcount';
+import { analyzeSafepoint } from '../compiler/safepoint';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -39,6 +40,7 @@ import { closurePresets } from './closure';
 import { typeInferPresets } from './typeinfer';
 import { flowCheckPresets } from './flowcheck';
 import { refcountPresets } from './refcount';
+import { safepointPresets } from './safepoint';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -113,6 +115,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['typeinfer', typeInferPresets, analyzeTypeInference],
   ['flowcheck', flowCheckPresets, analyzeFlow],
   ['refcount', refcountPresets, analyzeRefcount],
+  ['safepoint', safepointPresets, analyzeSafepoint],
 ];
 
 /**
@@ -189,6 +192,7 @@ const panelFiles: Record<string, string> = {
   'TypeInferView.tsx': 'typeinfer',
   'FlowCheckView.tsx': 'flowcheck',
   'RefcountView.tsx': 'refcount',
+  'SafepointView.tsx': 'safepoint',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

@@ -46,6 +46,7 @@ const LABS = [
   'typeinfer',
   'flowcheck',
   'refcount',
+  'safepoint',
 ];
 const NAMES = {
   en: {

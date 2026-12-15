@@ -101,6 +101,7 @@ async function labs() {
     typeinfer: (await import('../compiler/typeinfer')).analyzeTypeInference,
     flowcheck: (await import('../compiler/flowcheck')).analyzeFlow,
     refcount: (await import('../compiler/refcount')).analyzeRefcount,
+    safepoint: (await import('../compiler/safepoint')).analyzeSafepoint,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -144,6 +145,7 @@ async function labs() {
     ['typeinfer', (await import('./typeinfer')).typeInferPresets, own.typeinfer],
     ['flowcheck', (await import('./flowcheck')).flowCheckPresets, own.flowcheck],
     ['refcount', (await import('./refcount')).refcountPresets, own.refcount],
+    ['safepoint', (await import('./safepoint')).safepointPresets, own.safepoint],
   ];
   return lists;
 }
@@ -185,6 +187,7 @@ const CONTENT = {
   typeinfer: () => import('./typeinfer'),
   flowcheck: () => import('./flowcheck'),
   refcount: () => import('./refcount'),
+  safepoint: () => import('./safepoint'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

@@ -97,6 +97,9 @@ import { FlowCheckView } from './components/FlowCheckView';
 import { analyzeRefcount } from './compiler/refcount';
 import { CLANG_ARC_REFERENCE, LEAN_RC_REFERENCE, PYTHON_BORROW_REFERENCE, refcountPresets } from './content/refcount';
 import { RefcountView } from './components/RefcountView';
+import { analyzeSafepoint } from './compiler/safepoint';
+import { GO_PREEMPT_REFERENCE, LLVM_STATEPOINTS_REFERENCE, safepointPresets } from './content/safepoint';
+import { SafepointView } from './components/SafepointView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -183,13 +186,14 @@ const stageNames: Record<Stage, string> = {
   typeinfer: T('类型推断'),
   flowcheck: T('控制流检查'),
   refcount: T('引用计数的插入与省略'),
+  safepoint: T('安全点与栈图'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -260,6 +264,11 @@ const inputCopy = {
     title: T('对象程序'), format: T('Mini C / 对象方言'), custom: T('自定义对象程序'), file: 'refcount.mc',
     field: T('对象程序代码'), run: T('插入加减并运行'), dirty: T('程序已修改。插入加减并运行后更新右侧结果。'),
     presets: refcountPresets,
+  },
+  safepoint: {
+    title: T('对象程序'), format: T('Mini C / 对象方言'), custom: T('自定义对象程序'), file: 'safepoint.mc',
+    field: T('对象程序代码'), run: T('插入安全点并运行'), dirty: T('程序已修改。插入安全点并运行后更新右侧结果。'),
+    presets: safepointPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -494,7 +503,11 @@ export default function App() {
     () => (inputKind === 'refcount' ? analyzeRefcount(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult;
+  const safepointResult = useMemo(
+    () => (inputKind === 'safepoint' ? analyzeSafepoint(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -532,6 +545,7 @@ export default function App() {
     typeinfer: { source: typeInferPresets[0].code, draft: typeInferPresets[0].code },
     flowcheck: { source: flowCheckPresets[0].code, draft: flowCheckPresets[0].code },
     refcount: { source: refcountPresets[0].code, draft: refcountPresets[0].code },
+    safepoint: { source: safepointPresets[0].code, draft: safepointPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1343,6 +1357,13 @@ export default function App() {
                           <p>{T('程序用实验 16 的函数方言：顶层定义形如 int add(int a, int b) { return a + b; }，用 add(3, 4) 调用；形参与返回值使用 int / bool，支持递归、块作用域、if / else、while 和 print。顶层语句一直由解释器执行，只有函数会被编译。')}</p>
                           <p>{T('第一行可以写 // jit hot=100 rare=0：hot 是函数被解释执行多少次以后编译（1–5000），rare 是冷的一边最多占这个条件执行次数的百分之几（0–20，0 表示一次也没走过才算冷）。不写的项用这些默认值。每种做法最多执行 200000 条字节码和指令、32 帧（含入口）。')}</p>
                         </details>
+                      ) : inputKind === 'safepoint' ? (
+                        <details className="language-help">
+                          <summary>{T('程序和堆的设置怎么写？')}</summary>
+                          <p>{T('程序用实验 34 的对象方言：class 只有字段，new Point(1, 2) 按字段顺序给出初值，p.x 读写字段，对象引用可以是 null；程序从 int main() 开始执行。每条路径都要 return。')}</p>
+                          <p>{T('第一行可以写 // heap size=256 every=40 poll=8：size 是堆每一半的字节数（64–8192），every 是别的线程每隔多少条指令请求一次收集（0–5000，0 表示不请求），poll 是第四版隔几轮回边才检查一次（2–64）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
+                          <p>{T('右侧先把程序降低成指令，列出每个安全点的栈图，再让五个版本各跑一遍：只在申请对象处停、回边和函数入口轮询、栈图只记活着的引用、隔几轮才轮询，以及故意随时停下的一版。收集器每次都搬动所有活着的对象，用到没改的旧地址就停下报错。')}</p>
+                        </details>
                       ) : inputKind === 'gengc' ? (
                         <details className="language-help">
                           <summary>{T('程序和堆的设置怎么写？')}</summary>
@@ -1451,7 +1472,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'refcount' ? (
+                        {inputKind === 'safepoint' ? (
+                          safepointResult?.ok && <SafepointView key={source} analysis={safepointResult.analysis} step={currentStep} />
+                        ) : inputKind === 'refcount' ? (
                           refcountResult?.ok && <RefcountView key={source} analysis={refcountResult.analysis} step={currentStep} />
                         ) : inputKind === 'flowcheck' ? (
                           flowCheckResult?.ok && <FlowCheckView key={source} analysis={flowCheckResult.analysis} step={currentStep} />
@@ -1953,7 +1976,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集与引用计数）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA 与一般的指针别名分析（循环向量化只处理指向数组固定位置的指针）、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2291,6 +2314,8 @@ function Home({
                               ? T('能否正常完成 / 执行不到的语句 / 缺少 return / 确定赋值 / 和运行对照')
                               : item.id === 'refcount'
                               ? T('朴素插入 / 成对消去 / 借用 / 转交 / 加锁')
+                              : item.id === 'safepoint'
+                              ? T('派生指针 / 安全点 / 栈图 / 轮询 / 随时停下')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2486,7 +2511,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'flowcheck' || lesson.id === 'refcount'
+            lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
               : lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
@@ -2693,6 +2718,13 @@ function Reading({
             <a href={CLANG_ARC_REFERENCE} target="_blank" rel="noreferrer">Clang · Objective-C Automatic Reference Counting ↗</a>
             <a href={PYTHON_BORROW_REFERENCE} target="_blank" rel="noreferrer">Python · dis: LOAD_FAST_BORROW ↗</a>
             <a href={LEAN_RC_REFERENCE} target="_blank" rel="noreferrer">arXiv · Counting Immutable Beans ↗</a>
+          </>
+        )}
+        {lesson.id === 'safepoint' && (
+          <>
+            <small>{T('概念来源：2026-12-14 从本地缓存重读原书第 32 讲（为什么在垃圾收集时要停下整个程序：整理或拷贝内存时，程序必须停在安全点，在这些地方修改对象的地址不会破坏数据的一致性；成员变量的地址由对象地址加偏移量算出，对象地址改了还去访问原来的地址就会出错；安全点是编译器插入到代码中的片段；还要停下其他线程）；补充核对 LLVM 的 Statepoints 文档（安全点的定义、派生指针按同样的偏移量跟着对象重新定位、gc.relocate 的基址操作数、安全点之后不能再用没重新定位的值）与 Go 1.14 的发布说明（异步抢占让不含函数调用的循环不再明显拖慢垃圾收集）。本页的语言、指令、栈图格式与轮询方式为教学设计。')}</small>
+            <a href={LLVM_STATEPOINTS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Garbage Collection Safepoints in LLVM ↗</a>
+            <a href={GO_PREEMPT_REFERENCE} target="_blank" rel="noreferrer">Go · Go 1.14 Release Notes ↗</a>
           </>
         )}
         {lesson.id === 'typeinfer' && (
