@@ -13,7 +13,7 @@ npm run dev
 
 打开终端显示的地址（默认 `http://127.0.0.1:5173`）。所有编译与执行发生在浏览器中，无后端、账号或 API Key。
 
-线上版本公开发布在 Cloudflare Workers：<https://compiler.jinyao-chen.com>（英文 `/en/`、德文 `/de/`）。只上传静态构建产物，不加载统计脚本，详见 [部署说明](docs/cloudflare.md)。
+线上版本公开发布在 Cloudflare Workers：<https://compiler.jinyao-chen.com>（英文 `/en/`、德文 `/de/`）。只上传静态构建产物；访问统计由 Cloudflare 自动注入，详见 [部署说明](docs/cloudflare.md)。
 
 ```sh
 npm run check       # 类型检查、算法与状态测试、生产构建

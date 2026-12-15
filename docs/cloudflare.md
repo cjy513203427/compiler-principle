@@ -1,6 +1,6 @@
 # Cloudflare 部署
 
-目标为 Workers Static Assets：所有扫描、解析、优化、执行和笔记都在浏览器中完成，没有 Worker 请求处理代码、绑定、账号系统或数据库。配置与同级 `transformer-animation` 一致，但不加载访问统计脚本（见下文）。
+目标为 Workers Static Assets：所有扫描、解析、优化、执行和笔记都在浏览器中完成，没有 Worker 请求处理代码、绑定、账号系统或数据库。配置与同级 `transformer-animation` 一致。
 
 ## 发布
 
@@ -38,7 +38,7 @@ npm run deploy
 
 - 只上传 `dist/`：构建产物与 `public/` 中的图标和汇编附录样例。`.cache/` 中的原书缓存、抓取元数据和私人笔记都不会打包或上传。
 - 私人笔记仍只在访问者浏览器的 `localStorage` 中，不会发送到 Cloudflare。
-- 不加载 Cloudflare Web Analytics 或其他统计脚本，来源页“访问节制与离线内容”的说明依赖这一点。`compiler.jinyao-chen.com` 经 Cloudflare 代理，控制台 Web Analytics 的自动设置可能向页面注入脚本，需要在那里确认本站没有启用。若要像兄弟项目那样统计访问量，需要先在控制台 Web Analytics 中为上面的主机名添加站点，再在 `vite.config.ts` 中仅为部署构建插入脚本，并同步修改该说明与 README。
+- 仓库代码和 `dist/` 中没有统计脚本。正式地址经 Cloudflare 代理，由控制台 Web Analytics（站点 `jinyao-chen.com`）的自动设置在返回页面时注入；workers.dev 旧地址与本地页面不注入。`curl` 默认请求看不到，需要用浏览器检查。来源页“访问节制与离线内容”写明了这一点：若在控制台关闭统计，需同步修改该说明与 README。
 - Workers & Pages → Worker → Metrics 只有原始请求数，每个 JS、CSS 文件都算一次，爬虫也计入，不区分页面和访客。
 
 ## 官方参考
