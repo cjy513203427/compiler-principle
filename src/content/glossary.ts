@@ -341,4 +341,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'safepoint', step: 4, term: T('精确式收集'), english: 'Precise GC', definition: T('确切知道每个地址放在哪里的垃圾收集：靠编译器给的栈图和对象的字段布局，不会把整数当成指针，所以能放心搬动对象。') },
   { lab: 'safepoint', step: 5, term: T('轮询'), english: 'Safepoint poll', definition: T('编译器插在循环回边和函数入口的一小段检查：有人请求收集，就在这里停下。') },
   { lab: 'safepoint', step: 5, term: T('异步抢占'), english: 'Asynchronous preemption', definition: T('不必等线程自己走到检查点，运行时就能从外面打断它、让它停下。') },
+
+  { lab: 'devirt', step: 1, term: T('虚分派'), english: 'Virtual dispatch', definition: T('运行时按对象实际的类决定调用哪个实现：子类覆盖了父类的方法，编译时就不知道会调用哪一个。') },
+  { lab: 'devirt', step: 1, term: T('方法表'), english: 'Method table (vtable)', definition: T('每个类一张的表，每个方法占一项，放着这个类要用的实现；子类先抄下父类的表，再换掉覆盖的方法。') },
+  { lab: 'devirt', step: 1, term: T('间接调用'), english: 'Indirect call', definition: T('要调用谁存在变量里、运行时才知道的调用；调用谁已经写在指令里的，叫直接调用。') },
+  { lab: 'devirt', step: 3, term: T('类层次分析'), english: 'Class hierarchy analysis (CHA)', definition: T('看一个类和它的所有子类，找出一次方法调用可能用到的全部实现；只有一种，就不用虚分派。') },
+  { lab: 'devirt', step: 3, term: T('去虚化'), english: 'Devirtualization', definition: T('把虚方法调用变成直接调用，或者再进一步内联进来。') },
+  { lab: 'devirt', step: 5, term: T('类型统计'), english: 'Type profile', definition: T('运行时在每个调用点记下的数：对象各是什么类、来过多少次。') },
+  { lab: 'devirt', step: 6, term: T('多态内联'), english: 'Polymorphic inlining', definition: T('把一个调用点最常用的几种实现都内联进来，开头测试对象的类型选一个；都不是，就走原来的虚分派。') },
 ];

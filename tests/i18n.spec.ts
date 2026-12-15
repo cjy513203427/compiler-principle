@@ -47,6 +47,7 @@ const LABS = [
   'flowcheck',
   'refcount',
   'safepoint',
+  'devirt',
 ];
 const NAMES = {
   en: {

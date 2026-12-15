@@ -50,6 +50,7 @@ const picks: Record<Stage, string[]> = {
   flowcheck: ['Semantic analysis', 'Statement', 'Control flow', 'Dataflow analysis', 'Return value'],
   refcount: ['Scope', 'Live', 'Parameter', 'Argument', 'Return value', 'Reference', 'Reference counting', 'Escape analysis'],
   safepoint: ['Garbage collection (GC)', 'Root', 'Heap', 'Stop-and-copy', 'Safepoint', 'Stop-the-world (STW)', 'Live', 'Back edge'],
+  devirt: ['Inlining', 'Profiling', 'Deoptimization', 'Recursion', 'Return value'],
   lalr: ['FIRST set', 'FOLLOW set', 'Conflict', 'Reduce', 'Rightmost derivation', 'Item', 'Simple LR(1)', 'Ambiguity'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],
   pre: ['Dominator tree', 'Static single assignment (SSA)', 'Critical edge', 'Available expression', 'Partial redundancy', 'Value numbering', 'Common subexpression elimination (CSE)', 'Loop-invariant code motion'],

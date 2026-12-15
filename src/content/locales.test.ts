@@ -102,6 +102,7 @@ async function labs() {
     flowcheck: (await import('../compiler/flowcheck')).analyzeFlow,
     refcount: (await import('../compiler/refcount')).analyzeRefcount,
     safepoint: (await import('../compiler/safepoint')).analyzeSafepoint,
+    devirt: (await import('../compiler/devirt')).analyzeDevirt,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -146,6 +147,7 @@ async function labs() {
     ['flowcheck', (await import('./flowcheck')).flowCheckPresets, own.flowcheck],
     ['refcount', (await import('./refcount')).refcountPresets, own.refcount],
     ['safepoint', (await import('./safepoint')).safepointPresets, own.safepoint],
+    ['devirt', (await import('./devirt')).devirtPresets, own.devirt],
   ];
   return lists;
 }
@@ -188,6 +190,7 @@ const CONTENT = {
   flowcheck: () => import('./flowcheck'),
   refcount: () => import('./refcount'),
   safepoint: () => import('./safepoint'),
+  devirt: () => import('./devirt'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

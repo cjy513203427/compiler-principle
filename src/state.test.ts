@@ -33,6 +33,7 @@ import { typeInferPresets } from './content/typeinfer';
 import { flowCheckPresets } from './content/flowcheck';
 import { refcountPresets } from './content/refcount';
 import { safepointPresets } from './content/safepoint';
+import { devirtPresets } from './content/devirt';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -339,4 +340,14 @@ it('opens the safepoint lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=safepoint&code=' + 'a'.repeat(2001)).source).toBe(safepointPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { safepoint: '栈图' }, completed: ['safepoint'] }))
     .toEqual({ version: 1, notes: { safepoint: '栈图' }, completed: ['safepoint'] });
+});
+
+it('opens the virtual method lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=devirt')).toMatchObject({ route: 'devirt', source: devirtPresets[0].code });
+  for (const preset of devirtPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'devirt', devirtPresets[3].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'devirt', source: devirtPresets[3].code, step: 5 });
+  expect(readUrl('?lab=devirt&code=' + 'a'.repeat(2001)).source).toBe(devirtPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { devirt: '退路' }, completed: ['devirt'] }))
+    .toEqual({ version: 1, notes: { devirt: '退路' }, completed: ['devirt'] });
 });

@@ -36,6 +36,7 @@ import { typeInferLesson } from './typeinfer';
 import { flowCheckLesson } from './flowcheck';
 import { refcountLesson } from './refcount';
 import { safepointLesson } from './safepoint';
+import { devirtLesson } from './devirt';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -990,6 +991,7 @@ export const lessons: Lesson[] = [
   flowCheckLesson,
   refcountLesson,
   safepointLesson,
+  devirtLesson,
 ];
 export const flowPresets = [
   {

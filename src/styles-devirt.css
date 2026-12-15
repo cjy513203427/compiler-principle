@@ -1,0 +1,41 @@
+/* Lab 46: method tables, the code of each version with inlined bodies indented, type profiles, and the six versions. */
+.dv-code .code-row { flex-wrap: wrap; }
+.dv-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.dv-chips { flex: 1 0 100%; white-space: normal; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 2px 0 0; padding: 0 0 0 28px; list-style: none; font-size: 11px; line-height: 1.5; }
+.dv-chip { max-width: 100%; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; overflow-wrap: anywhere; }
+.dv-chip code { font-family: var(--mono); font-size: 11px; }
+.dv-chip.dv-virtual { color: #f5d38a; border-color: #7a6340; }
+.dv-chip.dv-known { color: #9be3a8; border-color: #3d6b47; }
+.dv-chip.dv-guarded { color: #9cc8f5; border-color: #3f5f80; }
+.dv-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.dv-pairs > div { display: contents; }
+.dv-pairs dt { color: var(--muted); }
+.dv-pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dv-pairs dd small { display: block; color: var(--muted); }
+.dv-verdict.dv-broken, .dv-verdict.dv-different, .dv-verdict.dv-lucky { color: #b42318; font-weight: 700; }
+.dv-function + .dv-function { margin-top: 14px; }
+.dv-function h4 { margin: 0 0 6px; }
+.dv-function h4 small { color: var(--muted); font-weight: 400; }
+.devirt-view h4 { margin: 14px 0 6px; }
+.dv-ins td { padding-block: 4px; }
+.dv-ins td:nth-child(3) { white-space: nowrap; }
+.dv-ins td:nth-child(4) { min-width: 8em; white-space: normal; color: var(--muted); }
+.dv-ins tr.dv-inline { background: var(--lime); }
+.dv-ins tr.dv-inline td:nth-child(3), .dv-ins tr.dv-guard td:nth-child(3), .dv-ins tr.dv-icall td:nth-child(3) { font-weight: 700; }
+.dv-slots { margin: 0; padding: 0; list-style: none; }
+.dv-slots li > span { display: inline-block; min-width: 1.4em; color: var(--muted); }
+.dv-slots li small { margin-left: 6px; color: var(--muted); }
+.dv-slots li.dv-own code { font-weight: 700; }
+.dv-profile td:nth-child(4) { min-width: 10em; white-space: normal; }
+.dv-classes tr.dv-late td:nth-child(3) { color: #b42318; font-weight: 700; }
+.dv-bar { display: inline-block; height: 8px; border-radius: 2px; background: #4c7fb8; }
+.dv-compare th { min-width: 3.4em; white-space: normal; vertical-align: bottom; }
+.dv-compare th, .dv-compare td { padding-inline: 6px; }
+.dv-compare td:first-child { min-width: 7.5em; white-space: normal; }
+.dv-compare td:nth-child(2) { min-width: 9em; white-space: normal; }
+.devirt-view tr.dv-bad td:nth-child(2) { color: #b42318; font-weight: 700; }
+@media (max-width: 520px) {
+  .dv-pairs { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dv-pairs dd { margin-bottom: 6px; }
+  .dv-chips { padding-left: 0; }
+}

@@ -18,6 +18,7 @@ import { analyzeTypeInference } from '../compiler/typeinfer';
 import { analyzeFlow } from '../compiler/flowcheck';
 import { analyzeRefcount } from '../compiler/refcount';
 import { analyzeSafepoint } from '../compiler/safepoint';
+import { analyzeDevirt } from '../compiler/devirt';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -41,6 +42,7 @@ import { typeInferPresets } from './typeinfer';
 import { flowCheckPresets } from './flowcheck';
 import { refcountPresets } from './refcount';
 import { safepointPresets } from './safepoint';
+import { devirtPresets } from './devirt';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -116,6 +118,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['flowcheck', flowCheckPresets, analyzeFlow],
   ['refcount', refcountPresets, analyzeRefcount],
   ['safepoint', safepointPresets, analyzeSafepoint],
+  ['devirt', devirtPresets, analyzeDevirt],
 ];
 
 /**
@@ -193,6 +196,7 @@ const panelFiles: Record<string, string> = {
   'FlowCheckView.tsx': 'flowcheck',
   'RefcountView.tsx': 'refcount',
   'SafepointView.tsx': 'safepoint',
+  'DevirtView.tsx': 'devirt',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -268,6 +272,7 @@ describe('glossary', () => {
     'gc 增量收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
     'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',
+    'speculate 多态内联': 'the note on real JITs sums it up in one sentence and points to lab 46',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
