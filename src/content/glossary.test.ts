@@ -23,6 +23,7 @@ import { analyzeAlias } from '../compiler/alias';
 import { analyzeBurs } from '../compiler/burs';
 import { analyzeConcurrent } from '../compiler/concurrent';
 import { analyzeLocks } from '../compiler/locks';
+import { analyzeSlp } from '../compiler/slp';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -51,6 +52,7 @@ import { aliasPresets } from './alias';
 import { bursPresets } from './burs';
 import { concurrentPresets } from './concurrent';
 import { locksPresets } from './locks';
+import { slpPresets } from './slp';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -131,6 +133,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['burs', bursPresets, analyzeBurs],
   ['concurrent', concurrentPresets, analyzeConcurrent],
   ['locks', locksPresets, analyzeLocks],
+  ['slp', slpPresets, analyzeSlp],
 ];
 
 /**
@@ -213,6 +216,7 @@ const panelFiles: Record<string, string> = {
   'BursView.tsx': 'burs',
   'ConcurrentView.tsx': 'concurrent',
   'LocksView.tsx': 'locks',
+  'SlpView.tsx': 'slp',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -295,6 +299,8 @@ describe('glossary', () => {
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
     'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',
     'speculate 多态内联': 'the note on real JITs sums it up in one sentence and points to lab 46',
+    'vectorize 超字级并行': 'the note names what this lab leaves out and points to lab 51',
+    'vectorize SLP': 'the same pointer to lab 51',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

@@ -38,6 +38,7 @@ import { aliasPresets } from './content/alias';
 import { bursPresets } from './content/burs';
 import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
+import { slpPresets } from './content/slp';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -394,4 +395,14 @@ it('opens the lock elimination lab with its preset and a bounded program', () =>
   expect(readUrl('?lab=locks&code=' + 'a'.repeat(2001)).source).toBe(locksPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { locks: '锁粗化' }, completed: ['locks'] }))
     .toEqual({ version: 1, notes: { locks: '锁粗化' }, completed: ['locks'] });
+});
+
+it('opens the SLP vectorization lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=slp')).toMatchObject({ route: 'slp', source: slpPresets[0].code });
+  for (const preset of slpPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'slp', slpPresets[5].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'slp', source: slpPresets[5].code, step: 4 });
+  expect(readUrl('?lab=slp&code=' + 'a'.repeat(2001)).source).toBe(slpPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { slp: '调换操作数' }, completed: ['slp'] }))
+    .toEqual({ version: 1, notes: { slp: '调换操作数' }, completed: ['slp'] });
 });

@@ -113,7 +113,7 @@ export const vectorizeLesson: Lesson = {
     {
       title: T('SLP：不在循环里也能凑成向量'),
       body: T(
-        '原书还提到超字级并行（Superword-Level Parallelism，SLP）：基本块里几条相同的运算，比如 a0 = b0 + c0、a1 = b1 + c1，可以合成一条向量指令，不需要循环。LLVM 的 SLP 向量化器就把相似的、互不依赖的指令合并成向量指令。本页只做循环向量化。',
+        '原书还提到超字级并行（Superword-Level Parallelism，SLP）：基本块里几条相同的运算，比如 a0 = b0 + c0、a1 = b1 + c1，可以合成一条向量指令，不需要循环。LLVM 的 SLP 向量化器就把相似的、互不依赖的指令合并成向量指令。本页只做循环向量化，SLP 见实验 51。',
       ),
     },
   ],

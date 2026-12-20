@@ -41,6 +41,7 @@ import { aliasLesson } from './alias';
 import { bursLesson } from './burs';
 import { concurrentLesson } from './concurrent';
 import { locksLesson } from './locks';
+import { slpLesson } from './slp';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1000,6 +1001,7 @@ export const lessons: Lesson[] = [
   bursLesson,
   concurrentLesson,
   locksLesson,
+  slpLesson,
 ];
 export const flowPresets = [
   {

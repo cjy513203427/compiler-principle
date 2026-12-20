@@ -52,6 +52,7 @@ const LABS = [
   'burs',
   'concurrent',
   'locks',
+  'slp',
 ];
 const NAMES = {
   en: {

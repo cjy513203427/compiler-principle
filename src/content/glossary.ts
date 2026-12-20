@@ -377,4 +377,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'locks', step: 4, term: T('重入'), english: 'Reentrancy', definition: T('一个线程再次拿自己已经拿着的锁，不用等，只把计数加一；计数回到 0 才真正放开。') },
   { lab: 'locks', step: 5, term: T('锁粗化'), english: 'Lock coarsening', definition: T('紧挨着、锁同一个对象的几段临界区合成一段，省掉中间的解锁和再加锁；HotSpot 不在循环里这样做，免得锁被拿着太久。') },
   { lab: 'locks', step: 6, term: T('丢失更新'), english: 'Lost update', definition: T('两个线程先后读了同一个字段，各自算好再写回去，后写的把先写的结果盖掉了。') },
+  { lab: 'slp', step: 1, term: T('超字级并行'), english: 'Superword-level parallelism (SLP)', definition: T('把一个基本块里几条做同样事情、互不依赖的标量指令合成一条向量指令，不需要循环；LLVM 的 SLP 向量化器就做这件事。') },
+  { lab: 'slp', step: 2, term: T('种子'), english: 'Seed', definition: T('SLP 建树的起点：写同一个数组、元素挨着的几条写，正好能合成一条向量写。') },
+  { lab: 'slp', step: 2, term: T('同构'), english: 'Isomorphic instructions', definition: T('几条指令做同样的运算，可以合成一条向量运算；它们的操作数再分别凑成向量。') },
+  { lab: 'slp', step: 2, term: T('广播'), english: 'Broadcast (splat)', definition: T('把一个标量值复制到向量的每条通道，一条指令就够。') },
+  { lab: 'slp', step: 3, term: T('代价模型'), english: 'Cost model', definition: T('估算一种改写省下多少、又多花多少，决定值不值得做；SLP 要把拼起来、取出来的指令也算进去。') },
 ];

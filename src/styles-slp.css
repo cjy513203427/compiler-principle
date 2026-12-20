@@ -1,0 +1,23 @@
+/* Lab 51: the trees of the SLP vectorizer, one row per node and one column per lane, and the code it generates. */
+.slp-view .table-scroll { margin-bottom: 12px; }
+.slp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; font-size: 13px; }
+.slp-pick select { max-width: 100%; min-height: 36px; font: inherit; }
+.slp-decision { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #b9a88f; background: #faf6ef; font-size: 14px; overflow-wrap: anywhere; }
+.slp-decision-vectorized { border-left-color: #2f7a4a; background: #eef7f0; }
+.slp-decision-forced { border-left-color: #b06d12; background: #fcf3e3; }
+.slp-decision-blocked { border-left-color: #a33b3b; background: #fbecea; }
+.slp-tree th, .slp-tree td { white-space: nowrap; }
+.slp-tree td:last-child { white-space: normal; min-width: 14em; overflow-wrap: anywhere; }
+.slp-tree tr.slp-vector td.slp-what { font-weight: 600; }
+.slp-tree tr.slp-build td.slp-what { color: #7a4b00; }
+.slp-tree tr.slp-total td { border-top: 2px solid #d9cbb5; font-weight: 700; }
+.slp-cost { font-variant-numeric: tabular-nums; }
+.slp-swapped { margin-left: 4px; font-size: 11px; color: #1d4f91; }
+.slp-seeds, .slp-extracts { margin: 0 0 12px; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.slp-versions td, .slp-compare td { overflow-wrap: anywhere; }
+.slp-versions th, .slp-compare th { min-width: 6.5em; }
+.slp-code .code-row.slp-line-vector code { color: #1f5f36; font-weight: 600; }
+.slp-code .code-row.slp-line-build code { color: #7a4b00; }
+.slp-code .code-row.slp-line-extract code { color: #1d4f91; }
+.slp-code .code-row > span { min-width: 3.5em; }
+.slp-source .code-row code { white-space: pre-wrap; }

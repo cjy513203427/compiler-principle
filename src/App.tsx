@@ -129,6 +129,9 @@ import {
   locksPresets,
 } from './content/locks';
 import { LocksView } from './components/LocksView';
+import { analyzeSlp } from './compiler/slp';
+import { LLVM_SLP_DOCS_REFERENCE, LLVM_SLP_VECTORIZER_REFERENCE, slpPresets } from './content/slp';
+import { SlpView } from './components/SlpView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -221,13 +224,14 @@ const stageNames: Record<Stage, string> = {
   burs: T('指令选择：怎样才最省'),
   concurrent: T('并发收集与写屏障'),
   locks: T('锁消除与锁粗化'),
+  slp: T('SLP 向量化'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -328,6 +332,11 @@ const inputCopy = {
     title: T('多线程的对象程序与锁'), format: T('Mini C / 对象方言 + spawn + synchronized'), custom: T('自定义加锁的程序'), file: 'locks.mc',
     field: T('多线程程序与调度的设置'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
     presets: locksPresets,
+  },
+  slp: {
+    title: T('直线代码与向量宽度'), format: T('数组方言 + // simd 设置'), custom: T('自定义直线代码'), file: 'block.simd',
+    field: T('直线代码与向量宽度'), run: T('分析并向量化'), dirty: T('程序已修改。分析并向量化后更新右侧结果。'),
+    presets: slpPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -586,7 +595,11 @@ export default function App() {
     () => (inputKind === 'locks' ? analyzeLocks(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult;
+  const slpResult = useMemo(
+    () => (inputKind === 'slp' ? analyzeSlp(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -630,6 +643,7 @@ export default function App() {
     burs: { source: bursPresets[0].code, draft: bursPresets[0].code },
     concurrent: { source: concurrentPresets[0].code, draft: concurrentPresets[0].code },
     locks: { source: locksPresets[0].code, draft: locksPresets[0].code },
+    slp: { source: slpPresets[0].code, draft: slpPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1449,6 +1463,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'slp' ? (
+                        <details className="language-help">
+                          <summary>{T('直线代码和向量宽度怎么写？')}</summary>
+                          <p>{T('先声明数组：int a[8]; 的初值全是 0，int b[8] = i + 1; 用下标 i、整数和 + - * % 写初值。数组长度 1–64，所有数组合计最多 256 个元素，最多 8 个数组。')}</p>
+                          <p>{T('再写语句：int t = b[0] * 2; 声明标量，t = t + 1; 给标量赋值，a[0] = t; 写数组元素，print(a[0]); 输出。表达式只有整数、标量、下标是整数的数组元素、+ - * 和括号，int 运算按 32 位回绕。没有循环、分支和函数调用。最多 40 条语句、16 个标量，一个表达式最多 24 个数字、名字和运算符。')}</p>
+                          <p>{T('第一行可以写 // simd width=4：一条向量指令一次处理几个 int，可选 2、4、8，不写就是 4。')}</p>
+                          <p>{T('右侧先把程序降低成标量指令、找出种子，再让六个版本各做一遍：只用标量、只试整组、也试更窄的组、再调换操作数、不看代价，以及故意做错的不检查内存依赖。每个版本生成的代码都真的执行，再和标量执行核对。')}</p>
+                        </details>
                       ) : inputKind === 'locks' ? (
                         <details className="language-help">
                           <summary>{T('synchronized 和调度怎么写？')}</summary>
@@ -1593,7 +1615,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'locks' ? (
+                        {inputKind === 'slp' ? (
+                          slpResult?.ok && <SlpView key={source} analysis={slpResult.analysis} step={currentStep} />
+                        ) : inputKind === 'locks' ? (
                           locksResult?.ok && <LocksView key={source} analysis={locksResult.analysis} step={currentStep} />
                         ) : inputKind === 'concurrent' ? (
                           concurrentResult?.ok && <ConcurrentView key={source} analysis={concurrentResult.analysis} step={currentStep} />
@@ -2219,6 +2243,14 @@ export default function App() {
                   <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
                   <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
                   <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
+                  <p>{T('第 50 个实验于 2026-12-20 编写，这次没有重新读取原书，沿用第 34 个实验 2026-12-11 从本地缓存重读第 15 讲时的记录：逃逸分析一节说，线程安全的类每次操作都要加锁，对象不会被别的线程拿到时可以去掉；ArgEscape 的对象不能放进栈帧，却能做锁消除。原书没有展开锁粗化和嵌套的锁，这两部分另核对 OpenJDK HotSpot C2 的源码：escape.cpp（锁住的对象不是全局逃逸、加锁和解锁成对，才去掉）、callnode.cpp（锁节点分 Regular、NonEscObj、Coarsened、Nested 四种；只在不成环的控制流里合并紧挨着的锁）、c2_globals.hpp（EliminateLocks、EliminateNestedLocks 开关）和 objectMonitor.hpp（重入次数 _recursions）。对象方言里的 synchronized、确定的轮转调度、六个版本的划分与执行中的互斥核对，是本项目的做法。')}</p>
+                  <a href={HOTSPOT_LOCK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.cpp ↗</a>
+                  <a href={HOTSPOT_LOCK_NODES_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/callnode.cpp ↗</a>
+                  <a href={HOTSPOT_LOCK_FLAGS_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/c2_globals.hpp ↗</a>
+                  <a href={HOTSPOT_MONITOR_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · runtime/objectMonitor.hpp ↗</a>
+                  <p>{T('第 51 个实验于 2026-12-20 编写，这次没有重新读取原书，沿用第 38 个实验 2026-12-13 从本地缓存重读第 07 讲时的记录：“化零为整，向量计算”一节说，SIMD 指令在一条指令里计算多个数据，超字级并行把基本块里的多个变量组成向量。原书没有展开 SLP 的做法，这部分另核对 LLVM 的文档 Vectorizers.md 的 SLP 一节（把相似、互不依赖的指令合成向量指令；A[0] = a1*(a1 + b1) 的例子；自下而上地处理代码）和源码 SLPVectorizer.cpp（先找能合成向量写的相邻写，再顺着 use-def 链建树，找到划算的树才向量化；-slp-threshold 默认是 0；候选宽度从最大的开始一半一半地减；排不出调度的一组只好拼起来；树外还要用的值要取出来；重复的值先去重，再用 shuffle 复制；调换操作数的打分来自 Look-ahead SLP 论文）。直线代码方言、只数条数的代价、六个版本的划分、只比一层的调换操作数和执行后的核对，是本项目的做法。')}</p>
+                  <a href={LLVM_SLP_DOCS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Vectorizers.md: The SLP Vectorizer ↗</a>
+                  <a href={LLVM_SLP_VECTORIZER_REFERENCE} target="_blank" rel="noreferrer">LLVM · SLPVectorizer.cpp ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2482,6 +2514,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'slp'
+                              ? T('种子 / 同构 / 拼起来与取出来 / 代价模型 / 调换操作数')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2681,7 +2715,7 @@ function Reading({
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
-              : lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
+              : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
@@ -2916,6 +2950,13 @@ function Reading({
             <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
             <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
             <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'slp' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-13 从本地缓存重读原书第 07 讲的记录（“化零为整，向量计算”一节：SIMD 指令在一条指令里计算多个数据；超字级并行把基本块里的多个变量组成向量，不需要循环），这次没有重新读取原书。原书没有展开 SLP 的做法，这部分来自 2026-12-20 核对的 LLVM 文档与源码：Vectorizers.md 的 SLP 一节（目标是把相似、互不依赖的指令合成向量指令，读写内存、算术运算、比较都可以；A[0] = a1*(a1 + b1) 的例子；自下而上地处理代码；clang 用 -fno-slp-vectorize 关掉它），以及 SLPVectorizer.cpp（开头的说明：先找能合成向量写的相邻写，再顺着 use-def 链建一棵树，找到划算的树才向量化，思路来自 Rosen、Nuzman、Zaks 的论文 Loop-Aware SLP in GCC；-slp-threshold 默认是 0，代价小于它的相反数才向量化；候选宽度从最大的开始一半一半地减；排不出调度的一组只好拼起来；树外还要用的值要取出来；重复的值先去重，再用 shuffle 复制；调换操作数的打分来自 Porpodas 等人在 CGO 2018 的论文 Look-ahead SLP）。两篇论文本身没有读。直线代码方言、只数条数的代价、六个版本的划分、只比一层的调换操作数和执行后的核对，是本项目的做法。')}</small>
+            <a href={LLVM_SLP_DOCS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Vectorizers.md: The SLP Vectorizer ↗</a>
+            <a href={LLVM_SLP_VECTORIZER_REFERENCE} target="_blank" rel="noreferrer">LLVM · SLPVectorizer.cpp ↗</a>
           </>
         )}
         {lesson.id === 'locks' && (
