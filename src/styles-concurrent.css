@@ -1,0 +1,4 @@
+/* Lab 49: a stack scanned by itself, without stopping the other threads. */
+.concurrent-pause-stack { background: #e5f3e8; }
+.concurrent-threads td:last-child, .concurrent-compare td { overflow-wrap: anywhere; }
+.concurrent-compare th { min-width: 7em; }

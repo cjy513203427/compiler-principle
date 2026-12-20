@@ -44,7 +44,7 @@ export type OStmt = NodeBase & { mark?: Mark; note?: string } & (
     | { kind: 'declare'; type: string; name: string; value: OExpr }
     | { kind: 'assign'; name: string; value: OExpr }
     | { kind: 'store'; object: OExpr; field: string; value: OExpr }
-    | { kind: 'print' | 'return' | 'discard'; value: OExpr }
+    | { kind: 'print' | 'return' | 'discard'; value: OExpr; spawn?: true }
     | { kind: 'block'; body: OStmt[] }
     | { kind: 'if'; condition: OExpr; then: OStmt; otherwise?: OStmt }
     | { kind: 'while'; condition: OExpr; body: OStmt }
@@ -83,7 +83,8 @@ export interface ObjectSource {
 const precedence: Record<string, number> = { '==': 1, '!=': 1, '<': 2, '<=': 2, '>': 2, '>=': 2, '+': 3, '-': 3, '*': 4, '/': 4 };
 const MAX_ARGS = Math.max(MAX_PARAMS, MAX_FIELDS);
 
-export function parseObjects(source: string): ObjectSource {
+/** `threads` also accepts `spawn f(…);` (lab 49): a call statement that starts a new thread. */
+export function parseObjects(source: string, options: { threads?: boolean } = {}): ObjectSource {
   const { tokens } = tokenize(source, { functions: true, objects: true });
   let cursor = 0;
   let serial = 0;
@@ -218,6 +219,14 @@ export function parseObjects(source: string): ObjectSource {
       }
       return { kind: 'if', condition, then: body, otherwise, ...node(token.start) };
     }
+    // `spawn` stays an ordinary name where it is assigned to or dereferenced.
+    if (options.threads && token.text === 'spawn' && peek(1).text !== '=' && peek(1).text !== '.') {
+      take();
+      const value = postfix();
+      if (value.kind !== 'call') fail(T('spawn 后面写一次函数调用，例如 spawn worker(list);'), value);
+      take(';');
+      return { kind: 'discard', value, spawn: true, ...node(token.start) };
+    }
     if (token.text === 'print' || token.text === 'return') {
       take();
       if (token.text === 'print') take('(');
@@ -254,7 +263,11 @@ export function parseObjects(source: string): ObjectSource {
       take(';');
       return { kind: 'discard', value, ...node(token.start) };
     }
-    return fail(T('这里需要声明、赋值、写字段、调用、return、print、if、while 或语句块。'));
+    return fail(
+      options.threads
+        ? T('这里需要声明、赋值、写字段、调用、spawn、return、print、if、while 或语句块。')
+        : T('这里需要声明、赋值、写字段、调用、return、print、if、while 或语句块。'),
+    );
   }
   function definition(): OFunction {
     if (functions.length === MAX_FUNCTIONS) fail(T('最多定义 {#0} 个函数（含 main）。', MAX_FUNCTIONS));

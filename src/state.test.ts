@@ -36,6 +36,7 @@ import { safepointPresets } from './content/safepoint';
 import { devirtPresets } from './content/devirt';
 import { aliasPresets } from './content/alias';
 import { bursPresets } from './content/burs';
+import { concurrentPresets } from './content/concurrent';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -372,4 +373,14 @@ it('opens the instruction selection lab with its preset and a bounded program', 
   expect(readUrl('?lab=burs&code=' + 'a'.repeat(2001)).source).toBe(bursPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { burs: '状态' }, completed: ['burs'] }))
     .toEqual({ version: 1, notes: { burs: '状态' }, completed: ['burs'] });
+});
+
+it('opens the concurrent collection lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=concurrent')).toMatchObject({ route: 'concurrent', source: concurrentPresets[0].code });
+  for (const preset of concurrentPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'concurrent', concurrentPresets[4].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'concurrent', source: concurrentPresets[4].code, step: 3 });
+  expect(readUrl('?lab=concurrent&code=' + 'a'.repeat(2001)).source).toBe(concurrentPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { concurrent: '混合屏障' }, completed: ['concurrent'] }))
+    .toEqual({ version: 1, notes: { concurrent: '混合屏障' }, completed: ['concurrent'] });
 });

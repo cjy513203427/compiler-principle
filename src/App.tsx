@@ -117,6 +117,9 @@ import {
   bursPresets,
 } from './content/burs';
 import { BursView } from './components/BursView';
+import { analyzeConcurrent } from './compiler/concurrent';
+import { concurrentPresets, GO_HYBRID_REFERENCE, GO_MGC_REFERENCE } from './content/concurrent';
+import { ConcurrentView } from './components/ConcurrentView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -207,13 +210,14 @@ const stageNames: Record<Stage, string> = {
   devirt: T('虚方法与多态内联'),
   alias: T('别名分析与指针'),
   burs: T('指令选择：怎样才最省'),
+  concurrent: T('并发收集与写屏障'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -304,6 +308,11 @@ const inputCopy = {
     title: T('程序与代价'), format: T('直线程序 / cost 与 without'), custom: T('自定义直线程序'), file: 'burs.c',
     field: T('直线程序代码'), run: T('选择指令并执行'), dirty: T('程序已修改。选择指令并执行后更新右侧结果。'),
     presets: bursPresets,
+  },
+  concurrent: {
+    title: T('多线程的对象程序与堆'), format: T('Mini C / 对象方言 + spawn + 堆的设置'), custom: T('自定义多线程程序'), file: 'threads.mc',
+    field: T('多线程程序与堆的设置'), run: T('运行并收集'), dirty: T('程序已修改。运行并收集后更新右侧结果。'),
+    presets: concurrentPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -554,7 +563,11 @@ export default function App() {
     () => (inputKind === 'burs' ? analyzeBurs(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult;
+  const concurrentResult = useMemo(
+    () => (inputKind === 'concurrent' ? analyzeConcurrent(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -596,6 +609,7 @@ export default function App() {
     devirt: { source: devirtPresets[0].code, draft: devirtPresets[0].code },
     alias: { source: aliasPresets[0].code, draft: aliasPresets[0].code },
     burs: { source: bursPresets[0].code, draft: bursPresets[0].code },
+    concurrent: { source: concurrentPresets[0].code, draft: concurrentPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1407,6 +1421,14 @@ export default function App() {
                           <p>{T('程序用实验 16 的函数方言：顶层定义形如 int add(int a, int b) { return a + b; }，用 add(3, 4) 调用；形参与返回值使用 int / bool，支持递归、块作用域、if / else、while 和 print。顶层语句一直由解释器执行，只有函数会被编译。')}</p>
                           <p>{T('第一行可以写 // jit hot=100 rare=0：hot 是函数被解释执行多少次以后编译（1–5000），rare 是冷的一边最多占这个条件执行次数的百分之几（0–20，0 表示一次也没走过才算冷）。不写的项用这些默认值。每种做法最多执行 200000 条字节码和指令、32 帧（含入口）。')}</p>
                         </details>
+                      ) : inputKind === 'concurrent' ? (
+                        <details className="language-help">
+                          <summary>{T('线程和堆的设置怎么写？')}</summary>
+                          <p>{T('程序用实验 34 的对象方言：class 只有字段，new Point(1, 2) 按字段顺序给出初值，p.x 读写字段，对象引用可以是 null；程序从 int main() 开始执行。每条路径都要 return。')}</p>
+                          <p>{T('spawn worker(list); 启动一个线程执行 worker，实参在启动时算好，返回值丢掉。同时最多 4 个线程（含 main），一次运行最多 spawn 32 次；main 返回以后等其他线程都结束。线程之间没有锁，只通过全局变量和对象交换数据。')}</p>
+                          <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
+                          <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
+                        </details>
                       ) : inputKind === 'burs' ? (
                         <details className="language-help">
                           <summary>{T('语句和代价怎么写？')}</summary>
@@ -1543,7 +1565,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'burs' ? (
+                        {inputKind === 'concurrent' ? (
+                          concurrentResult?.ok && <ConcurrentView key={source} analysis={concurrentResult.analysis} step={currentStep} />
+                        ) : inputKind === 'burs' ? (
                           bursResult?.ok && <BursView key={source} analysis={bursResult.analysis} step={currentStep} />
                         ) : inputKind === 'alias' ? (
                           aliasResult?.ok && <AliasView key={source} analysis={aliasResult.analysis} step={currentStep} />
@@ -2053,7 +2077,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数与安全点）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复、并发垃圾收集，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2161,6 +2185,10 @@ export default function App() {
                   <a href={X86_LEA_REFERENCE} target="_blank" rel="noreferrer">x86 · LEA ↗</a>
                   <a href={ARM_CONSTANTS_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM constants ↗</a>
                   <a href={ARM_ARITHMETIC_REFERENCE} target="_blank" rel="noreferrer">The Old New Thing · ARM arithmetic ↗</a>
+                  <p>{T('第 49 个实验于 2026-12-20 编写，这次没有重新读取原书，沿用第 35 个实验 2026-12-12 从本地缓存重读第 32 讲时的记录：增量收集和并发收集，三色标记，黑色对象永远不能指向白色对象，往黑色对象里存指针时把其中一个涂灰，编译器插入读写屏障。另核对 Go 的设计文档《Proposal: Eliminate STW stack re-scanning》（2016-10-21）：到 Go 1.7 时，停顿里唯一没有上限的部分是重扫栈；Dijkstra 屏障让栈一直是灰色、在停顿中重扫，Yuasa 屏障要在标记开始时停下来扫描或快照栈；混合屏障的伪代码，它要求新对象直接涂黑，可能留下更多浮动垃圾，启动 goroutine 时目标栈总是黑色、源栈是灰色时要把交过去的指针涂灰。还核对了 Go 运行时 mbarrier.go 的注释（混合屏障两次涂灰各防哪一种藏法，写全局变量也经过写屏障，免得结束时重扫全局变量）和 mgc.go 的阶段说明（停下所有线程打开写屏障，扫一个栈只停下那个 goroutine，新申请的对象直接标黑，标记结束时再停一次）。spawn、确定的轮转调度、收集器的节奏、停顿工作量的计法、七个版本的划分和回收前的可达性核对，是本项目的做法。')}</p>
+                  <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
+                  <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
+                  <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2420,6 +2448,8 @@ function Home({
                               ? T('指向集合 / 合并式 / 包含式 / 流敏感 / 省掉读写')
                               : item.id === 'burs'
                               ? T('树覆盖 / 最大吞进 / 动态规划 / BURS / x86 与 ARM')
+                              : item.id === 'concurrent'
+                              ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2621,7 +2651,7 @@ function Reading({
               ? '2026-12-14'
               : lesson.id === 'vectorize' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
-              : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate'
+              : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
               : lesson.id === 'escape'
               ? '2026-12-11'
@@ -2846,6 +2876,14 @@ function Reading({
             <a href={LLVM_ALIAS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Alias Analysis Infrastructure ↗</a>
             <a href={C_RESTRICT_REFERENCE} target="_blank" rel="noreferrer">cppreference · restrict type qualifier ↗</a>
             <a href={STEENSGAARD_REFERENCE} target="_blank" rel="noreferrer">Microsoft Research · Points-to Analysis in Almost Linear Time ↗</a>
+          </>
+        )}
+        {lesson.id === 'concurrent' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-12 从本地缓存重读原书第 32 讲的记录（增量收集和并发收集，三色标记，黑色对象不能指向白色对象，编译器插入读写屏障），这次没有重新读取原书；2026-12-20 另核对 Go 设计文档 17503 与运行时源码 mbarrier.go、mgc.go（插入屏障与重扫栈、删除屏障与开始时扫栈、混合屏障、启动 goroutine 时的涂灰、新对象直接涂黑）。')}</small>
+            <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
+            <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
+            <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
           </>
         )}
         {lesson.id === 'burs' && (

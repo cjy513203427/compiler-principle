@@ -52,6 +52,7 @@ const picks: Record<Stage, string[]> = {
   safepoint: ['Garbage collection (GC)', 'Root', 'Heap', 'Stop-and-copy', 'Safepoint', 'Stop-the-world (STW)', 'Live', 'Back edge'],
   devirt: ['Inlining', 'Profiling', 'Deoptimization', 'Recursion', 'Return value'],
   alias: ['Dataflow analysis', 'Fixed point', 'Parameter', 'Argument', 'Return value', 'Register', 'Undefined behavior', 'Alias analysis'],
+  concurrent: ['Heap', 'Root', 'Tri-color marking', 'Safepoint', 'Stop-the-world (STW)', 'Write barrier', 'Incremental collection', 'Floating garbage'],
   burs: ['Three-address code', 'Production', 'Nonterminal', 'Register', 'Maximal munch', 'Strength reduction', 'Directed acyclic graph (DAG)'],
   lalr: ['FIRST set', 'FOLLOW set', 'Conflict', 'Reduce', 'Rightmost derivation', 'Item', 'Simple LR(1)', 'Ambiguity'],
   tailcall: ['Recursion', 'Parallel copy', 'Stack frame', 'Call stack', 'Register', 'Calling convention', 'Prologue', 'Epilogue'],

@@ -362,4 +362,14 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'burs', step: 5, term: T('动态规划'), english: 'Dynamic programming', definition: T('先算小问题的最优答案并存下来，再拼出大问题的最优答案；选指令时，就是从叶子往上记下每种结果的最小代价。') },
   { lab: 'burs', step: 6, term: T('自底向上重写系统'), english: 'Bottom-up rewrite system (BURS)', definition: T('把动态规划的全部比较提前做成一张表，编译时每个节点只查一次，就知道该用哪条规则。') },
   { lab: 'burs', step: 8, term: T('两地址指令'), english: 'Two-address instruction', definition: T('把结果写回第一个操作数的指令，比如 x86 的 sub t1, y；原来的值还要用，就得先复制一份。') },
+
+  { lab: 'concurrent', step: 1, term: T('并发收集'), english: 'Concurrent collection', definition: T('收集器在另一个线程里标记，程序的线程照常运行，只在开始和结束时短暂停下所有线程。') },
+  { lab: 'concurrent', step: 1, term: T('修改者'), english: 'Mutator', definition: T('垃圾收集的文献对程序线程的叫法：它们一边运行，一边改对象之间的引用。') },
+  { lab: 'concurrent', step: 2, term: T('强三色不变式'), english: 'Strong tri-color invariant', definition: T('标记期间始终成立的一条规则：黑色对象不指向白色对象。') },
+  { lab: 'concurrent', step: 3, term: T('插入屏障'), english: 'Insertion barrier (Dijkstra)', definition: T('往对象或全局变量里写引用时，把写进去的对象涂灰；栈上的写入不经过它，所以要在标记结束时重扫栈。') },
+  { lab: 'concurrent', step: 4, term: T('删除屏障'), english: 'Deletion barrier (Yuasa)', definition: T('写引用时，把被覆盖的旧对象涂灰；开始标记时拿得到的对象这一轮都不会丢，但要在开始时扫完全部栈。') },
+  { lab: 'concurrent', step: 4, term: T('开始时的快照'), english: 'Snapshot at the beginning (SATB)', definition: T('删除屏障保证的结果：一轮标记开始时拿得到的对象，这一轮都会被标记、留下来。') },
+  { lab: 'concurrent', step: 4, term: T('弱三色不变式'), english: 'Weak tri-color invariant', definition: T('黑色对象可以指向白色对象，只要从某个灰色对象出发、只经过白色对象，还有一条路通向它。') },
+  { lab: 'concurrent', step: 5, term: T('混合屏障'), english: 'Hybrid write barrier', definition: T('Go 1.8 起用的写屏障：总把被覆盖的旧对象涂灰，当前线程的栈还没扫时也把写进去的对象涂灰；栈扫过一次就不用重扫。') },
+  { lab: 'concurrent', step: 8, term: T('标记辅助'), english: 'Mark assist', definition: T('Go 让正在申请内存的线程顺便帮收集器标记一些对象，免得标记跟不上申请；本页没有模拟。') },
 ];

@@ -21,6 +21,7 @@ import { analyzeSafepoint } from '../compiler/safepoint';
 import { analyzeDevirt } from '../compiler/devirt';
 import { analyzeAlias } from '../compiler/alias';
 import { analyzeBurs } from '../compiler/burs';
+import { analyzeConcurrent } from '../compiler/concurrent';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -47,6 +48,7 @@ import { safepointPresets } from './safepoint';
 import { devirtPresets } from './devirt';
 import { aliasPresets } from './alias';
 import { bursPresets } from './burs';
+import { concurrentPresets } from './concurrent';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -125,6 +127,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['devirt', devirtPresets, analyzeDevirt],
   ['alias', aliasPresets, analyzeAlias],
   ['burs', bursPresets, analyzeBurs],
+  ['concurrent', concurrentPresets, analyzeConcurrent],
 ];
 
 /**
@@ -205,6 +208,7 @@ const panelFiles: Record<string, string> = {
   'DevirtView.tsx': 'devirt',
   'AliasView.tsx': 'alias',
   'BursView.tsx': 'burs',
+  'ConcurrentView.tsx': 'concurrent',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -282,6 +286,8 @@ describe('glossary', () => {
     'activation 逃逸分析': 'points ahead to lab 34, which explains it',
     'gc 分代收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
     'gc 增量收集': 'the pauses step names the ways to shorten pauses in one line; lab 35 explains them',
+    'gc 并发收集': 'the same line names concurrent collection; lab 49 explains it',
+    'gengc 并发收集': 'the last step names it in one line and leaves it to lab 49',
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
     'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',
     'speculate 多态内联': 'the note on real JITs sums it up in one sentence and points to lab 46',

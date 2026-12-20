@@ -1,0 +1,78 @@
+import type { Lesson } from './lessons';
+import { T } from '../i18n';
+
+export { GO_BARRIER_REFERENCE } from './gengc';
+export const GO_HYBRID_REFERENCE = 'https://github.com/golang/proposal/blob/master/design/17503-eliminate-rescan.md';
+export const GO_MGC_REFERENCE = 'https://github.com/golang/go/blob/master/src/runtime/mgc.go';
+
+export const concurrentLesson: Lesson = {
+  id: 'concurrent', number: '49', title: T('并发收集与写屏障'), english: 'Concurrent collection and write barriers',
+  question: T('收集器和程序同时运行，程序还在改引用。怎样才不会把还在用的对象收走？'),
+  intro: T('实验 35 的增量收集把一轮标记拆成许多小段，和程序轮流执行。原书第 32 讲还提到并发收集：收集器在另一个线程里标记，程序的线程照常运行，只在开头和结尾短暂停下，同样要靠编译器插入的写屏障。这里给实验 34 的对象方言加上 spawn，可以启动几个线程；调度器让线程轮流执行，收集器每隔几条指令做一份工作。同一段程序交给七个版本：停下整个世界、不加屏障、两种插入屏障、两种删除屏障和 Go 1.8 起用的混合屏障，其中三个故意做错。每次回收之前都独立核对一遍可达性，看谁收走了程序还拿得到的对象，再对照各版本停下所有线程的时间。'),
+  chapter: '32', minutes: 35, icon: '◑', color: 'rose',
+  walkthrough: [
+    { title: T('从增量到并发'),
+      body: T('实验 35 的增量收集在申请对象时顺便做一段标记，标记和程序还是在同一个线程里轮流执行。并发收集（Concurrent collection）让收集器在另一个线程里标记，程序的线程照常运行；收集器的文献把这些改引用的程序线程叫作修改者（Mutator）。本页用一个确定的调度器来模拟：每个线程连续执行 quantum 条指令，再轮到下一个；一轮标记开始以后，程序每执行 every 条指令，收集器就做一份工作，要么扫一个线程的栈，要么处理一个灰色对象。spawn worker(100); 启动一个新线程。'),
+      example: T('“两个线程建链表”预设，堆 1536 字节：\n  停下整个世界  停 10 次，最长一次工作量 32\n  混合屏障      停下所有线程 6 次，工作量都是 0\n                另外只停一个线程扫栈 6 次，最长 3'), exampleLanguage: 'text' },
+    { title: T('为什么会收错：把白色对象藏起来'),
+      body: T('回顾三色标记：白色是还没找到的对象，灰色是找到了、但它指向的对象还没看的，黑色是看完了的。收集器把一个对象涂黑以后，就不再回头看它。程序同时在改引用，就可能把一个白色对象“藏”起来：先把它存进黑色对象，或者存进已经扫过的栈，再断开别处通向它的路。标记结束时它还是白色，被当成垃圾回收，可程序还拿得到它。所以实验 35 说“黑色对象不能指向白色对象”，这条规则叫强三色不变式（Strong tri-color invariant）。“不加屏障”预设里，box 是标记开始以后申请的，直接是黑色；box.next = c.next 把白色的 Obj#2 存进它，c.next = null 又断开了另一条路。'),
+      example: T('Obj box = new Obj(9, null);  // 一轮标记从这里开始，box 是黑色\nbox.next = c.next;           // 黑色的 Obj#5 指向白色的 Obj#2\nc.next = null;               // 别处不再指向 Obj#2\n// 不加屏障：第 1 轮结束时 Obj#2 还是白色，被回收'), exampleLanguage: 'c' },
+    { title: T('插入屏障，结束时重扫栈'),
+      body: T('Dijkstra 的写屏障在往对象或全局变量里写引用时，把写进去的对象涂灰，这叫插入屏障（Insertion barrier），黑色对象从此不会指向白色对象。可局部变量写得太频繁，编译器不给栈上的写入加屏障，程序还能把唯一的引用挪到已经扫过的栈上藏起来。所以 Go 1.5 到 1.7 在标记结束时停下所有线程，把每个栈重新扫一遍；Go 的设计文档说，到 Go 1.7 时，这次重扫是停顿里唯一没有上限的部分。“插入屏障：栈上藏起了对象”预设里，main 的栈扫过以后，b = c.next 把 Obj#2 放进局部变量，c.next = null 断开了堆里的路。'),
+      example: T('// main 的栈已经扫过\nObj b = c.next;  // 写局部变量，没有屏障\nc.next = null;   // 插入屏障只管写进去的 null\n// 不重扫栈：Obj#2 被回收\n// 结束时重扫栈：又找到 1 个白色对象，停顿工作量 5'), exampleLanguage: 'c' },
+    { title: T('删除屏障，开始时扫完全部栈'),
+      body: T('Yuasa 的写屏障在写引用时把被覆盖的旧对象涂灰，这叫删除屏障（Deletion barrier）。它保证一轮标记开始时拿得到的对象，这一轮一个也丢不了，所以也叫“开始时的快照”（Snapshot at the beginning）。它守的是一条弱一些的规则：黑色对象可以指向白色对象，只要还有一条从灰色对象出发、只经过白色对象的路通向它，这叫弱三色不变式（Weak tri-color invariant）。可栈上的写入同样没有屏障：一个只有还没扫的栈指着的白色对象，被存进黑色对象以后，栈再把它丢掉，删除屏障不会知道。所以它要在开始标记的那次停顿里把全部栈扫完。“删除屏障：栈扫晚了”预设里，开始标记的那次申请把白色的 Obj#2 存进黑色的 box，随后 w = null。'),
+      example: T('Obj box = new Obj(9, w);  // 一轮标记从这里开始，box 是黑色\n                          // box.next 指向白色的 Obj#2\nw = null;                 // 写局部变量，没有屏障\n// 开始时扫完全部栈：那时 w 还指着 Obj#2，已经涂灰\n// 栈一个一个扫：扫到 main 的栈时，w 已经是 null'), exampleLanguage: 'c' },
+    { title: T('混合屏障：两种一起用'),
+      body: T('Go 1.8 起用混合屏障（Hybrid write barrier）：写引用时总把被覆盖的旧对象涂灰；当前线程的栈还没扫时，也把写进去的对象涂灰。涂灰旧值，程序就没法把唯一的引用从堆挪到栈上藏起来；栈没扫时涂灰新值，就没法把只在栈上的引用挪进黑色对象。栈扫过以后，它指着的对象都已经涂灰，之后再丢掉的旧值又有删除屏障看着，所以不用重扫。收集器可以一个线程一个线程地扫栈，每次只停这一个线程。它还要求标记期间新申请的对象直接涂黑。上一个预设里，混合屏障在 new Obj(9, w) 写字段时发现 main 的栈还没扫，就把 Obj#2 涂灰了。'),
+      example: T('writePointer(slot, ptr):\n    shade(*slot)             // 被覆盖的旧对象\n    if 当前线程的栈还没扫:\n        shade(ptr)           // 写进去的新对象\n    *slot = ptr'), exampleLanguage: 'text' },
+    { title: T('新线程的栈'),
+      body: T('混合屏障假定一个线程写不到别的线程的栈。启动线程是例外：实参从父线程的栈直接放到新线程的栈上。新线程的栈一开始就算扫过，是黑色的；如果父线程的栈还没扫，它就能把唯一的引用交给新线程，自己再丢掉，收集器在两个栈上都找不到它。Go 的设计文档说，启动 goroutine 时目标栈总是黑色的，所以源栈是灰色时，要把交过去的指针涂灰。“新线程接手对象”预设里，栈一个一个扫、又没有这一条的两个版本都回收了 Box#2。'),
+      example: T('spawn use(mine);  // main 的栈还没扫，T1 的栈算扫过\nmine = null;      // 只剩 T1 的 b 指着 Box#2\n// 混合屏障：启动线程时把 Box#2 涂灰\n// 另外两个栈一个一个扫的版本：Box#2 被回收'), exampleLanguage: 'c' },
+    { title: T('停多久，停谁'),
+      body: T('并发收集仍然要停：开始时停下所有线程，打开写屏障；结束时再停一下，确认标记做完、关掉写屏障。每次停下所有线程，都要等每个线程走到安全点。各版本的区别在于栈在哪里扫：插入屏障把栈留到结束时重扫，停顿随线程的个数和栈的深度变长；删除屏障在开始时扫完全部栈，同样要停下所有线程；混合屏障每次只停一个线程，扫它自己的栈。“栈很深的三个线程”预设里，三个线程各递归 13 层，每层栈帧里都有对象引用，也没有全局变量。'),
+      example: T('“栈很深的三个线程”        最长一次停下所有线程\n  停下整个世界                     120\n  插入屏障 + 结束时重扫栈           79\n  删除屏障 + 开始时扫完全部栈       79\n  混合屏障                           0\n                    （只停一个线程扫栈，最长 27）'), exampleLanguage: 'text' },
+    { title: T('代价：浮动垃圾，追不上就停'),
+      body: T('并发收集省下的是停顿，代价有三样。第一，每次往对象和全局变量里写引用都要多执行写屏障。第二是浮动垃圾：标记期间新申请的对象直接是黑色，删除屏障又留下开始时拿得到的一切，这些对象就算马上没用了，也要等下一轮才回收；Go 的设计文档也说混合屏障可能留下更多浮动垃圾。“浮动垃圾”预设里，带删除屏障的三个版本这一轮留下了 15 个已经拿不到的 Node，插入屏障的两个版本这一轮就回收了。第三，收集器要跟得上：程序申请得太快，标记还没做完堆就满了，只好停下所有线程把标记做完。Go 让正在申请内存的线程顺便帮着标记，叫标记辅助（Mark assist），本页不模拟。'),
+      example: T('“收集跟不上申请”预设，堆 640 字节，混合屏障：\n  every=20  紧急停顿 3 次，工作量 3、4、7\n  every=3   一次紧急停顿也没有'), exampleLanguage: 'text' },
+  ],
+  note: [
+    { title: T('停顿工作量怎么算'), body: T('停下所有线程时，看一个全局变量或栈上的一个引用、处理一个灰色对象，各算 1 份；停下线程、打开或关掉写屏障本身不算工作量，所以有的停顿是 0。只停一个线程扫它的栈时，算这个栈上的引用个数，单独列出。收集器在线程运行时处理的灰色对象不算停顿，清除也不算。这是教学用的计数，不是真实的毫秒。') },
+    { title: T('怎么知道收错了'), body: T('每轮清除之前，从根，也就是全局变量和所有线程的全部栈帧出发，独立地算一遍可达性；程序拿得到的对象如果还是白色，就在那一刻停下，说明是谁指着它。每个版本还和一次从不收集、调度相同的执行对照输出、报错和返回值。四个正确的版本从不触发这项核对，测试还用随机生成的多线程程序和不同的节奏检查这一点。') },
+    { title: T('调度是确定的'), body: T('线程按 main、T1、T2 的顺序轮流，每个连续执行 quantum 条指令；一轮标记开始以后，收集器每隔 every 条指令做一份工作。同样的输入总是同样的先后顺序，所以结果可以重现。改一改 quantum 或 every 就换了一种先后顺序：故意做错的版本可能出错，也可能碰巧没事；正确的版本在哪种顺序下都不会收错对象。') },
+  ],
+  misconception: T('“并发收集不停下程序”不对：开始和结束仍要停下所有线程，扫一个线程的栈时也要停下这个线程，只是每次都短。另一个误解是“有写屏障就够了”：插入屏障不管栈，要在结束时重扫栈；删除屏障要求开始时扫完全部栈；混合屏障还要配上新对象直接涂黑、启动线程时把交过去的对象涂灰，少了哪一条都可能收走还在用的对象。'),
+  limit: T('输入是实验 34 的对象方言，另加 spawn f(…); 启动一个线程执行函数 f，返回值丢掉。第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。对象大小与实验 34 相同，最大的对象 64 字节。同时最多 4 个线程（含 main），一次运行最多 spawn 32 次；main 返回以后等其他线程都结束。没有锁和同步，线程只通过全局变量和对象交换数据；调度是确定的轮转，不模拟多核同时执行、内存模型和原子操作。只有一个收集器，先扫还没扫过的栈，再按先进先出处理灰色对象；全局变量在开始的停顿里涂灰（Go 把这一步也放到并发的根标记里），写全局变量也经过写屏障；写局部变量和临时值不经过写屏障；栈上的每个引用都算根，不做活跃分析。标记期间新申请的对象直接涂黑；标记没做完堆就满了，就停下所有线程把标记做完，还放不下就整堆收集一次，再放不下就报内存不够。不模拟标记辅助、步调控制、并发清除、读屏障、移动对象和分代。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层；每个版本的回放最多显示 30 个事件。'),
+  challenge: T('选“删除屏障：栈扫晚了”，说出“删除屏障，栈一个一个扫”为什么在第 1 轮结束时回收了 Obj#2，混合屏障又是在哪一条指令救下它的。再选“栈很深的三个线程”，说说混合屏障停下所有线程的工作量为什么是 0，扫栈的工作去了哪里。'),
+  answer: T('第 12 行 new Obj(9, w) 让已用空间到了一半，第 1 轮标记从这里开始：开始的停顿只把全局变量 a 指向的 Obj#1 涂灰，栈留到之后再扫；新对象 Obj#5 直接是黑色，它的 next 指向白色的 Obj#2。删除屏障只看被覆盖的旧值，这里旧值是 null，什么也不做。第 13 行 w = null 是写局部变量，没有屏障；收集器随后扫 main 的栈，只找到 3 个引用，没有 Obj#2。Obj#2 只被黑色的 Obj#5 指着，一直是白色，结束时被回收。混合屏障在第 12 行给 Obj#5.next 写入 Obj#2 时，发现 main 的栈还没扫，就把 Obj#2 也涂灰，程序照常输出 3。“栈很深的三个线程”没有全局变量，混合屏障开始时只需打开写屏障；结束时灰色对象已经处理完，栈也不用重扫，所以两次停顿的工作量都是 0。扫栈的工作变成了 21 次只停一个线程的扫描，每次 26 或 27 个引用。'),
+  quiz: { question: T('Go 1.8 起的混合屏障，在执行 x.f = p 时做什么？'),
+    options: [T('只把 p 涂灰，标记结束时再停下所有线程重扫全部栈'), T('把 x.f 原来指向的对象涂灰；当前线程的栈还没扫时，也把 p 涂灰'), T('什么也不做，写字段不需要屏障')], correct: 1,
+    explain: T('混合屏障把 Yuasa 的删除屏障和 Dijkstra 的插入屏障合在一起：涂灰旧值，防止程序把唯一的引用从堆挪到栈上藏起来；栈还没扫时涂灰 p，防止把只在栈上的引用挪进黑色对象。栈扫过以后不用再扫。第一项是 Go 1.5 到 1.7 的插入屏障加重扫栈；第三项就是“不加屏障”那一版，会收走黑色对象新指向的白色对象。') },
+};
+
+export const concurrentPresets = [
+  { id: 'concurrent-intro', label: T('两个线程建链表 · 停顿对照'),
+    code: '// heap size=1536 trigger=50 every=3 quantum=4\nclass Node {\n  int value;\n  Node next;\n}\nint build(int base, int n) {\n  Node list = null;\n  int i = 0;\n  while (i < n) {\n    list = new Node(base + i, list);\n    Node temp = new Node(i, null);\n    i = i + 1;\n  }\n  int total = 0;\n  i = 0;\n  while (i < n) {\n    total = total + list.value;\n    list = list.next;\n    i = i + 1;\n  }\n  print(total);\n  return total;\n}\nint worker(int base) {\n  build(base, 12);\n  return 0;\n}\nint main() {\n  spawn worker(100);\n  build(0, 12);\n  return 0;\n}',
+    prediction: T('main 和 T1 各建一条 12 个 Node 的链表，每轮还扔掉一个临时对象。停下整个世界最长停多久？并发的版本呢？哪个版本收错了对象？') },
+  { id: 'concurrent-nobarrier', label: T('不加屏障 · 黑色对象指向白色对象'),
+    code: '// heap size=256 trigger=50 every=4 quantum=4\nclass Obj {\n  int id;\n  Obj next;\n}\nObj a = null;\nObj c = null;\nint main() {\n  a = new Obj(1, null);\n  c = new Obj(2, new Obj(3, null));\n  Obj t = new Obj(4, null);\n  Obj box = new Obj(9, null);\n  box.next = c.next;\n  c.next = null;\n  int i = 0;\n  while (i < 6) {\n    Obj junk = new Obj(i, null);\n    i = i + 1;\n  }\n  print(box.next.id);\n  return 0;\n}',
+    prediction: T('box 是标记开始后申请的，已经是黑色；box.next = c.next 以后，c.next 又改成 null。不加屏障的那一版会回收谁？') },
+  { id: 'concurrent-rescan', label: T('插入屏障：栈上藏起了对象'),
+    code: '// heap size=256 trigger=50 every=4 quantum=4\nclass Obj {\n  int id;\n  Obj next;\n}\nObj a = null;\nObj c = null;\nint main() {\n  a = new Obj(1, null);\n  c = new Obj(2, new Obj(3, null));\n  Obj t = new Obj(4, null);\n  Obj box = new Obj(9, null);\n  int i = 0;\n  Obj b = c.next;\n  c.next = null;\n  while (i < 6) {\n    Obj junk = new Obj(i, null);\n    i = i + 1;\n  }\n  box.next = b;\n  print(box.next.id);\n  return 0;\n}',
+    prediction: T('main 的栈扫过以后，b = c.next 把 Obj#2 放进局部变量，再把 c.next 改成 null。插入屏障不重扫栈会怎样？结束时重扫栈呢？') },
+  { id: 'concurrent-late', label: T('删除屏障：栈扫晚了'),
+    code: '// heap size=256 trigger=50 every=4 quantum=4\nclass Obj {\n  int id;\n  Obj next;\n}\nObj a = null;\nint main() {\n  a = new Obj(1, null);\n  Obj w = new Obj(3, null);\n  Obj t = new Obj(4, null);\n  Obj t2 = new Obj(5, null);\n  Obj box = new Obj(9, w);\n  w = null;\n  int i = 0;\n  while (i < 6) {\n    Obj junk = new Obj(i, null);\n    i = i + 1;\n  }\n  print(box.next.id);\n  return 0;\n}',
+    prediction: T('new Obj(9, w) 开始了一轮标记，随后 w = null。删除屏障配上“栈一个一个扫”会漏掉谁？混合屏障又是怎么救下它的？') },
+  { id: 'concurrent-spawn', label: T('新线程接手对象'),
+    code: '// heap size=320 trigger=50 every=6 quantum=16\nclass Box {\n  int value;\n  Box next;\n}\nint use(Box b) {\n  int i = 0;\n  while (i < 4) {\n    Box junk = new Box(i, null);\n    i = i + 1;\n  }\n  print(b.value + b.next.value);\n  return 0;\n}\nint main() {\n  Box mine = new Box(1, new Box(2, null));\n  Box t1 = new Box(0, null);\n  Box t2 = new Box(0, null);\n  Box t3 = new Box(0, null);\n  Box start = new Box(0, null);\n  spawn use(mine);\n  mine = null;\n  int i = 0;\n  while (i < 4) {\n    Box junk = new Box(i, null);\n    i = i + 1;\n  }\n  return 0;\n}',
+    prediction: T('main 的栈还没扫，就把 mine 交给新线程，然后 mine = null。新线程的栈一开始就算扫过，哪些版本会丢掉 Box#2？') },
+  { id: 'concurrent-stacks', label: T('栈很深的三个线程 · 停顿长短'),
+    code: '// heap size=4096 trigger=40 every=3 quantum=6\nclass Node {\n  int value;\n  Node next;\n}\nint down(int n, Node keep) {\n  Node mine = new Node(n, keep);\n  if (n == 0) {\n    int i = 0;\n    int sum = 0;\n    while (i < 30) {\n      Node temp = new Node(i, null);\n      sum = sum + temp.value;\n      i = i + 1;\n    }\n    return sum + mine.value;\n  }\n  return down(n - 1, mine);\n}\nint worker(int base) {\n  print(down(12, null) + base);\n  return 0;\n}\nint main() {\n  spawn worker(1000);\n  spawn worker(2000);\n  print(down(12, null));\n  return 0;\n}',
+    prediction: T('三个线程各递归 13 层，每层都有对象引用。停下整个世界、结束时重扫栈、开始时扫完全部栈和混合屏障，最长一次停下所有线程各是多少？') },
+  { id: 'concurrent-floating', label: T('浮动垃圾 · 删除屏障更保守'),
+    code: '// heap size=1024 trigger=50 every=3 quantum=4\nclass Node {\n  int value;\n  Node next;\n}\nNode head = null;\nint main() {\n  int i = 0;\n  while (i < 16) {\n    head = new Node(i, head);\n    i = i + 1;\n  }\n  head.next = new Node(99, null);\n  int spin = 0;\n  while (spin < 30) {\n    spin = spin + 1;\n  }\n  print(head.value + head.next.value);\n  return 0;\n}',
+    prediction: T('标记刚开始，head.next 就换成了一个新对象，原来的 15 个 Node 再也拿不到。哪几个版本这一轮就回收它们，哪几个要等下一轮？') },
+  { id: 'concurrent-pressure', label: T('收集跟不上申请 · 紧急停顿'),
+    code: '// heap size=640 trigger=50 every=20 quantum=4\nclass Node {\n  int value;\n  Node next;\n}\nint main() {\n  Node keep = null;\n  int i = 0;\n  while (i < 40) {\n    Node temp = new Node(i, null);\n    if (i / 4 * 4 == i) {\n      keep = new Node(i, keep);\n    }\n    i = i + 1;\n  }\n  print(keep.value);\n  return 0;\n}',
+    prediction: T('收集器每 20 条指令才做一份工作，程序却一直在申请对象。标记还没做完堆就满了，会怎样？把 every 改成 3 再看。') },
+];

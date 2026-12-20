@@ -39,6 +39,7 @@ import { safepointLesson } from './safepoint';
 import { devirtLesson } from './devirt';
 import { aliasLesson } from './alias';
 import { bursLesson } from './burs';
+import { concurrentLesson } from './concurrent';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -996,6 +997,7 @@ export const lessons: Lesson[] = [
   devirtLesson,
   aliasLesson,
   bursLesson,
+  concurrentLesson,
 ];
 export const flowPresets = [
   {

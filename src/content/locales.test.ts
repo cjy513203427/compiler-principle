@@ -105,6 +105,7 @@ async function labs() {
     devirt: (await import('../compiler/devirt')).analyzeDevirt,
     alias: (await import('../compiler/alias')).analyzeAlias,
     burs: (await import('../compiler/burs')).analyzeBurs,
+    concurrent: (await import('../compiler/concurrent')).analyzeConcurrent,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -152,6 +153,7 @@ async function labs() {
     ['devirt', (await import('./devirt')).devirtPresets, own.devirt],
     ['alias', (await import('./alias')).aliasPresets, own.alias],
     ['burs', (await import('./burs')).bursPresets, own.burs],
+    ['concurrent', (await import('./concurrent')).concurrentPresets, own.concurrent],
   ];
   return lists;
 }
@@ -197,6 +199,7 @@ const CONTENT = {
   devirt: () => import('./devirt'),
   alias: () => import('./alias'),
   burs: () => import('./burs'),
+  concurrent: () => import('./concurrent'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
