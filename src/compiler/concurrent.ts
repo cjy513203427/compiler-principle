@@ -123,7 +123,8 @@ export type Ins =
   | { op: 'setg'; global: number; src: number; barrier: boolean }
   | { op: 'load'; dst: number; obj: number; field: number; name: string }
   | { op: 'store'; obj: number; field: number; src: number; name: string; barrier: boolean }
-  | { op: 'new'; dst: number; cls: number; args: number[]; barrier: boolean }
+  /** `site` is the id of the `new` expression (lab 50 tells objects apart by where they were made). */
+  | { op: 'new'; dst: number; cls: number; args: number[]; barrier: boolean; site: number }
   | { op: 'call'; dst: number; fn: number; args: number[] }
   | { op: 'spawn'; fn: number; args: number[] }
   | { op: 'bin'; dst: number; operator: string; left: number; right: number }
@@ -131,7 +132,11 @@ export type Ins =
   | { op: 'print'; src: number }
   | { op: 'jump'; to: number }
   | { op: 'branch'; test: number; to: number }
-  | { op: 'ret'; src: number };
+  | { op: 'ret'; src: number }
+  /** Lab 50: enter `synchronized` block `sync`, holding the lock of the object in slot `obj`. */
+  | { op: 'lock'; obj: number; sync: number }
+  /** Lab 50: leave block `sync`, at its closing brace (`end`) or through a `return` inside it. */
+  | { op: 'unlock'; sync: number; exit: 'end' | 'return' };
 export type Located = Ins & { line: number };
 export interface LFunction {
   fn: number;
@@ -204,7 +209,7 @@ export function lowerThreads(program: ObjectProgram): LFunction[] {
           const cls = program.classByName.get(e.cls)!;
           const args = e.args.map(ev);
           const t = temp('ref', exprText(e));
-          emit({ op: 'new', dst: t, cls: cls.id, args, barrier: cls.fields.some((field) => pointer(field.type)) }, at);
+          emit({ op: 'new', dst: t, cls: cls.id, args, barrier: cls.fields.some((field) => pointer(field.type)), site: e.site }, at);
           return t;
         }
         case 'call': {
@@ -233,6 +238,8 @@ export function lowerThreads(program: ObjectProgram): LFunction[] {
       const ins = code[pc];
       if (ins.op === 'jump' || ins.op === 'branch') ins.to = to;
     };
+    /** The `synchronized` blocks around the statement being lowered, outermost first. */
+    const held: number[] = [];
     const stmt = (s: OStmt): void => {
       const at = line(s);
       switch (s.kind) {
@@ -265,10 +272,21 @@ export function lowerThreads(program: ObjectProgram): LFunction[] {
           emit(s.spawn ? { op: 'spawn', fn: callee, args } : { op: 'call', dst: -1, fn: callee, args }, at);
           return;
         }
-        case 'return':
-          emit({ op: 'ret', src: ev(s.value) }, at);
+        case 'return': {
+          const src = ev(s.value);
+          for (let index = held.length - 1; index >= 0; index--) emit({ op: 'unlock', sync: held[index], exit: 'return' }, at);
+          emit({ op: 'ret', src }, at);
           return;
+        }
         case 'block':
+          if (s.lock) {
+            emit({ op: 'lock', obj: ev(s.lock), sync: s.id }, at);
+            held.push(s.id);
+            s.body.forEach(stmt);
+            held.pop();
+            emit({ op: 'unlock', sync: s.id, exit: 'end' }, program.lineOf(s.end - 1));
+            return;
+          }
           s.body.forEach(stmt);
           return;
         case 'if': {
@@ -964,6 +982,9 @@ function execute(program: ObjectProgram, functions: LFunction[], config: ConcCon
       case 'branch':
         if (read(ins.test) === false) next = ins.to;
         break;
+      case 'lock':
+      case 'unlock':
+        throw new Error('lab 49 has no synchronized blocks');
       case 'ret': {
         const value = read(ins.src);
         thread.frames.pop();

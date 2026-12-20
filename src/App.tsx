@@ -120,6 +120,15 @@ import { BursView } from './components/BursView';
 import { analyzeConcurrent } from './compiler/concurrent';
 import { concurrentPresets, GO_HYBRID_REFERENCE, GO_MGC_REFERENCE } from './content/concurrent';
 import { ConcurrentView } from './components/ConcurrentView';
+import { analyzeLocks } from './compiler/locks';
+import {
+  HOTSPOT_LOCK_ELIMINATION_REFERENCE,
+  HOTSPOT_LOCK_FLAGS_REFERENCE,
+  HOTSPOT_LOCK_NODES_REFERENCE,
+  HOTSPOT_MONITOR_REFERENCE,
+  locksPresets,
+} from './content/locks';
+import { LocksView } from './components/LocksView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -211,13 +220,14 @@ const stageNames: Record<Stage, string> = {
   alias: T('别名分析与指针'),
   burs: T('指令选择：怎样才最省'),
   concurrent: T('并发收集与写屏障'),
+  locks: T('锁消除与锁粗化'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -313,6 +323,11 @@ const inputCopy = {
     title: T('多线程的对象程序与堆'), format: T('Mini C / 对象方言 + spawn + 堆的设置'), custom: T('自定义多线程程序'), file: 'threads.mc',
     field: T('多线程程序与堆的设置'), run: T('运行并收集'), dirty: T('程序已修改。运行并收集后更新右侧结果。'),
     presets: concurrentPresets,
+  },
+  locks: {
+    title: T('多线程的对象程序与锁'), format: T('Mini C / 对象方言 + spawn + synchronized'), custom: T('自定义加锁的程序'), file: 'locks.mc',
+    field: T('多线程程序与调度的设置'), run: T('分析并运行'), dirty: T('程序已修改。分析并运行后更新右侧结果。'),
+    presets: locksPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -567,7 +582,11 @@ export default function App() {
     () => (inputKind === 'concurrent' ? analyzeConcurrent(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult;
+  const locksResult = useMemo(
+    () => (inputKind === 'locks' ? analyzeLocks(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -610,6 +629,7 @@ export default function App() {
     alias: { source: aliasPresets[0].code, draft: aliasPresets[0].code },
     burs: { source: bursPresets[0].code, draft: bursPresets[0].code },
     concurrent: { source: concurrentPresets[0].code, draft: concurrentPresets[0].code },
+    locks: { source: locksPresets[0].code, draft: locksPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1429,6 +1449,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'locks' ? (
+                        <details className="language-help">
+                          <summary>{T('synchronized 和调度怎么写？')}</summary>
+                          <p>{T('程序用实验 34 的对象方言：class 只有字段，new Box(1) 按字段顺序给出初值，b.v 读写字段，对象引用可以是 null；程序从 int main() 开始执行。每条路径都要 return。')}</p>
+                          <p>{T('synchronized (b) { … } 进块时拿 b 指向的对象的锁，离开时放开，括号里要写一个对象，主体要用花括号；在块里 return 也会先放开锁。同一个线程可以重入自己拿着的锁。spawn worker(b); 启动一个线程执行 worker，实参在启动时算好，返回值丢掉。同时最多 4 个线程（含 main），一次运行最多 spawn 32 次；main 返回以后等其他线程都结束。')}</p>
+                          <p>{T('第一行可以写 // threads quantum=4：每个线程连续执行几条指令再轮到下一个（1–50），不写就是 4。加锁、解锁不算指令。每个版本最多执行 100000 条指令、调用 64 层。')}</p>
+                          <p>{T('右侧先列出每个 synchronized 块，再让六个版本各跑一遍：照写加锁、只看本函数、逃逸分析、看形参从哪里来、再合并相邻与嵌套的锁，以及故意做错的把 spawn 当成普通调用。执行时核对有没有两个线程同时在临界区里。')}</p>
+                        </details>
                       ) : inputKind === 'burs' ? (
                         <details className="language-help">
                           <summary>{T('语句和代价怎么写？')}</summary>
@@ -1565,7 +1593,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'concurrent' ? (
+                        {inputKind === 'locks' ? (
+                          locksResult?.ok && <LocksView key={source} analysis={locksResult.analysis} step={currentStep} />
+                        ) : inputKind === 'concurrent' ? (
                           concurrentResult?.ok && <ConcurrentView key={source} analysis={concurrentResult.analysis} step={currentStep} />
                         ) : inputKind === 'burs' ? (
                           bursResult?.ok && <BursView key={source} analysis={bursResult.analysis} step={currentStep} />
@@ -2450,6 +2480,8 @@ function Home({
                               ? T('树覆盖 / 最大吞进 / 动态规划 / BURS / x86 与 ARM')
                               : item.id === 'concurrent'
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
+                              : item.id === 'locks'
+                              ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
                               : item.id === 'typeinfer'
                               ? T('类型变量 / 合一 / 出现检查 / 泛化与实例化 / 和运行对照')
                               : item.id === 'gc'
@@ -2653,7 +2685,7 @@ function Reading({
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
-              : lesson.id === 'escape'
+              : lesson.id === 'escape' || lesson.id === 'locks'
               ? '2026-12-11'
               : lesson.id === 'activation'
               ? '2026-12-10'
@@ -2884,6 +2916,15 @@ function Reading({
             <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
             <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
             <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'locks' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-11 从本地缓存重读原书第 15 讲的记录（逃逸分析一节：线程安全的类每次操作都要加锁，对象不会被别的线程拿到时可以去掉；ArgEscape 的对象不能放进栈帧，却能做锁消除），这次没有重新读取原书。原书没有展开锁粗化和嵌套的锁，这两部分来自 2026-12-20 核对的 HotSpot C2 源码：escape.cpp（锁住的对象不是全局逃逸、加锁和解锁成对，才去掉）、callnode.cpp（锁节点的 Regular、NonEscObj、Coarsened、Nested 四种，以及只在不成环的控制流里合并紧挨着的锁的注释）、c2_globals.hpp（EliminateLocks、EliminateNestedLocks 开关）与 objectMonitor.hpp（重入次数 _recursions）。对象方言里的 synchronized、确定的轮转调度、六个版本与执行中的互斥核对，是本项目的做法。')}</small>
+            <a href={HOTSPOT_LOCK_ELIMINATION_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/escape.cpp ↗</a>
+            <a href={HOTSPOT_LOCK_NODES_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/callnode.cpp ↗</a>
+            <a href={HOTSPOT_LOCK_FLAGS_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · opto/c2_globals.hpp ↗</a>
+            <a href={HOTSPOT_MONITOR_REFERENCE} target="_blank" rel="noreferrer">OpenJDK HotSpot · runtime/objectMonitor.hpp ↗</a>
           </>
         )}
         {lesson.id === 'burs' && (

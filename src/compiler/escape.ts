@@ -45,7 +45,8 @@ export type OStmt = NodeBase & { mark?: Mark; note?: string } & (
     | { kind: 'assign'; name: string; value: OExpr }
     | { kind: 'store'; object: OExpr; field: string; value: OExpr }
     | { kind: 'print' | 'return' | 'discard'; value: OExpr; spawn?: true }
-    | { kind: 'block'; body: OStmt[] }
+    /** `lock` makes it `synchronized (lock) { … }` (lab 50). */
+    | { kind: 'block'; body: OStmt[]; lock?: OExpr }
     | { kind: 'if'; condition: OExpr; then: OStmt; otherwise?: OStmt }
     | { kind: 'while'; condition: OExpr; body: OStmt }
     | { kind: 'removed'; text: string }
@@ -83,8 +84,11 @@ export interface ObjectSource {
 const precedence: Record<string, number> = { '==': 1, '!=': 1, '<': 2, '<=': 2, '>': 2, '>=': 2, '+': 3, '-': 3, '*': 4, '/': 4 };
 const MAX_ARGS = Math.max(MAX_PARAMS, MAX_FIELDS);
 
-/** `threads` also accepts `spawn f(…);` (lab 49): a call statement that starts a new thread. */
-export function parseObjects(source: string, options: { threads?: boolean } = {}): ObjectSource {
+/**
+ * `threads` also accepts `spawn f(…);` (lab 49): a call statement that starts a new thread.
+ * `locks` also accepts `synchronized (x) { … }` (lab 50): a block that holds the lock of object x.
+ */
+export function parseObjects(source: string, options: { threads?: boolean; locks?: boolean } = {}): ObjectSource {
   const { tokens } = tokenize(source, { functions: true, objects: true });
   let cursor = 0;
   let serial = 0;
@@ -219,6 +223,16 @@ export function parseObjects(source: string, options: { threads?: boolean } = {}
       }
       return { kind: 'if', condition, then: body, otherwise, ...node(token.start) };
     }
+    if (options.locks && token.text === 'synchronized' && peek(1).text === '(') {
+      take();
+      take('(');
+      const lock = nested(() => expression());
+      take(')');
+      if (peek().text !== '{') fail(T('synchronized 的主体需要花括号。'));
+      const body = nested(statement);
+      if (body.kind !== 'block') return fail(T('synchronized 的主体需要花括号。'), body);
+      return { kind: 'block', body: body.body, lock, ...node(token.start) };
+    }
     // `spawn` stays an ordinary name where it is assigned to or dereferenced.
     if (options.threads && token.text === 'spawn' && peek(1).text !== '=' && peek(1).text !== '.') {
       take();
@@ -264,9 +278,11 @@ export function parseObjects(source: string, options: { threads?: boolean } = {}
       return { kind: 'discard', value, ...node(token.start) };
     }
     return fail(
-      options.threads
-        ? T('这里需要声明、赋值、写字段、调用、spawn、return、print、if、while 或语句块。')
-        : T('这里需要声明、赋值、写字段、调用、return、print、if、while 或语句块。'),
+      options.locks
+        ? T('这里需要声明、赋值、写字段、调用、spawn、synchronized、return、print、if、while 或语句块。')
+        : options.threads
+          ? T('这里需要声明、赋值、写字段、调用、spawn、return、print、if、while 或语句块。')
+          : T('这里需要声明、赋值、写字段、调用、return、print、if、while 或语句块。'),
     );
   }
   function definition(): OFunction {
@@ -588,6 +604,10 @@ export function checkObjects(parsed: ObjectSource, source = ''): ObjectProgram {
   function stmt(node: OStmt): void {
     switch (node.kind) {
       case 'block':
+        if (node.lock) {
+          const type = expr(node.lock);
+          if (!isClass(type)) fail(node.lock, T('synchronized 的括号里要写一个对象，这里是 {#0}。', type));
+        }
         block(node.body);
         return;
       case 'declare': {
@@ -682,6 +702,10 @@ export type Reason =
   | { kind: 'global'; variable: number; line: number }
   | { kind: 'return'; line: number }
   | { kind: 'call'; callee: number; index: number; line: number }
+  /** Passed to a call whose body the analysis does not look at (lab 50). */
+  | { kind: 'opaque'; callee: number; index: number; line: number }
+  /** Handed to a new thread by `spawn` (lab 50). */
+  | { kind: 'spawn'; callee: number; index: number; line: number }
   | { kind: 'foreign'; field: string; line: number }
   | { kind: 'rewritten'; field: string; line: number }
   | { kind: 'spread'; from: ObjectKey; field: string };
@@ -703,6 +727,14 @@ export interface SpreadEvent {
   /** States of every object in the function right after this step. */
   states: Record<ObjectKey, EscapeState>;
 }
+/** A call or spawn as the analysis saw it: what each argument may point to (null for int / bool). */
+export interface CallSite {
+  id: number;
+  callee: number;
+  spawn: boolean;
+  line: number;
+  args: (ObjectKey[] | null)[];
+}
 export interface FunctionGraph {
   fn: number;
   /** Reference variable (local or parameter) → objects it may point to. */
@@ -714,6 +746,18 @@ export interface FunctionGraph {
   events: SpreadEvent[];
   /** Per parameter: what passing an object there means for the caller; null for int / bool parameters. */
   summary: (EscapeState | null)[];
+  /** `synchronized` block id → objects its lock expression may point to (lab 50). */
+  locks: Map<number, ObjectKey[]>;
+  calls: CallSite[];
+}
+/**
+ * How the analysis treats calls (lab 50 compares them). `opaque` does not look into callees:
+ * every object passed to a call escapes globally. `spawn: 'call'` wrongly treats `spawn f(x)`
+ * like a plain call, so x only escapes as far as f lets it.
+ */
+export interface EscapeOptions {
+  calls?: 'summary' | 'opaque';
+  spawn?: 'thread' | 'call';
 }
 export interface EscapeResult {
   graphs: FunctionGraph[];
@@ -725,7 +769,7 @@ export interface EscapeResult {
 
 const maxState = (a: EscapeState, b: EscapeState): EscapeState => (a > b ? a : b);
 
-function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeState | null)[][]): FunctionGraph {
+function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeState | null)[][], options: EscapeOptions = {}): FunctionGraph {
   const isRef = (type: string) => program.classByName.has(type);
   const objects = new Map<ObjectKey, GraphObject>();
   const variables = new Map<number, Set<ObjectKey>>();
@@ -741,6 +785,10 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
   let changed = false;
   let collecting = false;
   const seeds: { keys: ObjectKey[]; state: EscapeState; reason: Reason }[] = [];
+  const locks = new Map<number, ObjectKey[]>();
+  const calls: CallSite[] = [];
+  /** Call expressions that a `spawn` statement starts as a thread. */
+  const spawned = new Set<number>();
   const addAll = (target: Set<ObjectKey>, from: Iterable<ObjectKey>) => {
     for (const key of from)
       if (!target.has(key)) {
@@ -795,11 +843,18 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
       }
       case 'call': {
         const callee = program.calls.get(e.id)!;
-        e.args.forEach((arg, index) => {
+        const spawn = spawned.has(e.id);
+        const args = e.args.map((arg, index) => {
           const value = pts(arg);
           const state = summaries[callee][index];
-          if (state !== null) seed(value, state, { kind: 'call', callee, index, line: line(e) });
+          if (state === null) return null;
+          const at = { callee, index, line: line(e) };
+          if (spawn && options.spawn !== 'call') seed(value, GLOBAL_ESCAPE, { kind: 'spawn', ...at });
+          else if (options.calls === 'opaque') seed(value, GLOBAL_ESCAPE, { kind: 'opaque', ...at });
+          else seed(value, state, { kind: 'call', ...at });
+          return [...value];
         });
+        if (collecting) calls.push({ id: e.id, callee, spawn, line: line(e), args });
         return isRef(program.functions[callee].returnType) ? new Set([ext()]) : new Set();
       }
       case 'binary':
@@ -837,7 +892,10 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
         return;
       }
       case 'print':
+        pts(s.value);
+        return;
       case 'discard':
+        if (s.spawn) spawned.add(s.value.id);
         pts(s.value);
         return;
       case 'return': {
@@ -846,6 +904,10 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
         return;
       }
       case 'block':
+        if (s.lock) {
+          const value = pts(s.lock);
+          if (collecting) locks.set(s.id, [...value]);
+        }
         s.body.forEach(walk);
         return;
       case 'if':
@@ -873,6 +935,8 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
     for (const local of fn.locals) if (isRef(local.type)) variables.set(local.id, new Set());
     for (const object of objects.values()) object.fields.clear();
     seeds.length = 0;
+    locks.clear();
+    calls.length = 0;
     collecting = false;
     for (let round = 0; ; round++) {
       if (round > 500) throw new Error('escape analysis: points-to did not settle');
@@ -929,10 +993,10 @@ function analyzeFunction(program: ObjectProgram, fn: FnInfo, summaries: (EscapeS
     const reached = objects.get(`r${param.id}`)?.state ?? ARG_ESCAPE;
     return maxState(own, reached) === GLOBAL_ESCAPE ? GLOBAL_ESCAPE : ARG_ESCAPE;
   });
-  return { fn: fn.id, variables: new Map(variables), objects, seeded, seedReasons, events, summary };
+  return { fn: fn.id, variables: new Map(variables), objects, seeded, seedReasons, events, summary, locks, calls };
 }
 
-export function analyzeEscape(program: ObjectProgram): EscapeResult {
+export function analyzeEscape(program: ObjectProgram, options: EscapeOptions = {}): EscapeResult {
   const isRef = (type: string) => program.classByName.has(type);
   // Start optimistic (every parameter only escapes into the call) and raise until nothing changes.
   let summaries = program.functions.map((fn) => fn.params.map((param) => (isRef(param.type) ? ARG_ESCAPE : null)));
@@ -941,7 +1005,7 @@ export function analyzeEscape(program: ObjectProgram): EscapeResult {
   for (;;) {
     rounds++;
     if (rounds > 64) throw new Error('escape analysis: summaries did not settle');
-    graphs = program.functions.map((fn) => analyzeFunction(program, fn, summaries));
+    graphs = program.functions.map((fn) => analyzeFunction(program, fn, summaries, options));
     const next = graphs.map((graph) => graph.summary);
     const same = next.every((list, fn) => list.every((state, index) => state === summaries[fn][index]));
     summaries = next;
@@ -1989,6 +2053,14 @@ export function reasonText(program: ObjectProgram, reason: Reason): string {
       const callee = program.functions[reason.callee];
       return T('第 {#0} 行传给 {#1} 的参数 {#2}', reason.line, callee.name, callee.params[reason.index].name);
     }
+    case 'opaque': {
+      const callee = program.functions[reason.callee];
+      return T('第 {#0} 行传给 {#1} 的参数 {#2}，不看 {#1} 里面做了什么，只好算它逃逸', reason.line, callee.name, callee.params[reason.index].name);
+    }
+    case 'spawn': {
+      const callee = program.functions[reason.callee];
+      return T('第 {#0} 行交给 spawn 启动的线程（{#1} 的参数 {#2}），别的线程拿到了它', reason.line, callee.name, callee.params[reason.index].name);
+    }
     case 'foreign':
       return T('第 {#0} 行存进不是本函数创建的对象的字段 {#1}', reason.line, reason.field);
     case 'rewritten':
@@ -2006,7 +2078,7 @@ export function decisionText(program: ObjectProgram, decision: SiteDecision): st
   if (plan?.kind === 'partial')
     return T('{#0}：只放在变量 {#1} 里，平时拆成局部变量，到 {#1} 真要逃逸的地方才在堆上创建对象。', STATE_NAMES[decision.state], program.vars[plan.variable].name);
   if (decision.state === GLOBAL_ESCAPE) return T('全局逃逸：只能放在堆上。');
-  if (decision.state === ARG_ESCAPE) return T('参数逃逸：只是传给别的函数用一下。原书说这样的对象不能栈上分配，但可以去掉它的锁（本页没有锁）。');
+  if (decision.state === ARG_ESCAPE) return T('参数逃逸：只是传给别的函数用一下。原书说这样的对象不能栈上分配，但可以去掉它的锁（实验 50）。');
   if (site.inLoop) return T('不逃逸，但写在循环里：每一轮都新建一个，上一轮的可能还在用，栈帧里一个固定的位置放不下，留在堆上。');
   const blocked = decision.blocked;
   const why =

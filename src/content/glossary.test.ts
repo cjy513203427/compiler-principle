@@ -22,6 +22,7 @@ import { analyzeDevirt } from '../compiler/devirt';
 import { analyzeAlias } from '../compiler/alias';
 import { analyzeBurs } from '../compiler/burs';
 import { analyzeConcurrent } from '../compiler/concurrent';
+import { analyzeLocks } from '../compiler/locks';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -49,6 +50,7 @@ import { devirtPresets } from './devirt';
 import { aliasPresets } from './alias';
 import { bursPresets } from './burs';
 import { concurrentPresets } from './concurrent';
+import { locksPresets } from './locks';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -128,6 +130,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['alias', aliasPresets, analyzeAlias],
   ['burs', bursPresets, analyzeBurs],
   ['concurrent', concurrentPresets, analyzeConcurrent],
+  ['locks', locksPresets, analyzeLocks],
 ];
 
 /**
@@ -209,6 +212,7 @@ const panelFiles: Record<string, string> = {
   'AliasView.tsx': 'alias',
   'BursView.tsx': 'burs',
   'ConcurrentView.tsx': 'concurrent',
+  'LocksView.tsx': 'locks',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

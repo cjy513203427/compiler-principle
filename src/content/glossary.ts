@@ -372,4 +372,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'concurrent', step: 4, term: T('弱三色不变式'), english: 'Weak tri-color invariant', definition: T('黑色对象可以指向白色对象，只要从某个灰色对象出发、只经过白色对象，还有一条路通向它。') },
   { lab: 'concurrent', step: 5, term: T('混合屏障'), english: 'Hybrid write barrier', definition: T('Go 1.8 起用的写屏障：总把被覆盖的旧对象涂灰，当前线程的栈还没扫时也把写进去的对象涂灰；栈扫过一次就不用重扫。') },
   { lab: 'concurrent', step: 8, term: T('标记辅助'), english: 'Mark assist', definition: T('Go 让正在申请内存的线程顺便帮收集器标记一些对象，免得标记跟不上申请；本页没有模拟。') },
+  { lab: 'locks', step: 1, term: T('临界区'), english: 'Critical section', definition: T('同一时刻只允许一个线程执行的一段代码；Java 里锁同一个对象的 synchronized 块就是这样。') },
+  { lab: 'locks', step: 1, term: T('监视器'), english: 'Monitor', definition: T('Java 里每个对象都能当锁用，虚拟机里管这把锁的结构叫监视器：记着谁拿着锁、重入了几层、谁在等。') },
+  { lab: 'locks', step: 4, term: T('重入'), english: 'Reentrancy', definition: T('一个线程再次拿自己已经拿着的锁，不用等，只把计数加一；计数回到 0 才真正放开。') },
+  { lab: 'locks', step: 5, term: T('锁粗化'), english: 'Lock coarsening', definition: T('紧挨着、锁同一个对象的几段临界区合成一段，省掉中间的解锁和再加锁；HotSpot 不在循环里这样做，免得锁被拿着太久。') },
+  { lab: 'locks', step: 6, term: T('丢失更新'), english: 'Lost update', definition: T('两个线程先后读了同一个字段，各自算好再写回去，后写的把先写的结果盖掉了。') },
 ];

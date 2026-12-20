@@ -106,6 +106,7 @@ async function labs() {
     alias: (await import('../compiler/alias')).analyzeAlias,
     burs: (await import('../compiler/burs')).analyzeBurs,
     concurrent: (await import('../compiler/concurrent')).analyzeConcurrent,
+    locks: (await import('../compiler/locks')).analyzeLocks,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -154,6 +155,7 @@ async function labs() {
     ['alias', (await import('./alias')).aliasPresets, own.alias],
     ['burs', (await import('./burs')).bursPresets, own.burs],
     ['concurrent', (await import('./concurrent')).concurrentPresets, own.concurrent],
+    ['locks', (await import('./locks')).locksPresets, own.locks],
   ];
   return lists;
 }
@@ -200,6 +202,7 @@ const CONTENT = {
   alias: () => import('./alias'),
   burs: () => import('./burs'),
   concurrent: () => import('./concurrent'),
+  locks: () => import('./locks'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
