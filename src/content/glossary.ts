@@ -382,4 +382,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'slp', step: 2, term: T('同构'), english: 'Isomorphic instructions', definition: T('几条指令做同样的运算，可以合成一条向量运算；它们的操作数再分别凑成向量。') },
   { lab: 'slp', step: 2, term: T('广播'), english: 'Broadcast (splat)', definition: T('把一个标量值复制到向量的每条通道，一条指令就够。') },
   { lab: 'slp', step: 3, term: T('代价模型'), english: 'Cost model', definition: T('估算一种改写省下多少、又多花多少，决定值不值得做；SLP 要把拼起来、取出来的指令也算进去。') },
+  { lab: 'lcm', step: 1, term: T('懒惰代码移动'), english: 'Lazy code motion (LCM)', definition: T('在整张流图上给每个计算找位置：先找出最早能放的边，再尽量往后推，推不动的地方才插入；执行的运算最少，新变量活得也短。') },
+  { lab: 'lcm', step: 2, term: T('预期表达式'), english: 'Anticipated expression', definition: T('从这里出发，每条路径都会在操作数被改写之前算到的表达式；在它预期的地方放一次计算，不会让任何路径多算。') },
+  { lab: 'lcm', step: 3, term: T('代码提升'), english: 'Code hoisting', definition: T('把分支之后每条路径都要算的计算提到分支之前只写一次，分支里的计算改成复制；主要省代码量。') },
+  { lab: 'lcm', step: 4, term: T('最早放置'), english: 'Busy code motion', definition: T('把计算放在最早能放的边上，原来的计算都改成复制；执行的运算最少，但值算得早、活得久。') },
+  { lab: 'lcm', step: 5, term: T('可推迟表达式'), english: 'Postponable expression', definition: T('从最早的插入点往下推还没用到、而且到达这里的每条路径都推到了这里的表达式；推不动的地方就是最晚的插入点。') },
 ];

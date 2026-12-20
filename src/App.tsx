@@ -44,6 +44,7 @@ import { schedulePresets } from './content/schedule';
 import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { GCC_INVOKE_REFERENCE, GCC_LCM_REFERENCE, GCC_PRE_REFERENCE, lcmPresets } from './content/lcm';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -201,6 +202,7 @@ const stageNames: Record<Stage, string> = {
   attribute: T('属性计算'),
   loopopt: T('强度削减与循环倒置'),
   pre: T('部分冗余消除与全局值编号'),
+  lcm: T('代码提升与懒惰代码移动'),
   irforms: T('中间代码的层次与形态'),
   pdg: T('程序依赖图'),
   flowopt: T('控制流优化'),
@@ -470,6 +472,7 @@ export default function App() {
   const needsRedundancy = route === 'cse';
   const needsLoopOpt = route === 'loopopt';
   const needsPre = route === 'pre';
+  const needsLcm = route === 'lcm';
   const needsIrForms = route === 'irforms';
   const needsPdg = route === 'pdg';
   const needsFlowOpt = route === 'flowopt';
@@ -477,8 +480,8 @@ export default function App() {
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, lcm: needsLcm, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsLcm, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -609,7 +612,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'lcm' ? lcmPresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -799,6 +802,8 @@ export default function App() {
               ? loopOptPresets[0].code
               : next === 'pre'
               ? prePresets[0].code
+              : next === 'lcm'
+              ? lcmPresets[0].code
               : next === 'irforms'
               ? irFormsPresets[0].code
               : next === 'pdg'
@@ -2251,6 +2256,10 @@ export default function App() {
                   <p>{T('第 51 个实验于 2026-12-20 编写，这次没有重新读取原书，沿用第 38 个实验 2026-12-13 从本地缓存重读第 07 讲时的记录：“化零为整，向量计算”一节说，SIMD 指令在一条指令里计算多个数据，超字级并行把基本块里的多个变量组成向量。原书没有展开 SLP 的做法，这部分另核对 LLVM 的文档 Vectorizers.md 的 SLP 一节（把相似、互不依赖的指令合成向量指令；A[0] = a1*(a1 + b1) 的例子；自下而上地处理代码）和源码 SLPVectorizer.cpp（先找能合成向量写的相邻写，再顺着 use-def 链建树，找到划算的树才向量化；-slp-threshold 默认是 0；候选宽度从最大的开始一半一半地减；排不出调度的一组只好拼起来；树外还要用的值要取出来；重复的值先去重，再用 shuffle 复制；调换操作数的打分来自 Look-ahead SLP 论文）。直线代码方言、只数条数的代价、六个版本的划分、只比一层的调换操作数和执行后的核对，是本项目的做法。')}</p>
                   <a href={LLVM_SLP_DOCS_REFERENCE} target="_blank" rel="noreferrer">LLVM · Vectorizers.md: The SLP Vectorizer ↗</a>
                   <a href={LLVM_SLP_VECTORIZER_REFERENCE} target="_blank" rel="noreferrer">LLVM · SLPVectorizer.cpp ↗</a>
+                  <p>{T('第 52 个实验于 2026-12-20 编写，这次没有重新读取原书，沿用第 26 个实验 2026-12-08 从本地缓存重读第 07 讲时的记录：部分冗余消除把只在部分路径上算过的计算补到没算过的路径上；代码提升把 then 和 else 都算的 z = x + y 提到 if 前面，只写一次。原书没有展开懒惰代码移动，这部分另核对 GCC 的源码 lcm.cc（通用的懒惰代码移动例程，结点不一定是基本块；预期、最早、可推迟、插入与删除的边上公式）、tree-ssa-pre.cc（代码提升的五个条件，以及提得太远会有更多溢出的实验结论）和手册 invoke.texi（-fcode-hoisting 在 -O2 及以上默认打开）。最早放置和懒惰代码移动的名字出自 Knoop、Rüthing、Steffen 1992 年的论文，论文本身没有读。指令级的流图、可能报错的计算的三条限制、代码提升的简化条件、六个版本的划分和执行后的核对，是本项目的做法。')}</p>
+                  <a href={GCC_LCM_REFERENCE} target="_blank" rel="noreferrer">GCC · lcm.cc ↗</a>
+                  <a href={GCC_PRE_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-pre.cc ↗</a>
+                  <a href={GCC_INVOKE_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fcode-hoisting ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2394,7 +2403,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'lcm', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -2472,6 +2481,8 @@ function Home({
                               ? T('归纳变量 / 强度削减 / 循环倒置')
                               : item.id === 'pre'
                               ? T('补算 / 关键边 / 全局值编号')
+                              : item.id === 'lcm'
+                              ? T('预期表达式 / 代码提升 / 最早放置 / 可推迟')
                               : item.id === 'irforms'
                               ? T('HIR / MIR / LIR / 三元式 / DAG')
                               : item.id === 'pdg'
@@ -2725,7 +2736,7 @@ function Reading({
               ? '2026-12-10'
               : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
               ? '2026-12-09'
-              : lesson.id === 'pre' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
+              : lesson.id === 'pre' || lesson.id === 'lcm' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
               : lesson.id === 'attribute' || lesson.id === 'loopopt'
               ? '2026-12-07'
@@ -3006,6 +3017,14 @@ function Reading({
         )}
         {lesson.id === 'pre' && (
           <small>{T('概念来源：2026-12-08 从本地缓存重读原书第 07 讲（值编号与全局值编号、w、x 的例子、部分冗余消除与 x + 4 的例子、代码提升）。在没算过的入边上补算、拆分关键边、可能报错的计算不越过输出和其他可能报错的指令，以及沿支配树、遇到回边就当作新值的值编号，是本项目为保持输出与错误一致而定的做法，未另找外部资料核对。')}</small>
+        )}
+        {lesson.id === 'lcm' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-08 从本地缓存重读原书第 07 讲的记录（部分冗余消除与 x + 4 的例子；代码提升：then 和 else 都算了 z = x + y，就提到 if 前面只写一次），这次没有重新读取原书。原书没有展开懒惰代码移动，这部分来自 2026-12-20 核对的 GCC 源码与手册：lcm.cc（开头的说明：一套通用的懒惰代码移动例程，可以用于传统的部分冗余消除、寄存器保存与恢复的放置、load/store 的移动等，结点不一定是基本块；antin 与 antout、earliest、later 与 laterin、insert 与 delete 的边上公式）、tree-ssa-pre.cc（GCC 的 PRE 在值编号上做；代码提升要满足的五个条件，第四个条件防止提得离用的地方太远，SPEC 和 CSiBE 上的实验显示提得太远会有更多溢出）与 invoke.texi（-fcode-hoisting 在 -O2 及以上默认打开，主要用来减小代码，也常常让代码更快）。最早放置和懒惰代码移动这两个名字出自 Knoop、Rüthing、Steffen 1992 年的论文，论文本身没有读。指令级的流图、可能报错的计算不越过输出与其他可能报错的计算、只在有限步内一定算到时才算预期、代码提升的简化条件、六个版本的划分和执行后的核对，是本项目的做法。')}</small>
+            <a href={GCC_LCM_REFERENCE} target="_blank" rel="noreferrer">GCC · lcm.cc ↗</a>
+            <a href={GCC_PRE_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-pre.cc ↗</a>
+            <a href={GCC_INVOKE_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fcode-hoisting ↗</a>
+          </>
         )}
         {lesson.id === 'gc' && (
           <small>{T('概念来源：2026-11-22 通过缓存脚本单页读取原书第 32 讲（可达性、标记-清除、标记-整理、停止-拷贝、引用计数与 Python 循环检测、三色标记）；堆模型为本项目的教学简化。')}</small>

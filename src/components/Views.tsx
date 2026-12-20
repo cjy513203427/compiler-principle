@@ -20,6 +20,7 @@ import { ScheduleView } from './ScheduleView';
 import { RedundancyView } from './RedundancyView';
 import { LoopOptView } from './LoopOptView';
 import { PreView } from './PreView';
+import { LcmView } from './LcmView';
 import { IrFormsView } from './IrFormsView';
 import { PdgView } from './PdgView';
 import { FlowOptView } from './FlowOptView';
@@ -77,6 +78,8 @@ export function traceLength(result: Compilation, stage: Stage): number {
       return result.loopopt?.frames.length || 0;
     case 'pre':
       return result.pre?.frames.length || 0;
+    case 'lcm':
+      return result.lcm?.frames.length || 0;
     case 'irforms':
       return result.irforms?.frames.length || 0;
     case 'pdg':
@@ -162,6 +165,8 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
       return result.loopopt?.frames[step]?.message || '';
     case 'pre':
       return result.pre?.frames[step]?.message || '';
+    case 'lcm':
+      return result.lcm?.frames[step]?.message || '';
     case 'irforms':
       return result.irforms?.frames[step]?.message || '';
     case 'pdg':
@@ -705,6 +710,7 @@ export function ResultView({
   if (stage === 'cse') return <RedundancyView result={result} step={step} />;
   if (stage === 'loopopt') return <LoopOptView result={result} step={step} />;
   if (stage === 'pre') return <PreView result={result} step={step} />;
+  if (stage === 'lcm') return <LcmView result={result} step={step} />;
   if (stage === 'irforms') return <IrFormsView result={result} step={step} />;
   if (stage === 'pdg') return <PdgView result={result} step={step} />;
   if (stage === 'flowopt') return <FlowOptView result={result} step={step} />;

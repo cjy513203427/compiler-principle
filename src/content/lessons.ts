@@ -42,6 +42,7 @@ import { bursLesson } from './burs';
 import { concurrentLesson } from './concurrent';
 import { locksLesson } from './locks';
 import { slpLesson } from './slp';
+import { lcmLesson, lcmPresets } from './lcm';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1002,6 +1003,7 @@ export const lessons: Lesson[] = [
   concurrentLesson,
   locksLesson,
   slpLesson,
+  lcmLesson,
 ];
 export const flowPresets = [
   {
@@ -1166,6 +1168,7 @@ export const presets = [
   ...redundancyPresets,
   ...loopOptPresets,
   ...prePresets,
+  ...lcmPresets,
   ...ssaOptPresets,
   ...irFormsPresets,
   ...pdgPresets,

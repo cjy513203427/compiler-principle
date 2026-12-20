@@ -25,6 +25,7 @@ export type Stage =
   | 'attribute'
   | 'loopopt'
   | 'pre'
+  | 'lcm'
   | 'contextfree'
   | 'irforms'
   | 'pdg'

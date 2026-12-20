@@ -28,6 +28,7 @@ const LABS = [
   'attribute',
   'loopopt',
   'pre',
+  'lcm',
   'irforms',
   'pdg',
   'flowopt',

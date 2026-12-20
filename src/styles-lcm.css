@@ -1,0 +1,27 @@
+/* Lab 52 reuses the lab 25 cards and tables; only the per-line facts, the origin marks and the live temporaries are its own. */
+.lcm-status { background: #e8f1f6; border-color: #c4d9e6; }
+.lcm-status span { color: #35576b; }
+.lcm-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; font-size: 13px; }
+.lcm-pick select { max-width: 100%; min-height: 36px; font: inherit; }
+.lcm-view .table-scroll { margin-bottom: 12px; }
+/* Tables are nowrap site-wide; here the edge descriptions and labels wrap so a phone shows more than one column. */
+.lcm-facts td { white-space: normal; overflow-wrap: anywhere; }
+.lcm-facts td:nth-child(2) { white-space: nowrap; }
+.lcm-facts th { min-width: 4em; }
+.lcm-facts td:nth-child(n+5) { min-width: 8em; }
+.lcm-facts tr.lcm-instance td:nth-child(2) { font-weight: 700; }
+.lcm-facts tr.lcm-instance td:first-child::before { content: '▶ '; }
+.lcm-compare th { min-width: 6.5em; }
+.lcm-compare td { white-space: normal; overflow-wrap: anywhere; min-width: 6.5em; }
+.lcm-compare td:first-child { min-width: 9em; max-width: 12em; overflow-wrap: normal; }
+.lcm-compare td.lcm-wrong { color: #8f2d2d; }
+.lcm-rows .code-row { flex-wrap: wrap; row-gap: 0; }
+.lcm-rows .code-row > span { min-width: 2.5em; }
+.lcm-rows .code-row.lcm-insert code, .lcm-rows .code-row.lcm-kept code { color: #9fe3b0; font-weight: 600; }
+.lcm-rows .code-row.lcm-copy code { color: #9cc8ff; }
+.lcm-rows .code-row.lcm-changed code { color: #ffd38a; }
+.lcm-rows .code-row.lcm-label code, .lcm-rows .code-row.lcm-skip code { color: #e2b9ff; }
+.lcm-live { flex-basis: 100%; padding-left: calc(2.5em + 8px); font-size: 11px; color: var(--ide-gutter); white-space: normal; }
+.lcm-hoists { margin: 0 0 12px; padding-left: 18px; }
+.lcm-hoists li.lcm-lacking { color: #8f2d2d; }
+@media (min-width: 761px) { .lcm-live { flex-basis: auto; padding-left: 0; margin-left: 8px; } }

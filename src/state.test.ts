@@ -15,6 +15,7 @@ import { tailCallPresets } from './content/tailcall';
 import { attributePresets } from './content/attribute';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
+import { lcmPresets } from './content/lcm';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -182,6 +183,13 @@ it('restores the loop optimization and partial redundancy labs with bounded inpu
   const shared = shareUrl('http://localhost:5173', 'pre', prePresets[4].code, 3, { fold: false, propagate: false, dead: false });
   expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'pre', source: prePresets[4].code, step: 3 });
   expect(readUrl('?lab=pre&code=' + 'a'.repeat(2001)).source).toBe(prePresets[0].code);
+  expect(readUrl('?lab=lcm').source).toBe(lcmPresets[0].code);
+  for (const preset of lcmPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const lcmShared = shareUrl('http://localhost:5173', 'lcm', lcmPresets[4].code, 9, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(lcmShared).search)).toMatchObject({ route: 'lcm', source: lcmPresets[4].code, step: 9 });
+  expect(readUrl('?lab=lcm&code=' + 'a'.repeat(2001)).source).toBe(lcmPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { lcm: '可推迟' }, completed: ['lcm'] }))
+    .toEqual({ version: 1, notes: { lcm: '可推迟' }, completed: ['lcm'] });
   expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
     .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
 });
