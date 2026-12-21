@@ -54,6 +54,7 @@ const picks: Record<Stage, string[]> = {
   alias: ['Dataflow analysis', 'Fixed point', 'Parameter', 'Argument', 'Return value', 'Register', 'Undefined behavior', 'Alias analysis'],
   concurrent: ['Heap', 'Root', 'Tri-color marking', 'Safepoint', 'Stop-the-world (STW)', 'Write barrier', 'Incremental collection', 'Floating garbage'],
   locks: ['Parameter', 'Argument', 'Inlining', 'Escape analysis', 'Lock elimination', 'Atomic operation'],
+  ivelim: ['Induction variable', 'Strength reduction', 'Live', 'Reaching definitions', 'Dead code elimination', 'Register pressure', 'Reference counting', 'Mark-sweep'],
   lcm: ['Critical edge', 'Spill', 'Register pressure', 'Available expression', 'Partial redundancy', 'Loop-invariant code motion', 'Loop inversion', 'Partial redundancy elimination (PRE)'],
   slp: ['Basic block', 'True dependence (RAW)', 'Anti-dependence (WAR)', 'Output dependence (WAW)', 'Loop unrolling', 'SIMD (single instruction, multiple data)', 'Vectorization'],
   burs: ['Three-address code', 'Production', 'Nonterminal', 'Register', 'Maximal munch', 'Strength reduction', 'Directed acyclic graph (DAG)'],

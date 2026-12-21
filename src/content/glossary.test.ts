@@ -96,6 +96,7 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   loopopt: (r) => [r.loopopt],
   pre: (r) => [r.pre],
   lcm: (r) => [r.lcm],
+  ivelim: (r) => [r.ivelim],
   irforms: (r) => [r.irforms],
   pdg: (r) => [r.pdg],
   flowopt: (r) => [r.flowopt],
@@ -155,6 +156,7 @@ function labOutputs() {
       loopopt: true,
       pre: true,
       lcm: true,
+      ivelim: true,
       irforms: true,
       pdg: true,
       flowopt: true,
@@ -220,6 +222,7 @@ const panelFiles: Record<string, string> = {
   'LocksView.tsx': 'locks',
   'SlpView.tsx': 'slp',
   'LcmView.tsx': 'lcm',
+  'IvelimView.tsx': 'ivelim',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -306,6 +309,7 @@ describe('glossary', () => {
     'vectorize SLP': 'the same pointer to lab 51',
     'pre 懒惰代码移动': 'the note names what this lab leaves out and points to lab 52',
     'pre 代码提升': 'the book mentions it; the note points to lab 52, which explains it',
+    'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).

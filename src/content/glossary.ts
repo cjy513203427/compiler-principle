@@ -387,4 +387,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lcm', step: 3, term: T('代码提升'), english: 'Code hoisting', definition: T('把分支之后每条路径都要算的计算提到分支之前只写一次，分支里的计算改成复制；主要省代码量。') },
   { lab: 'lcm', step: 4, term: T('最早放置'), english: 'Busy code motion', definition: T('把计算放在最早能放的边上，原来的计算都改成复制；执行的运算最少，但值算得早、活得久。') },
   { lab: 'lcm', step: 5, term: T('可推迟表达式'), english: 'Postponable expression', definition: T('从最早的插入点往下推还没用到、而且到达这里的每条路径都推到了这里的表达式；推不动的地方就是最晚的插入点。') },
+  { lab: 'ivelim', step: 2, term: T('线性函数测试替换'), english: 'Linear function test replacement (LFTR)', definition: T('把循环检查里的归纳变量换成它的一个线性函数，比如 i < 10 换成 i * 4 < 40，改读强度削减留下的变量；乘数是负数时不等号要反过来。') },
+  { lab: 'ivelim', step: 2, term: T('归纳变量消除'), english: 'Induction variable elimination', definition: T('换掉检查、补上出口值以后，循环里只剩自己更新自己的归纳变量，整个删掉。') },
+  { lab: 'ivelim', step: 4, term: T('出口值替换'), english: 'Exit value replacement', definition: T('循环之后还要读的归纳变量，按初值、步长和界直接算出它出循环时的值，在出口补一条赋值，循环里就不必再为它更新。') },
+  { lab: 'ivelim', step: 6, term: T('积极的无用代码删除'), english: 'Aggressive dead code elimination (ADCE)', definition: T('先假定所有指令都没用，从输出、跳转和可能报错的运算出发，顺着可达定义往回标记，没被标记的都删掉；能删掉只喂给自己的循环更新。') },
 ];

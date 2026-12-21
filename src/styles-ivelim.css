@@ -1,0 +1,15 @@
+/* Lab 53 reuses the lab 25 cards and the lab 52 tables and code rows; only the marking states and the loop facts are its own. */
+.ivelim-status { background: #f6efe4; border-color: #e3cfae; }
+.ivelim-status span { color: #6b4f2a; }
+.ivelim-rows .code-row.ivelim-new code { color: #9fe3b0; font-weight: 600; }
+.ivelim-rows .code-row.ivelim-root > b { color: #ffd38a; }
+.ivelim-rows .code-row.ivelim-marked > b { color: #9cc8ff; }
+.ivelim-rows .code-row.ivelim-dead code { color: #f2a3a3; text-decoration: line-through; }
+.ivelim-rows .code-row.ivelim-dead > b { color: #f2a3a3; }
+.ivelim-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.ivelim-facts dt { font-weight: 600; }
+.ivelim-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .ivelim-facts { grid-template-columns: minmax(0, 1fr); }
+  .ivelim-facts dd { margin-bottom: 6px; }
+}

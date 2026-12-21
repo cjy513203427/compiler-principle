@@ -16,6 +16,7 @@ import { attributePresets } from './content/attribute';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { lcmPresets } from './content/lcm';
+import { ivelimPresets } from './content/ivelim';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -190,6 +191,13 @@ it('restores the loop optimization and partial redundancy labs with bounded inpu
   expect(readUrl('?lab=lcm&code=' + 'a'.repeat(2001)).source).toBe(lcmPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { lcm: '可推迟' }, completed: ['lcm'] }))
     .toEqual({ version: 1, notes: { lcm: '可推迟' }, completed: ['lcm'] });
+  expect(readUrl('?lab=ivelim').source).toBe(ivelimPresets[0].code);
+  for (const preset of ivelimPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const ivelimShared = shareUrl('http://localhost:5173', 'ivelim', ivelimPresets[2].code, 4, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(ivelimShared).search)).toMatchObject({ route: 'ivelim', source: ivelimPresets[2].code, step: 4 });
+  expect(readUrl('?lab=ivelim&code=' + 'a'.repeat(2001)).source).toBe(ivelimPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { ivelim: '出口值' }, completed: ['ivelim'] }))
+    .toEqual({ version: 1, notes: { ivelim: '出口值' }, completed: ['ivelim'] });
   expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
     .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
 });

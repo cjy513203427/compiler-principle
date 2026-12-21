@@ -17,6 +17,7 @@ import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { lcmPresets } from './content/lcm';
+import { ivelimPresets } from './content/ivelim';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -131,6 +132,8 @@ export function readUrl(search: string) {
         ? prePresets[0].code
         : route === 'lcm'
         ? lcmPresets[0].code
+        : route === 'ivelim'
+        ? ivelimPresets[0].code
         : route === 'irforms'
         ? irFormsPresets[0].code
         : route === 'pdg'

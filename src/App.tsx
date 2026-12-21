@@ -45,6 +45,7 @@ import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { GCC_INVOKE_REFERENCE, GCC_LCM_REFERENCE, GCC_PRE_REFERENCE, lcmPresets } from './content/lcm';
+import { GCC_IVOPTS_REFERENCE, GCC_SCEV_REFERENCE, ivelimPresets, LLVM_ADCE_REFERENCE, LLVM_INDVARS_REFERENCE } from './content/ivelim';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -203,6 +204,7 @@ const stageNames: Record<Stage, string> = {
   loopopt: T('强度削减与循环倒置'),
   pre: T('部分冗余消除与全局值编号'),
   lcm: T('代码提升与懒惰代码移动'),
+  ivelim: T('归纳变量消除'),
   irforms: T('中间代码的层次与形态'),
   pdg: T('程序依赖图'),
   flowopt: T('控制流优化'),
@@ -473,6 +475,7 @@ export default function App() {
   const needsLoopOpt = route === 'loopopt';
   const needsPre = route === 'pre';
   const needsLcm = route === 'lcm';
+  const needsIvelim = route === 'ivelim';
   const needsIrForms = route === 'irforms';
   const needsPdg = route === 'pdg';
   const needsFlowOpt = route === 'flowopt';
@@ -480,8 +483,8 @@ export default function App() {
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, lcm: needsLcm, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsLcm, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, lcm: needsLcm, ivelim: needsIvelim, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsLcm, needsIvelim, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -612,7 +615,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'lcm' ? lcmPresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'lcm' ? lcmPresets : route === 'ivelim' ? ivelimPresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -804,6 +807,8 @@ export default function App() {
               ? prePresets[0].code
               : next === 'lcm'
               ? lcmPresets[0].code
+              : next === 'ivelim'
+              ? ivelimPresets[0].code
               : next === 'irforms'
               ? irFormsPresets[0].code
               : next === 'pdg'
@@ -2260,6 +2265,11 @@ export default function App() {
                   <a href={GCC_LCM_REFERENCE} target="_blank" rel="noreferrer">GCC · lcm.cc ↗</a>
                   <a href={GCC_PRE_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-pre.cc ↗</a>
                   <a href={GCC_INVOKE_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fcode-hoisting ↗</a>
+                  <p>{T('第 53 个实验于 2026-12-21 编写，这次没有重新读取原书，沿用第 25 个实验 2026-12-07 通过缓存脚本单页重读第 07 讲时的记录：循环优化中的归纳变量与强度折减（j = 2 * i 示例）。原书没有展开归纳变量消除，这部分另核对 GCC 的源码 tree-ssa-loop-ivopts.cc（开头的说明：这一遍包括强度削减、归纳变量合并和归纳变量消除，先收集归纳变量的用处、列出候选、按代价挑选一组；may_eliminate_iv 要求候选变量的周期大于退出条件成立的轮数）、tree-scalar-evolution.cc（final_value_replacement_loop：不知道循环转几轮，就不能替换出口值）和 LLVM 的 IndVarSimplify.cpp（开头的说明与 linearFunctionTestReplace）、ADCE.cpp（开头的说明：乐观地假定所有指令都是死的，直到证明不是）。从强度削减留下的保存变量换掉检查、负数乘数时反转不等号、按初值步长和界算出口值、只有取值区间证明过的更新才不算起点、两种删除的对照和六个版本的执行核对，是本项目的做法。')}</p>
+                  <a href={GCC_IVOPTS_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-loop-ivopts.cc ↗</a>
+                  <a href={GCC_SCEV_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-scalar-evolution.cc ↗</a>
+                  <a href={LLVM_INDVARS_REFERENCE} target="_blank" rel="noreferrer">LLVM · IndVarSimplify.cpp ↗</a>
+                  <a href={LLVM_ADCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · ADCE.cpp ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2403,7 +2413,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'lcm', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'lcm', 'ivelim', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -2483,6 +2493,8 @@ function Home({
                               ? T('补算 / 关键边 / 全局值编号')
                               : item.id === 'lcm'
                               ? T('预期表达式 / 代码提升 / 最早放置 / 可推迟')
+                              : item.id === 'ivelim'
+                              ? T('测试替换 / 出口值 / 积极的无用代码删除')
                               : item.id === 'irforms'
                               ? T('HIR / MIR / LIR / 三元式 / DAG')
                               : item.id === 'pdg'
@@ -2738,7 +2750,7 @@ function Reading({
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'lcm' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
-              : lesson.id === 'attribute' || lesson.id === 'loopopt'
+              : lesson.id === 'attribute' || lesson.id === 'loopopt' || lesson.id === 'ivelim'
               ? '2026-12-07'
               : ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id)
                 ? '2026-11-18'
@@ -3024,6 +3036,15 @@ function Reading({
             <a href={GCC_LCM_REFERENCE} target="_blank" rel="noreferrer">GCC · lcm.cc ↗</a>
             <a href={GCC_PRE_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-pre.cc ↗</a>
             <a href={GCC_INVOKE_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fcode-hoisting ↗</a>
+          </>
+        )}
+        {lesson.id === 'ivelim' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-07 通过缓存脚本单页重读原书第 07 讲的记录（循环优化中的归纳变量与强度折减、j = 2 * i 示例），这次没有重新读取原书。原书没有展开归纳变量消除，这部分来自 2026-12-21 核对的源码：GCC 的 tree-ssa-loop-ivopts.cc（开头的说明：这一遍包括强度削减、归纳变量合并和归纳变量消除；循环检查里的比较是它要处理的一类用处；按用处、变量和寄存器压力的代价挑选一组归纳变量；may_eliminate_iv 要求候选变量的周期大于退出条件成立的轮数）、tree-scalar-evolution.cc（final_value_replacement_loop：不知道循环转几轮，就不能替换出口值），LLVM 的 IndVarSimplify.cpp（开头的说明：退出条件规范成拿计数器和出口值比较，循环之外的用处改在循环外算；linearFunctionTestReplace）与 ADCE.cpp（开头的说明：乐观地假定所有指令都是死的，直到证明不是，能删掉别的无用代码删除抓不到的、特别是循环里的计算；不打开删除循环时，带回边的跳转一律当作有用）。从强度削减留下的保存变量换掉检查、负数乘数时反转不等号、按初值步长和界算出口值、只有取值区间证明过的更新才不算起点、两种删除的对照和六个版本的执行核对，是本项目的做法。')}</small>
+            <a href={GCC_IVOPTS_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-loop-ivopts.cc ↗</a>
+            <a href={GCC_SCEV_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-scalar-evolution.cc ↗</a>
+            <a href={LLVM_INDVARS_REFERENCE} target="_blank" rel="noreferrer">LLVM · IndVarSimplify.cpp ↗</a>
+            <a href={LLVM_ADCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · ADCE.cpp ↗</a>
           </>
         )}
         {lesson.id === 'gc' && (

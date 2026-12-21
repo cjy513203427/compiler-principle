@@ -9,10 +9,10 @@ import type { Bytecode, Instruction, Operand } from './model';
 type Binary = Extract<Instruction, { op: 'binary' }>;
 const MAX_FRAMES = 240;
 const NEGATED: Record<string, string> = { '<': '>=', '<=': '>', '>': '<=', '>=': '<', '==': '!=', '!=': '==' };
-const MIRRORED: Record<string, string> = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
+export const MIRRORED: Record<string, string> = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
 
 /** A while loop as Mini C lowers it: label, condition, ifFalse to the exit, body, goto back, exit label. */
-interface LoopShape {
+export interface LoopShape {
   label: string;
   exit: string;
   header: number;
@@ -20,7 +20,7 @@ interface LoopShape {
   back: number;
   end: number;
 }
-function findWhileLoops(code: Instruction[]): LoopShape[] {
+export function findWhileLoops(code: Instruction[]): LoopShape[] {
   const labelAt = new Map(code.flatMap((instruction, index) => (instruction.op === 'label' ? [[instruction.name, index] as const] : [])));
   const references = new Map<string, number>();
   for (const instruction of code)
@@ -398,7 +398,7 @@ function invertLoops(code: Instruction[], reports: LoopReport[]) {
   return { code: current, marks: [...new Set(marks)].sort((a, b) => a - b) };
 }
 
-function measure(code: Instruction[]): LoopRun {
+export function measure(code: Instruction[]): LoopRun {
   const bytecode = generateBytecode(code);
   const execution = execute(bytecode);
   const ops = execution.steps.filter((step) => step.pc >= 0).map((step) => bytecode[step.pc]?.op);
