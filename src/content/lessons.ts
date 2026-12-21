@@ -44,6 +44,7 @@ import { locksLesson } from './locks';
 import { slpLesson } from './slp';
 import { lcmLesson, lcmPresets } from './lcm';
 import { ivelimLesson, ivelimPresets } from './ivelim';
+import { recoveryLesson } from './recovery';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1006,6 +1007,7 @@ export const lessons: Lesson[] = [
   slpLesson,
   lcmLesson,
   ivelimLesson,
+  recoveryLesson,
 ];
 export const flowPresets = [
   {

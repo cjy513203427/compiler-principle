@@ -134,6 +134,14 @@ import { LocksView } from './components/LocksView';
 import { analyzeSlp } from './compiler/slp';
 import { LLVM_SLP_DOCS_REFERENCE, LLVM_SLP_VECTORIZER_REFERENCE, slpPresets } from './content/slp';
 import { SlpView } from './components/SlpView';
+import { analyzeRecovery } from './compiler/recovery';
+import {
+  ANTLR_ERROR_STRATEGY_REFERENCE,
+  BISON_ERROR_RECOVERY_REFERENCE,
+  BISON_YACC_SKELETON_REFERENCE,
+  recoveryPresets,
+} from './content/recovery';
+import { RecoveryView } from './components/RecoveryView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -229,13 +237,14 @@ const stageNames: Record<Stage, string> = {
   concurrent: T('并发收集与写屏障'),
   locks: T('锁消除与锁粗化'),
   slp: T('SLP 向量化'),
+  recovery: T('语法错误恢复'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -341,6 +350,11 @@ const inputCopy = {
     title: T('直线代码与向量宽度'), format: T('数组方言 + // simd 设置'), custom: T('自定义直线代码'), file: 'block.simd',
     field: T('直线代码与向量宽度'), run: T('分析并向量化'), dirty: T('程序已修改。分析并向量化后更新右侧结果。'),
     presets: slpPresets,
+  },
+  recovery: {
+    title: T('文法与输入'), format: T('产生式 / %% / 输入'), custom: T('自定义文法'), file: 'grammar.rec',
+    field: T('文法与输入'), run: T('解析并恢复'), dirty: T('文法或输入已修改。解析并恢复后更新右侧结果。'),
+    presets: recoveryPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -605,7 +619,11 @@ export default function App() {
     () => (inputKind === 'slp' ? analyzeSlp(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult;
+  const recoveryResult = useMemo(
+    () => (inputKind === 'recovery' ? analyzeRecovery(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -650,6 +668,7 @@ export default function App() {
     concurrent: { source: concurrentPresets[0].code, draft: concurrentPresets[0].code },
     locks: { source: locksPresets[0].code, draft: locksPresets[0].code },
     slp: { source: slpPresets[0].code, draft: slpPresets[0].code },
+    recovery: { source: recoveryPresets[0].code, draft: recoveryPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1473,6 +1492,19 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'recovery' ? (
+                        <details className="language-help">
+                          <summary>{T('文法怎么写？')}</summary>
+                          <p>
+                            {T('%% 上方每行一条“左边 -> 右边”，候选之间用 |，空串写 ε；以 | 开头的行接着上一行。第一条产生式的左边是开始符号。出现在左边的名字是非终结符，其余符号都是终结符（Token）。')}
+                          </p>
+                          <p>
+                            {T('%% 下方是要解析的输入，空格可省略。和终结符同名的单词、符号直接对应；文法里有 Num 时，数字记作 Num；有 Id 时，其余单词记作 Id。只支持纯产生式，不支持 * + ? 写法。')}
+                          </p>
+                          <p>
+                            {T('右边可以写终结符 error，比如 stmt -> error ;：只有 error 记号那一版用它，LL(1) 的几个版本先把带 error 的候选去掉。error 不能写在左边，也不能出现在输入里。')}
+                          </p>
+                        </details>
                       ) : inputKind === 'slp' ? (
                         <details className="language-help">
                           <summary>{T('直线代码和向量宽度怎么写？')}</summary>
@@ -1625,7 +1657,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'slp' ? (
+                        {inputKind === 'recovery' ? (
+                          recoveryResult?.ok && <RecoveryView key={source} analysis={recoveryResult.analysis} step={currentStep} />
+                        ) : inputKind === 'slp' ? (
                           slpResult?.ok && <SlpView key={source} analysis={slpResult.analysis} step={currentStep} />
                         ) : inputKind === 'locks' ? (
                           locksResult?.ok && <LocksView key={source} analysis={locksResult.analysis} step={currentStep} />
@@ -2141,7 +2175,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减、部分冗余消除、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、推测优化与逆优化、循环向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：内存 SSA、SLP 向量化、解析时的错误恢复，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：内存 SSA，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2270,6 +2304,10 @@ export default function App() {
                   <a href={GCC_SCEV_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-scalar-evolution.cc ↗</a>
                   <a href={LLVM_INDVARS_REFERENCE} target="_blank" rel="noreferrer">LLVM · IndVarSimplify.cpp ↗</a>
                   <a href={LLVM_ADCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · ADCE.cpp ↗</a>
+                  <p>{T('第 54 个实验于 2026-12-21 编写，这次没有重新读取原书，沿用第 36 个实验 2026-12-12 从本地缓存重读第 03 讲 LR 部分时的记录：LR 的缺点是不利于输出全面的编译错误信息。以前几次重读第 03 讲的记录里没有错误恢复的具体做法，这部分另核对 GNU Bison 的手册 bison.texi 的 Error Recovery 一节（编译器应当恢复到足以解析后面的输入、检查其中的错误；stmt: error ; 和 ( error ) 两种写法；先弹出状态直到能移进 error，再丢掉接不上的 Token；错误恢复的策略都是猜；连着移进 3 个 Token 以后才重新报错；yyerrok 和 yyclearin）、Bison 的骨架 yacc.c（yyerrstatus 出错时设成 3，每移进一个真的 Token 减 1；刚移进 error 又出错时丢掉当前 Token，输入已经结束就放弃）和 ANTLR 4 的 DefaultErrorStrategy.java（进入恢复以后不再报错，等到有 Token 匹配成功；先试删掉一个 Token、再试补上一个；把调用链上每一层后面能跟的 Token 合起来同步，思路来自 Wirth 和 Grosch；同一位置第二次出错至少吃掉一个 Token）。恐慌模式按 FOLLOW 集合同步是龙书第 2 版第 4.4.5 节的通行做法，这次没有重新核对。五个版本的划分、按栈同步的近似和随机输入的检查，是本项目的做法。')}</p>
+                  <a href={BISON_ERROR_RECOVERY_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Error Recovery ↗</a>
+                  <a href={BISON_YACC_SKELETON_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · data/skeletons/yacc.c ↗</a>
+                  <a href={ANTLR_ERROR_STRATEGY_REFERENCE} target="_blank" rel="noreferrer">ANTLR 4 · DefaultErrorStrategy.java ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2537,6 +2575,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'recovery'
+                              ? T('恐慌模式 / 同步集合 / 连锁错误 / 删掉或补上一个 Token / error 记号')
                               : item.id === 'slp'
                               ? T('种子 / 同构 / 拼起来与取出来 / 代价模型 / 调换操作数')
                               : item.id === 'typeinfer'
@@ -2740,7 +2780,7 @@ function Reading({
               ? '2026-12-14'
               : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
-              : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'speculate' || lesson.id === 'concurrent'
+              : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'recovery' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
               : lesson.id === 'escape' || lesson.id === 'locks'
               ? '2026-12-11'
@@ -2973,6 +3013,14 @@ function Reading({
             <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
             <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
             <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'recovery' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-12 从本地缓存重读原书第 03 讲 LR 部分的记录（LR 的缺点是不利于输出全面的编译错误信息），这次没有重新读取原书；以前几次重读第 03 讲的记录里没有错误恢复的具体做法。这部分来自 2026-12-21 核对的 GNU Bison 手册与源码：bison.texi 的 Error Recovery 一节（碰到语法错误就结束程序通常不能接受；error 记号与 stmt: error ;、( error ) 两种写法；先弹出状态直到能移进 error，再丢掉接不上的 Token；错误恢复的策略都是猜，猜错了一处错误会引出另一处；连着移进 3 个 Token 以后才重新报错；yyerrok、yyclearin），yacc.c 骨架里的 yyerrlab 和 yyerrlab1；以及 ANTLR 4 的 DefaultErrorStrategy.java（进入恢复以后不再报错，有 Token 匹配成功才结束；单个 Token 的删除与补上；把调用链上每一层后面能跟的 Token 合起来同步，[ ] 的例子；同一位置第二次出错至少吃掉一个 Token）。恐慌模式按 FOLLOW 集合同步是龙书第 2 版第 4.4.5 节的通行做法，这次没有重新核对。五个版本的划分、按栈同步的近似和随机输入的检查，是本项目的做法。')}</small>
+            <a href={BISON_ERROR_RECOVERY_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Error Recovery ↗</a>
+            <a href={BISON_YACC_SKELETON_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · data/skeletons/yacc.c ↗</a>
+            <a href={ANTLR_ERROR_STRATEGY_REFERENCE} target="_blank" rel="noreferrer">ANTLR 4 · DefaultErrorStrategy.java ↗</a>
           </>
         )}
         {lesson.id === 'slp' && (

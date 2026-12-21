@@ -55,6 +55,7 @@ const LABS = [
   'concurrent',
   'locks',
   'slp',
+  'recovery',
 ];
 const NAMES = {
   en: {

@@ -391,4 +391,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'ivelim', step: 2, term: T('归纳变量消除'), english: 'Induction variable elimination', definition: T('换掉检查、补上出口值以后，循环里只剩自己更新自己的归纳变量，整个删掉。') },
   { lab: 'ivelim', step: 4, term: T('出口值替换'), english: 'Exit value replacement', definition: T('循环之后还要读的归纳变量，按初值、步长和界直接算出它出循环时的值，在出口补一条赋值，循环里就不必再为它更新。') },
   { lab: 'ivelim', step: 6, term: T('积极的无用代码删除'), english: 'Aggressive dead code elimination (ADCE)', definition: T('先假定所有指令都没用，从输出、跳转和可能报错的运算出发，顺着可达定义往回标记，没被标记的都删掉；能删掉只喂给自己的循环更新。') },
+  { lab: 'recovery', step: 1, term: T('错误恢复'), english: 'Error recovery', definition: T('解析器报出语法错误以后，跳过或补上 Token、调整栈，好接着检查后面的输入；目的不是把程序改对。') },
+  { lab: 'recovery', step: 2, term: T('恐慌模式'), english: 'Panic mode', definition: T('出错以后一个个跳过 Token，直到碰到同步集合里的 Token，再弹掉栈顶接不上的部分、接着解析的错误恢复办法。') },
+  { lab: 'recovery', step: 2, term: T('同步集合'), english: 'Synchronizing set', definition: T('恐慌模式用来判断“可以停止跳过、接着解析了”的一组 Token；LL(1) 里常取栈顶非终结符的 FOLLOW 集合。') },
+  { lab: 'recovery', step: 4, term: T('连锁错误'), english: 'Cascading errors', definition: T('错误恢复本身引出的后续错误，不是输入里新的错误；解析器一般不把它们报出来。') },
+  { lab: 'recovery', step: 6, term: T('error 记号'), english: 'Error token', definition: T('yacc 和 Bison 保留的终结符 error：出错时一个个弹出状态，直到某个状态能移进它，再按带 error 的产生式接着解析。') },
+  { lab: 'recovery', step: 7, term: T('可行前缀性质'), english: 'Viable-prefix property', definition: T('解析器一读到“前面这些 Token 已经不可能是任何合法输入的开头”的那个 Token 就发现错误，不会更晚；LL(1) 和 LR 都有这个性质。') },
 ];

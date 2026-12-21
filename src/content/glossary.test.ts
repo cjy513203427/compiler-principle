@@ -24,6 +24,7 @@ import { analyzeBurs } from '../compiler/burs';
 import { analyzeConcurrent } from '../compiler/concurrent';
 import { analyzeLocks } from '../compiler/locks';
 import { analyzeSlp } from '../compiler/slp';
+import { analyzeRecovery } from '../compiler/recovery';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -53,6 +54,7 @@ import { bursPresets } from './burs';
 import { concurrentPresets } from './concurrent';
 import { locksPresets } from './locks';
 import { slpPresets } from './slp';
+import { recoveryPresets } from './recovery';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -136,6 +138,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['concurrent', concurrentPresets, analyzeConcurrent],
   ['locks', locksPresets, analyzeLocks],
   ['slp', slpPresets, analyzeSlp],
+  ['recovery', recoveryPresets, analyzeRecovery],
 ];
 
 /**
@@ -223,6 +226,7 @@ const panelFiles: Record<string, string> = {
   'SlpView.tsx': 'slp',
   'LcmView.tsx': 'lcm',
   'IvelimView.tsx': 'ivelim',
+  'RecoveryView.tsx': 'recovery',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

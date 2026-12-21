@@ -18,8 +18,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'frontend',
     title: T('词法与文法进阶'),
-    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
-    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'lalr', 'contextfree', 'attribute'],
+    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，再看解析器碰到语法错误以后怎样跳过或补上 Token、接着检查后面的输入，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
+    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'lalr', 'recovery', 'contextfree', 'attribute'],
   },
   {
     id: 'middle',
@@ -76,7 +76,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   activation: { before: ['functions', 'machines'], after: ['closure', 'interproc', 'codegen', 'gc', 'escape'] },
   escape: { before: ['gc', 'interproc', 'activation'], after: ['refcount', 'locks', 'gengc', 'regalloc', 'optimize'] },
   gengc: { before: ['gc', 'escape'], after: ['safepoint', 'concurrent', 'codegen'] },
-  lalr: { before: ['lr', 'grammar'], after: ['contextfree', 'attribute'] },
+  lalr: { before: ['lr', 'grammar'], after: ['recovery', 'contextfree', 'attribute'] },
   speculate: { before: ['functions', 'interproc', 'dataflow'], after: ['devirt', 'escape', 'codegen', 'vm'] },
   vectorize: { before: ['schedule', 'flowopt', 'pdg'], after: ['slp', 'bounds', 'alias', 'codegen', 'machines', 'regalloc'] },
   bounds: { before: ['loopopt', 'cse', 'vectorize'], after: ['alias', 'speculate', 'codegen', 'flowopt'] },
@@ -94,4 +94,5 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   slp: { before: ['vectorize', 'flowopt', 'schedule'], after: ['alias', 'codegen', 'regalloc'] },
   lcm: { before: ['pre', 'cse', 'dataflow'], after: ['regalloc', 'loopopt', 'speculate'] },
   ivelim: { before: ['loopopt', 'dataflow', 'optimize'], after: ['regalloc', 'gc', 'flowopt'] },
+  recovery: { before: ['grammar', 'lr', 'lalr'], after: ['contextfree', 'semantic', 'attribute'] },
 };

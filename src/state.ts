@@ -49,6 +49,7 @@ import { bursPresets } from './content/burs';
 import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
+import { recoveryPresets } from './content/recovery';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -120,6 +121,8 @@ export function readUrl(search: string) {
         ? locksPresets[0].code
         : route === 'slp'
         ? slpPresets[0].code
+        : route === 'recovery'
+        ? recoveryPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

@@ -41,6 +41,7 @@ import { bursPresets } from './content/burs';
 import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
+import { recoveryPresets } from './content/recovery';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -421,4 +422,14 @@ it('opens the SLP vectorization lab with its preset and a bounded program', () =
   expect(readUrl('?lab=slp&code=' + 'a'.repeat(2001)).source).toBe(slpPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { slp: '调换操作数' }, completed: ['slp'] }))
     .toEqual({ version: 1, notes: { slp: '调换操作数' }, completed: ['slp'] });
+});
+
+it('opens the syntax error recovery lab with its preset and a bounded grammar', () => {
+  expect(readUrl('?lab=recovery')).toMatchObject({ route: 'recovery', source: recoveryPresets[0].code });
+  for (const preset of recoveryPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'recovery', recoveryPresets[3].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'recovery', source: recoveryPresets[3].code, step: 4 });
+  expect(readUrl('?lab=recovery&code=' + 'a'.repeat(2001)).source).toBe(recoveryPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { recovery: '同步集合' }, completed: ['recovery'] }))
+    .toEqual({ version: 1, notes: { recovery: '同步集合' }, completed: ['recovery'] });
 });
