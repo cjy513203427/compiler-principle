@@ -122,7 +122,7 @@ try {
   console.log(`已缓存单个章节：${output}。缓存仅供本地参考，不参与构建。`);
 } catch (error) {
   // Also back off for timeouts, redirects, malformed responses and network errors.
-  if (state.nextAllowedAt < Date.now() + 15000) {
+  if (state.nextAllowedAt <= Date.now() + 15000) {
     state.failures++;
     state.nextAllowedAt = Date.now() + Math.min(3600000, 30000 * 2 ** Math.min(state.failures, 6));
     await writeFile(statePath, JSON.stringify(state, null, 2));
