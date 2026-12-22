@@ -42,6 +42,7 @@ import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
 import { recoveryPresets } from './content/recovery';
+import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
   expect(readUrl('?lab=ssaopt').source).toBe(ssaOptPresets[0].code);
@@ -432,4 +433,14 @@ it('opens the syntax error recovery lab with its preset and a bounded grammar', 
   expect(readUrl('?lab=recovery&code=' + 'a'.repeat(2001)).source).toBe(recoveryPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { recovery: '同步集合' }, completed: ['recovery'] }))
     .toEqual({ version: 1, notes: { recovery: '同步集合' }, completed: ['recovery'] });
+});
+
+it('opens the Memory SSA lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=memssa')).toMatchObject({ route: 'memssa', source: memssaPresets[0].code });
+  for (const preset of memssaPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'memssa', memssaPresets[4].code, 5, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'memssa', source: memssaPresets[4].code, step: 5 });
+  expect(readUrl('?lab=memssa&code=' + 'a'.repeat(2001)).source).toBe(memssaPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { memssa: '改写点' }, completed: ['memssa'] }))
+    .toEqual({ version: 1, notes: { memssa: '改写点' }, completed: ['memssa'] });
 });

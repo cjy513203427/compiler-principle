@@ -50,6 +50,7 @@ import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
 import { recoveryPresets } from './content/recovery';
+import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
 
@@ -123,6 +124,8 @@ export function readUrl(search: string) {
         ? slpPresets[0].code
         : route === 'recovery'
         ? recoveryPresets[0].code
+        : route === 'memssa'
+        ? memssaPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

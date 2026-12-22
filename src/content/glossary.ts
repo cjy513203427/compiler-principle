@@ -397,4 +397,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'recovery', step: 4, term: T('连锁错误'), english: 'Cascading errors', definition: T('错误恢复本身引出的后续错误，不是输入里新的错误；解析器一般不把它们报出来。') },
   { lab: 'recovery', step: 6, term: T('error 记号'), english: 'Error token', definition: T('yacc 和 Bison 保留的终结符 error：出错时一个个弹出状态，直到某个状态能移进它，再按带 error 的产生式接着解析。') },
   { lab: 'recovery', step: 7, term: T('可行前缀性质'), english: 'Viable-prefix property', definition: T('解析器一读到“前面这些 Token 已经不可能是任何合法输入的开头”的那个 Token 就发现错误，不会更晚；LL(1) 和 LR 都有这个性质。') },
+  { lab: 'memssa', step: 2, term: T('内存 SSA'), english: 'Memory SSA', definition: T('把整块内存当成一个变量来编版本号：每次写产生一个新版本，每次读记下自己看到的版本。') },
+  { lab: 'memssa', step: 2, term: 'MemoryDef', english: 'MemoryDef', definition: T('产生新内存版本的指令：写内存，或者调用一个可能写内存的函数；它记下自己从哪个版本改来。') },
+  { lab: 'memssa', step: 2, term: 'MemoryUse', english: 'MemoryUse', definition: T('只读内存、不产生新版本的指令：读内存，或者调用一个只读内存的函数；它记下自己看到哪个版本。') },
+  { lab: 'memssa', step: 2, term: 'liveOnEntry', english: 'liveOnEntry', definition: T('刚进函数时的内存，编号是 0；往回找到它，说明这个变量进函数以后还没有被改过。') },
+  { lab: 'memssa', step: 3, term: 'MemoryPhi', english: 'MemoryPhi', definition: T('放在汇合块开头的内存 φ，把几条路上的内存版本合成一个；只说明内存可能换了版本。') },
+  { lab: 'memssa', step: 5, term: T('改写点'), english: 'Clobbering access', definition: T('从一次读沿着版本往回走，第一个可能改到它的版本；两次读的地址和改写点都相同，值就相同。') },
 ];

@@ -17,7 +17,7 @@ import {
 export const NULL_BIT = 1 << MAX_GLOBALS;
 /** Far above what a program within the reference run's limit needs, so only a wrong version can reach it. */
 export const RUN_STEPS = 1_000_000;
-const LIMITED_STEPS = 100_000;
+export const LIMITED_STEPS = 100_000;
 /** Passes over a function before value reuse gives up and leaves it alone; 4000 random programs needed at most 6. */
 const MAX_PASSES = 60;
 
@@ -63,7 +63,7 @@ export interface Site {
   /** Type of the value read or written. */
   type: Stars;
 }
-interface Slot {
+export interface Slot {
   name: string;
   /** Stars of the type; undefined for conditions. */
   type?: Stars;
@@ -78,13 +78,13 @@ export interface FnCode {
   loops: { head: number; end: number }[];
 }
 
-const isSlot = (opd: Opd): opd is { slot: number } => 'slot' in opd;
-const isPlace = (opd: Opd): opd is Address => 'global' in opd;
-const keyOf = (opd: Opd) => (isSlot(opd) ? `r${opd.slot}` : isPlace(opd) ? `g${opd.global}.${opd.index}` : `v${opd.value}`);
-const sameOpd = (a: Opd, b: Opd) => keyOf(a) === keyOf(b);
-const defined = (ins: Ins): number | undefined => ('dst' in ins && ins.op !== 'known' ? ins.dst : undefined);
+export const isSlot = (opd: Opd): opd is { slot: number } => 'slot' in opd;
+export const isPlace = (opd: Opd): opd is Address => 'global' in opd;
+export const keyOf = (opd: Opd) => (isSlot(opd) ? `r${opd.slot}` : isPlace(opd) ? `g${opd.global}.${opd.index}` : `v${opd.value}`);
+export const sameOpd = (a: Opd, b: Opd) => keyOf(a) === keyOf(b);
+export const defined = (ins: Ins): number | undefined => ('dst' in ins && ins.op !== 'known' ? ins.dst : undefined);
 
-function lower(program: PointerProgram): { units: FnCode[]; sites: Site[] } {
+export function lower(program: PointerProgram): { units: FnCode[]; sites: Site[] } {
   const sites: Site[] = [];
   const lowerFn = (info: FunctionInfo): FnCode => {
     const slots: Slot[] = info.variables.map(({ name, type }) => ({ name, type }));
@@ -226,13 +226,13 @@ function lower(program: PointerProgram): { units: FnCode[]; sites: Site[] } {
 
 /* ------------------------------------------------------ control-flow graph */
 
-interface Block {
+export interface Block {
   start: number;
   end: number;
   next: number[];
   before: number[];
 }
-function blocksOf(code: Located[]): Block[] {
+export function blocksOf(code: Located[]): Block[] {
   const starts = code.flatMap((ins, pc) => (pc === 0 || ins.op === 'label' || ['jump', 'branch', 'ret'].includes(code[pc - 1].op) ? [pc] : []));
   const blocks: Block[] = starts.map((start, index) => ({ start, end: starts[index + 1] ?? code.length, next: [], before: [] }));
   const at = new Map(blocks.flatMap((block, index) => { const first = code[block.start]; return first.op === 'label' ? [[first.label, index] as const] : []; }));
@@ -574,6 +574,37 @@ interface Known {
   lost: Map<string, Set<number>>;
 }
 
+/** Drops instructions whose result nobody uses, unless they might stop the program; undefined when nothing went. */
+export function withoutUnused(code: Located[], mayFail: (ins: { addr: Opd; site: number }) => boolean, gone: (site: number) => void): Located[] | undefined {
+  let dropped = false;
+  for (let changed = true; changed; ) {
+    changed = false;
+    const used = new Set<number>();
+    const use = (opd?: Opd) => {
+      if (opd && isSlot(opd)) used.add(opd.slot);
+    };
+    for (const ins of code) {
+      if (ins.removed || ins.op === 'known') continue;
+      if ('src' in ins) use(ins.src);
+      if ('addr' in ins) use(ins.addr);
+      if (ins.op === 'elem') use(ins.index);
+      if (ins.op === 'branch') use(ins.test);
+      if (ins.op === 'call') ins.args.forEach(use);
+      if (ins.op === 'bin') [ins.left, ins.right].forEach(use);
+    }
+    code = code.map((ins) => {
+      const dst = defined(ins);
+      if (ins.removed || dst === undefined || used.has(dst)) return ins;
+      const safe = ins.op === 'copy' || ins.op === 'neg' || (ins.op === 'load' && !mayFail(ins)) || (ins.op === 'bin' && !'+-*/'.includes(ins.operator));
+      if (!safe) return ins;
+      if (ins.op === 'load') gone(ins.site);
+      changed = dropped = true;
+      return { ...ins, removed: true };
+    });
+  }
+  return dropped ? code : undefined;
+}
+
 function optimize(program: PointerProgram, unit: FnCode, sites: Site[], facts: Facts): { unit: FnCode; fates: Map<number, Fate> } {
   const { globals } = program;
   const all = (1 << globals.length) - 1;
@@ -863,36 +894,12 @@ function optimize(program: PointerProgram, unit: FnCode, sites: Site[], facts: F
     return dropped;
   }
 
-  /* Drop instructions whose result nobody uses, unless they might stop the program. */
-  function dropUnused(): boolean {
-    let dropped = false;
-    for (let changed = true; changed; ) {
-      changed = false;
-      const used = new Set<number>();
-      const use = (opd?: Opd) => {
-        if (opd && isSlot(opd)) used.add(opd.slot);
-      };
-      for (const ins of code) {
-        if (ins.removed || ins.op === 'known') continue;
-        if ('src' in ins) use(ins.src);
-        if ('addr' in ins) use(ins.addr);
-        if (ins.op === 'elem') use(ins.index);
-        if (ins.op === 'branch') use(ins.test);
-        if (ins.op === 'call') ins.args.forEach(use);
-        if (ins.op === 'bin') [ins.left, ins.right].forEach(use);
-      }
-      code = code.map((ins) => {
-        const dst = defined(ins);
-        if (ins.removed || dst === undefined || used.has(dst)) return ins;
-        const safe = ins.op === 'copy' || ins.op === 'neg' || (ins.op === 'load' && !mayFail(ins)) || (ins.op === 'bin' && !'+-*/'.includes(ins.operator));
-        if (!safe) return ins;
-        if (ins.op === 'load') Object.assign(fate(ins.site), { kind: 'removed', blockers: undefined });
-        changed = dropped = true;
-        return { ...ins, removed: true };
-      });
-    }
-    return dropped;
-  }
+  const dropUnused = (): boolean => {
+    const swept = withoutUnused(code, mayFail, (site) => Object.assign(fate(site), { kind: 'removed', blockers: undefined }));
+    if (!swept) return false;
+    code = swept;
+    return true;
+  };
 
   for (const site of sites) if (site.fn === unit.fn) fate(site.id);
   reuse();
@@ -932,7 +939,19 @@ export interface AlRun {
   firstStale?: Stale;
 }
 
-function execute(program: PointerProgram, units: FnCode[], maxSteps: number): AlRun {
+/** Told what a run does; lab 55 checks its answers about memory against it. */
+export interface Watch {
+  enter(fn: number): void;
+  leave(): void;
+  /** About to execute this instruction, or jumping to this label. */
+  at(pc: number): void;
+  read(address: Address): void;
+  write(address: Address): void;
+  /** The call at this instruction has returned. */
+  returned(pc: number): void;
+}
+
+export function execute(program: PointerProgram, units: FnCode[], maxSteps: number, watch?: Watch): AlRun {
   const fresh = () => program.globals.map((global): Cell[] => [...global.initial]);
   const memory = fresh();
   /** What memory would hold if no store had been dropped. */
@@ -949,6 +968,7 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
   function call(fn: number, args: RunValue[]): RunValue | undefined {
     if (depth === RUN_DEPTH) throw new LimitStop(T('调用超过 {#0} 层，停下来不再判定。', RUN_DEPTH));
     depth++;
+    watch?.enter(fn);
     const { code } = units[fn];
     const cells: RunValue[] = [...args];
     /** Registers last written by a removed instruction: only bookkeeping may read them. */
@@ -967,6 +987,7 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
         else ghost.add(dst);
       };
       if (counts(ins) && ++run.steps > maxSteps) throw new LimitStop(T('执行的指令超过 {#0} 条，停下来不再判定。', maxSteps));
+      watch?.at(pc);
       switch (ins.op) {
         case 'copy':
           set(ins.dst, value(ins.src));
@@ -986,6 +1007,7 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
           }
           if (real) {
             run.reads++;
+            watch?.read(address);
             audit(ins.site, memory[address.global][address.index], address);
           }
           set(ins.dst, (real ? memory : shadow)[address.global][address.index]);
@@ -1001,6 +1023,7 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
           shadow[address.global][address.index] = stored;
           if (!real) break;
           run.writes++;
+          watch?.write(address);
           memory[address.global][address.index] = stored;
           break;
         }
@@ -1022,15 +1045,20 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
           break;
         case 'jump':
           pc = labels[fn].get(ins.to)!;
+          watch?.at(pc);
           break;
         case 'branch':
-          if (!value(ins.test)) pc = labels[fn].get(ins.to)!;
+          if (value(ins.test)) break;
+          pc = labels[fn].get(ins.to)!;
+          watch?.at(pc);
           break;
         case 'ret':
           depth--;
+          watch?.leave();
           return ins.src && value(ins.src);
         case 'call': {
           const result = call(ins.fn, ins.args.map(value));
+          watch?.returned(pc);
           if (ins.dst !== undefined) set(ins.dst, result!);
           break;
         }
@@ -1049,7 +1077,7 @@ function execute(program: PointerProgram, units: FnCode[], maxSteps: number): Al
 
 /** `lucky` when the output matches although a stale value was used; `limit` when this page gave up on the program. */
 export type AlVerdict = 'same' | 'lucky' | 'different' | 'limit';
-function verdictOf(reference: ReferenceRun, run: AlRun): AlVerdict {
+export function verdictOf(reference: ReferenceRun, run: AlRun): AlVerdict {
   if (reference.limit) return 'limit';
   const same =
     !run.limit &&
@@ -1222,6 +1250,27 @@ export interface AliasAnalysis {
 /** Variables an access through a pointer really reached in the reference run. */
 export const reachedMask = (analysis: Pick<AliasAnalysis, 'reference'>, site: Site) => [...(analysis.reference.reached.get(site.node) ?? [])].reduce((mask, global) => mask | (1 << global), 0);
 
+/** Asks an analysis about the address operand of every access. */
+function accessMasks(units: FnCode[], sites: Site[]) {
+  const address = new Map<number, { fn: number; addr: Opd }>();
+  for (const unit of units) for (const ins of unit.code) if (ins.op === 'load' || ins.op === 'store') address.set(ins.site, { fn: unit.fn, addr: ins.addr });
+  const direct = units.map((unit) => new Map(unit.code.flatMap((ins) => (ins.op === 'elem' ? [[ins.dst, 1 << ins.global] as const] : []))));
+  return (through: (fn: number, slot: number, site: Site) => number) =>
+    sites.map((site) => {
+      const { fn, addr } = address.get(site.id)!;
+      return isPlace(addr) ? 1 << addr.global : isSlot(addr) ? (direct[fn].get(addr.slot) ?? through(fn, addr.slot, site)) : NULL_BIT;
+    });
+}
+
+/** The lowered program with the inclusion-based (Andersen) answers; lab 55 starts from here. */
+export function inclusionFacts(program: PointerProgram): { units: FnCode[]; sites: Site[]; facts: Facts } {
+  const { units, sites } = lower(program);
+  const system = constraintsOf(program, units);
+  const { sets } = solveInclusion(system.nodes.length, system.constraints);
+  const masks = accessMasks(units, sites)((fn, slot) => sets[system.base[fn] + slot]);
+  return { units, sites, facts: { sites: masks, ...effects(units, sites, masks), restrict: false } };
+}
+
 export function analyzeAliasProgram(source: string): AliasAnalysis {
   const program = checkPointers(parsePointers(source), source);
   const { globals } = program;
@@ -1234,15 +1283,7 @@ export function analyzeAliasProgram(source: string): AliasAnalysis {
   for (const queue = [program.main]; queue.length; )
     for (const ins of units[queue.shift()!].code) if (ins.op === 'call' && !called[ins.fn]) { called[ins.fn] = true; queue.push(ins.fn); }
 
-  // The address operand of every access, so each analysis can be asked about it.
-  const address = new Map<number, { fn: number; addr: Opd }>();
-  for (const unit of units) for (const ins of unit.code) if (ins.op === 'load' || ins.op === 'store') address.set(ins.site, { fn: unit.fn, addr: ins.addr });
-  const direct = units.map((unit) => new Map(unit.code.flatMap((ins) => (ins.op === 'elem' ? [[ins.dst, 1 << ins.global] as const] : []))));
-  const masks = (through: (fn: number, slot: number, site: Site) => number) =>
-    sites.map((site) => {
-      const { fn, addr } = address.get(site.id)!;
-      return isPlace(addr) ? 1 << addr.global : isSlot(addr) ? (direct[fn].get(addr.slot) ?? through(fn, addr.slot, site)) : NULL_BIT;
-    });
+  const masks = accessMasks(units, sites);
   const steens = solveUnification(system.nodes.length, globals.length, system.constraints);
   const andersen = solveInclusion(system.nodes.length, system.constraints);
   const perNode = (sets: number[]) => masks((fn, slot) => sets[system.base[fn] + slot]);

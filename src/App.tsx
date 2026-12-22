@@ -142,6 +142,14 @@ import {
   recoveryPresets,
 } from './content/recovery';
 import { RecoveryView } from './components/RecoveryView';
+import { analyzeMemssa } from './compiler/memssa';
+import {
+  GCC_VIRTUAL_OPERANDS_REFERENCE,
+  LLVM_DSE_REFERENCE,
+  LLVM_MEMORY_SSA_REFERENCE,
+  memssaPresets,
+} from './content/memssa';
+import { MemssaView } from './components/MemssaView';
 import { RegisterSettingsFieldset } from './components/RegallocView';
 import type { RegisterSettings } from './compiler/regalloc';
 import { compile, type Stage, type OptimizationOptions } from './compiler';
@@ -238,13 +246,14 @@ const stageNames: Record<Stage, string> = {
   locks: T('锁消除与锁粗化'),
   slp: T('SLP 向量化'),
   recovery: T('语法错误恢复'),
+  memssa: T('内存 SSA'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -355,6 +364,11 @@ const inputCopy = {
     title: T('文法与输入'), format: T('产生式 / %% / 输入'), custom: T('自定义文法'), file: 'grammar.rec',
     field: T('文法与输入'), run: T('解析并恢复'), dirty: T('文法或输入已修改。解析并恢复后更新右侧结果。'),
     presets: recoveryPresets,
+  },
+  memssa: {
+    title: T('带指针的程序'), format: T('像 C 的方言 / & 与 *'), custom: T('自定义带指针的程序'), file: 'memssa.c',
+    field: T('带指针的程序代码'), run: T('编版本号并优化'), dirty: T('程序已修改。编版本号并优化后更新右侧结果。'),
+    presets: memssaPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -623,7 +637,11 @@ export default function App() {
     () => (inputKind === 'recovery' ? analyzeRecovery(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult;
+  const memssaResult = useMemo(
+    () => (inputKind === 'memssa' ? analyzeMemssa(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -669,6 +687,7 @@ export default function App() {
     locks: { source: locksPresets[0].code, draft: locksPresets[0].code },
     slp: { source: slpPresets[0].code, draft: slpPresets[0].code },
     recovery: { source: recoveryPresets[0].code, draft: recoveryPresets[0].code },
+    memssa: { source: memssaPresets[0].code, draft: memssaPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1528,6 +1547,13 @@ export default function App() {
                           <p>{T('程序最前面可以写设置。without lea; 去掉一条指令；cost imul 1; 把一条指令的代价改成 1 到 20 的整数；cost memory 5; 改每次访问内存另加的代价。x86 有 mov、add、sub、imul、lea、shl、neg，ARM 有 mov、movt、mvn、add、sub、rsb、mul、mla、mls、ldr、str；同一个名字在两台机器上都有时，一起改。mov、movt、add、sub、imul、mul、ldr、str 不能去掉，没有它们，有的语句就翻译不出来。')}</p>
                           <p>{T('右侧先把每条语句画成树，再列出两台机器的规则。每台机器有四个版本：一个节点一条指令、最大吞进、动态规划，以及故意漏掉一条规则的一版；四个版本都真的执行，再和直接走语法树的解释器对照。')}</p>
                         </details>
+                      ) : inputKind === 'memssa' ? (
+                        <details className="language-help">
+                          <summary>{T('指针、数组和函数怎么写？')}</summary>
+                          <p>{T('全局变量写在函数外面，都要写初值：int x = 1; int *p = &x; int **pp = &p; int a[4] = {1, 2}; 数组没写到的元素是 0。& 只能取全局变量或数组元素的地址，例如 &x、&a[2]；*p 读或写 p 指向的变量，指针也可以是 null。')}</p>
+                          <p>{T('函数写成 void add(int *p, int n) { … }，也可以返回 int 或指针。形参和局部变量放在寄存器里，不能取地址。程序从 int main() 开始执行；有返回类型的函数，每条路径都要 return。语句有声明、赋值、调用、if / else、while 和 print；条件要写成比较，例如 i < 6、p != null。')}</p>
+                          <p>{T('写法和实验 47 完全相同，也没有指针加减（p + 1、p[i]）、结构体、malloc 和类型转换。右侧先给内存编版本号，再让六个版本各跑一遍：照写执行、只比版本号、跳过碰不到的写、穿过 φ、再删没人读的写，以及故意只看 φ 一条边的一版。')}</p>
+                        </details>
                       ) : inputKind === 'alias' ? (
                         <details className="language-help">
                           <summary>{T('指针、数组和函数怎么写？')}</summary>
@@ -1657,7 +1683,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'recovery' ? (
+                        {inputKind === 'memssa' ? (
+                          memssaResult?.ok && <MemssaView key={source} analysis={memssaResult.analysis} step={currentStep} />
+                        ) : inputKind === 'recovery' ? (
                           recoveryResult?.ok && <RecoveryView key={source} analysis={recoveryResult.analysis} step={currentStep} />
                         ) : inputKind === 'slp' ? (
                           slpResult?.ok && <SlpView key={source} analysis={slpResult.analysis} step={currentStep} />
@@ -2175,7 +2203,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：内存 SSA，以及各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2308,6 +2336,10 @@ export default function App() {
                   <a href={BISON_ERROR_RECOVERY_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Error Recovery ↗</a>
                   <a href={BISON_YACC_SKELETON_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · data/skeletons/yacc.c ↗</a>
                   <a href={ANTLR_ERROR_STRATEGY_REFERENCE} target="_blank" rel="noreferrer">ANTLR 4 · DefaultErrorStrategy.java ↗</a>
+                  <p>{T('第 55 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用第 47 个实验 2026-12-15 从本地缓存重读第 07 讲时的记录：优化要靠控制流分析、数据流分析、依赖分析和别名分析，编译器要知道不同的名字是不是别名，才能决定能不能做某些优化。记录里没有提到内存 SSA。这部分另核对 LLVM 的文档 MemorySSA.md（目标是替换容易写出平方级算法的 MemoryDependenceAnalysis；给整块内存的状态编版本；MemoryDef、MemoryUse、MemoryPhi 与 liveOnEntry；getClobberingMemoryAccess 往回走并记下答案；分成几份不值得，所以只用一个变量；GCC 后来也改成一份；只在一个函数里面做）、MemorySSA.cpp 的 tryOptimizePhi（穿过 φ 时找所有路径都经过的最早一个版本）、DeadStoreElimination.cpp（从一次写往上找更早的写，再检查中间有没有人读；要求地址在循环里不变），以及 GCC 的 tree-ssa.texi 与 tree-ssa-alias.cc（每条语句一个虚拟操作数，VDEF 与 VUSE，walk_non_aliased_vuses 限制查询次数）。六个版本的划分、往下找没人读的写的做法和执行时的核对，是本项目的做法。')}</p>
+                  <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
+                  <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
+                  <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2575,6 +2607,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'memssa'
+                              ? T('MemoryDef / MemoryUse / MemoryPhi / 改写点 / 往回走')
                               : item.id === 'recovery'
                               ? T('恐慌模式 / 同步集合 / 连锁错误 / 删掉或补上一个 Token / error 记号')
                               : item.id === 'slp'
@@ -2774,7 +2808,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'burs'
+            lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
@@ -3013,6 +3047,14 @@ function Reading({
             <a href={GO_HYBRID_REFERENCE} target="_blank" rel="noreferrer">Go proposal 17503 · Eliminate STW stack re-scanning ↗</a>
             <a href={GO_BARRIER_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mbarrier.go ↗</a>
             <a href={GO_MGC_REFERENCE} target="_blank" rel="noreferrer">Go runtime · mgc.go ↗</a>
+          </>
+        )}
+        {lesson.id === 'memssa' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-15 从本地缓存重读原书第 07 讲“代码优化所依赖的分析方法”的记录（控制流分析、数据流分析、依赖分析、别名分析），这次没有重新读取原书；记录里没有提到内存 SSA。这部分来自 2026-12-22 核对的 LLVM 与 GCC 的文档和源码：MemorySSA.md（给整块内存的状态编版本；MemoryDef、MemoryUse、MemoryPhi 与 liveOnEntry；walker 与它记下的答案；为什么只用一个变量）、MemorySSA.cpp 的 tryOptimizePhi、DeadStoreElimination.cpp 开头的说明，以及 GCC 的 tree-ssa.texi（VDEF、VUSE 与两个往回走的函数）和 tree-ssa-alias.cc。六个版本的划分、往下找没人读的写的做法和执行时的核对，是本项目的做法。')}</small>
+            <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
+            <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
+            <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
           </>
         )}
         {lesson.id === 'recovery' && (

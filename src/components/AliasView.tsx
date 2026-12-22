@@ -22,7 +22,7 @@ import {
   type Located,
   type Site,
 } from '../compiler/alias';
-import { typeText, type Cell } from '../compiler/pointerlang';
+import { typeText, type Cell, type PointerProgram } from '../compiler/pointerlang';
 import { T } from '../i18n';
 import '../styles-loopopt.css';
 import '../styles-machines.css';
@@ -208,8 +208,8 @@ function IncludeCard({ analysis }: { analysis: AliasAnalysis }) {
 
 /** Removed instructions that are worth showing: memory accesses the version saved. */
 const shownRow = (ins: Located) => !ins.removed || ins.op === 'store' || ins.op === 'load';
-function CodeTable({ analysis, code }: { analysis: AliasAnalysis; code: FnCode }) {
-  const { program } = analysis;
+/** The instructions of one version; lab 55 shows its versions the same way. */
+export function CodeTable({ program, code }: { program: PointerProgram; code: FnCode }) {
   const role = (ins: Located) => {
     if (ins.op === 'known') return T('省掉：值就是 {#0}', opdText(program, code, ins.value));
     if (ins.op === 'store') return ins.removed ? T('删掉：没有人从内存里读它') : T('写一次内存');
@@ -289,7 +289,7 @@ function VersionCard({ analysis, version }: { analysis: AliasAnalysis; version: 
       )}
       <section className="loopopt-card" aria-label={T('这一版的代码')}>
         <h3>{T('{#0}：生成的指令', versionName(version))}</h3>
-        {shown.map((code) => <CodeTable key={code.fn} analysis={analysis} code={code} />)}
+        {shown.map((code) => <CodeTable key={code.fn} program={program} code={code} />)}
         <p className="figure-caption">{T('划掉的读写这一版不再执行。t1、t2 是编译器用来放中间结果的寄存器；*t1 表示 t1 里那个地址上的变量。')}</p>
       </section>
     </>

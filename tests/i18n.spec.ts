@@ -56,6 +56,7 @@ const LABS = [
   'locks',
   'slp',
   'recovery',
+  'memssa',
 ];
 const NAMES = {
   en: {

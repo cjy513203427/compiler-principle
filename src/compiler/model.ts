@@ -52,7 +52,8 @@ export type Stage =
   | 'concurrent'
   | 'locks'
   | 'slp'
-  | 'recovery';
+  | 'recovery'
+  | 'memssa';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

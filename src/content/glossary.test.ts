@@ -25,6 +25,7 @@ import { analyzeConcurrent } from '../compiler/concurrent';
 import { analyzeLocks } from '../compiler/locks';
 import { analyzeSlp } from '../compiler/slp';
 import { analyzeRecovery } from '../compiler/recovery';
+import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
 import { analyzeGrammar } from '../compiler/grammar';
@@ -55,6 +56,7 @@ import { concurrentPresets } from './concurrent';
 import { locksPresets } from './locks';
 import { slpPresets } from './slp';
 import { recoveryPresets } from './recovery';
+import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
 import { codegenPresets } from './codegen';
@@ -139,6 +141,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['locks', locksPresets, analyzeLocks],
   ['slp', slpPresets, analyzeSlp],
   ['recovery', recoveryPresets, analyzeRecovery],
+  ['memssa', memssaPresets, analyzeMemssa],
 ];
 
 /**
@@ -227,6 +230,7 @@ const panelFiles: Record<string, string> = {
   'LcmView.tsx': 'lcm',
   'IvelimView.tsx': 'ivelim',
   'RecoveryView.tsx': 'recovery',
+  'MemssaView.tsx': 'memssa',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
