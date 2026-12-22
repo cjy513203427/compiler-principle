@@ -16,6 +16,7 @@ import { analyzeLoopOptimization } from './loopopt';
 import { analyzePartialRedundancy } from './pre';
 import { analyzeLazyCodeMotion } from './lcm';
 import { analyzeInductionElimination } from './ivelim';
+import { analyzeReassociation } from './reassoc';
 import { analyzeIrForms } from './irforms';
 import { analyzePdg } from './pdg';
 import { analyzeFlowOptimization } from './flowopt';
@@ -26,7 +27,7 @@ import { CompileError, type Diagnostic, type OptimizationOptions } from './model
 export * from './model';
 export { tokenize, parse, analyze, generateIR, optimize, generateBytecode, execute };
 
-export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; loopopt?: boolean; pre?: boolean; lcm?: boolean; ivelim?: boolean; irforms?: boolean; pdg?: boolean; flowopt?: boolean; machines?: boolean; codegen?: CodegenSettings } = {}) {
+export function compile(source: string, options: OptimizationOptions, settings: { outOfSSA?: boolean; ssaOpt?: boolean; registers?: RegisterSettings; schedule?: boolean; redundancy?: boolean; loopopt?: boolean; pre?: boolean; lcm?: boolean; ivelim?: boolean; reassoc?: boolean; irforms?: boolean; pdg?: boolean; flowopt?: boolean; machines?: boolean; codegen?: CodegenSettings } = {}) {
   let lex: ReturnType<typeof tokenize> | undefined;
   let syntax: ReturnType<typeof parse> | undefined;
   let semantic: ReturnType<typeof analyze> | undefined;
@@ -54,6 +55,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
   let pre: ReturnType<typeof analyzePartialRedundancy> | undefined;
   let lcm: ReturnType<typeof analyzeLazyCodeMotion> | undefined;
   let ivelim: ReturnType<typeof analyzeInductionElimination> | undefined;
+  let reassoc: ReturnType<typeof analyzeReassociation> | undefined;
   let irforms: ReturnType<typeof analyzeIrForms> | undefined;
   let pdg: ReturnType<typeof analyzePdg> | undefined;
   let flowopt: ReturnType<typeof analyzeFlowOptimization> | undefined;
@@ -84,6 +86,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     if (settings.pre) pre = analyzePartialRedundancy(ir, dominance, ssa);
     if (settings.lcm) lcm = analyzeLazyCodeMotion(ir, dominance);
     if (settings.ivelim) ivelim = analyzeInductionElimination(ir, dominance, dataflow);
+    if (settings.reassoc) reassoc = analyzeReassociation(ir, dominance);
     if (settings.irforms) irforms = analyzeIrForms(source, syntax.ast, semantic, ir, baselineBytecode, baseline);
     if (settings.pdg) pdg = analyzePdg(source, syntax.ast, ir, cfg, reaching, baselineBytecode, baseline);
     if (settings.flowopt) flowopt = analyzeFlowOptimization(ir);
@@ -146,6 +149,7 @@ export function compile(source: string, options: OptimizationOptions, settings: 
     pre,
     lcm,
     ivelim,
+    reassoc,
     irforms,
     pdg,
     flowopt,

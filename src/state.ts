@@ -18,6 +18,7 @@ import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { lcmPresets } from './content/lcm';
 import { ivelimPresets } from './content/ivelim';
+import { reassocPresets } from './content/reassoc';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -140,6 +141,8 @@ export function readUrl(search: string) {
         ? lcmPresets[0].code
         : route === 'ivelim'
         ? ivelimPresets[0].code
+        : route === 'reassoc'
+        ? reassocPresets[0].code
         : route === 'irforms'
         ? irFormsPresets[0].code
         : route === 'pdg'

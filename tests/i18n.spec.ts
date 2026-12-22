@@ -30,6 +30,7 @@ const LABS = [
   'pre',
   'lcm',
   'ivelim',
+  'reassoc',
   'irforms',
   'pdg',
   'flowopt',

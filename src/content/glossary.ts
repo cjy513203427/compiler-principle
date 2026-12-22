@@ -403,4 +403,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'memssa', step: 2, term: 'liveOnEntry', english: 'liveOnEntry', definition: T('刚进函数时的内存，编号是 0；往回找到它，说明这个变量进函数以后还没有被改过。') },
   { lab: 'memssa', step: 3, term: 'MemoryPhi', english: 'MemoryPhi', definition: T('放在汇合块开头的内存 φ，把几条路上的内存版本合成一个；只说明内存可能换了版本。') },
   { lab: 'memssa', step: 5, term: T('改写点'), english: 'Clobbering access', definition: T('从一次读沿着版本往回走，第一个可能改到它的版本；两次读的地址和改写点都相同，值就相同。') },
+  { lab: 'reassoc', step: 1, term: T('重新结合'), english: 'Reassociation', definition: T('把一长串加法或者乘法拆成各项，换一个顺序再算，好让常量合并、公共子表达式消除和循环外提省得更多。') },
+  { lab: 'reassoc', step: 2, term: T('等级'), english: 'Rank', definition: T('重新结合用来排顺序的数：常数是 0，在循环里不变的值小，越深的循环会改变的值越大；小的先算。') },
+  { lab: 'reassoc', step: 4, term: T('区间分析'), english: 'Interval analysis', definition: T('沿着控制流图算出每个变量最小、最大可能是多少的数据流分析，用来证明某一步不会越界。') },
+  { lab: 'reassoc', step: 4, term: T('加宽'), english: 'Widening', definition: T('区间分析在循环头让还在增长的界直接跳到更大的值，不再一轮轮往上爬，保证分析几轮就停。') },
+  { lab: 'reassoc', step: 7, term: T('提公因数'), english: 'Factoring', definition: T('用分配律把几个乘积共同的因数提出来，a * n + b * n 变成 (a + b) * n，几次乘法变成一次；GCC 叫撤销分配。') },
 ];

@@ -1,0 +1,22 @@
+/* Lab 56 reuses the lab 25 cards and the lab 52 tables and code rows; only the orders, ranges and pairs are its own. */
+.reassoc-status { background: #f6efe4; border-color: #e3cfae; }
+.reassoc-status span { color: #6b4f2a; }
+.reassoc-rows .code-row.reassoc-new code { color: #9fe3b0; font-weight: 600; }
+.reassoc-rows .code-row.reassoc-new > b { color: #9fe3b0; }
+.reassoc-rows .code-row.reassoc-moved code,
+.reassoc-rows .code-row.reassoc-moved > b { color: #ffd38a; }
+.reassoc-rows .code-row.reassoc-copy code,
+.reassoc-rows .code-row.reassoc-copy > b { color: #9cc8ff; }
+.reassoc-ranges { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 12px 0; font-size: 13px; }
+.reassoc-ranges > div { display: flex; gap: 6px; padding: 3px 8px; border: 1px solid #ddd6c8; border-radius: 6px; background: #fbf8f1; }
+.reassoc-ranges dt { font-weight: 600; }
+.reassoc-ranges dd { margin: 0; }
+.reassoc-orders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 12px; }
+.reassoc-steps h4 { margin: 0 0 6px; font-size: 13px; }
+.reassoc-steps ul, .reassoc-pairs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.reassoc-steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 6px 8px; border-left: 3px solid #5a9a6e; background: #f3f8f3; margin-bottom: 4px; }
+.reassoc-steps li code { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.reassoc-steps li b { color: #2f6b43; }
+.reassoc-steps li.reassoc-over { border-left-color: #b4452f; background: #fbf0ec; }
+.reassoc-steps li.reassoc-over b { color: #9b3421; }
+.reassoc-pairs li { display: flex; justify-content: space-between; gap: 12px; max-width: 360px; padding: 4px 0; border-bottom: 1px solid #e8e2d6; }

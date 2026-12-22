@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compile } from '../compiler';
 import { instructionText } from '../compiler/ir';
 import { bytecodeText } from '../compiler/vm';
-import { defaultOptions, lessons } from './lessons';
+import { defaultOptions, lessons, presets } from './lessons';
 
 describe('lesson readings', () => {
   it('give every lab a step-by-step walkthrough before the summary', () => {
@@ -13,6 +13,11 @@ describe('lesson readings', () => {
       expect(new Set(titles).size, lesson.id).toBe(titles.length);
       for (const step of lesson.walkthrough!) expect(step.body.trim(), `${lesson.id}: ${step.title}`).not.toBe('');
     }
+  });
+
+  it('offer Mini C presets with ids of their own, so the picker finds the right one', () => {
+    const ids = presets.map((preset) => preset.id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
   it('show source-and-listing examples exactly as the compiler produces them', () => {

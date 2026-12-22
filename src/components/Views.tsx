@@ -22,6 +22,7 @@ import { LoopOptView } from './LoopOptView';
 import { PreView } from './PreView';
 import { LcmView } from './LcmView';
 import { IvelimView } from './IvelimView';
+import { ReassocView } from './ReassocView';
 import { IrFormsView } from './IrFormsView';
 import { PdgView } from './PdgView';
 import { FlowOptView } from './FlowOptView';
@@ -83,6 +84,8 @@ export function traceLength(result: Compilation, stage: Stage): number {
       return result.lcm?.frames.length || 0;
     case 'ivelim':
       return result.ivelim?.frames.length || 0;
+    case 'reassoc':
+      return result.reassoc?.frames.length || 0;
     case 'irforms':
       return result.irforms?.frames.length || 0;
     case 'pdg':
@@ -174,6 +177,8 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
       return result.lcm?.frames[step]?.message || '';
     case 'ivelim':
       return result.ivelim?.frames[step]?.message || '';
+    case 'reassoc':
+      return result.reassoc?.frames[step]?.message || '';
     case 'irforms':
       return result.irforms?.frames[step]?.message || '';
     case 'pdg':
@@ -721,6 +726,7 @@ export function ResultView({
   if (stage === 'pre') return <PreView result={result} step={step} />;
   if (stage === 'lcm') return <LcmView result={result} step={step} />;
   if (stage === 'ivelim') return <IvelimView result={result} step={step} />;
+  if (stage === 'reassoc') return <ReassocView result={result} step={step} />;
   if (stage === 'irforms') return <IrFormsView result={result} step={step} />;
   if (stage === 'pdg') return <PdgView result={result} step={step} />;
   if (stage === 'flowopt') return <FlowOptView result={result} step={step} />;

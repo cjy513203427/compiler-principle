@@ -45,6 +45,7 @@ import { redundancyPresets } from './content/redundancy';
 import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { GCC_INVOKE_REFERENCE, GCC_LCM_REFERENCE, GCC_PRE_REFERENCE, lcmPresets } from './content/lcm';
+import { GCC_REASSOC_FLAGS_REFERENCE, GCC_REASSOC_REFERENCE, LLVM_OVERFLOW_TRACKING_REFERENCE, LLVM_REASSOCIATE_REFERENCE, reassocPresets } from './content/reassoc';
 import { GCC_IVOPTS_REFERENCE, GCC_SCEV_REFERENCE, ivelimPresets, LLVM_ADCE_REFERENCE, LLVM_INDVARS_REFERENCE } from './content/ivelim';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
@@ -221,6 +222,7 @@ const stageNames: Record<Stage, string> = {
   pre: T('部分冗余消除与全局值编号'),
   lcm: T('代码提升与懒惰代码移动'),
   ivelim: T('归纳变量消除'),
+  reassoc: T('重新结合'),
   irforms: T('中间代码的层次与形态'),
   pdg: T('程序依赖图'),
   flowopt: T('控制流优化'),
@@ -504,6 +506,7 @@ export default function App() {
   const needsPre = route === 'pre';
   const needsLcm = route === 'lcm';
   const needsIvelim = route === 'ivelim';
+  const needsReassoc = route === 'reassoc';
   const needsIrForms = route === 'irforms';
   const needsPdg = route === 'pdg';
   const needsFlowOpt = route === 'flowopt';
@@ -511,8 +514,8 @@ export default function App() {
   const needsSsaOpt = route === 'ssaopt';
   const generation = route === 'codegen' ? codegenSettings : undefined;
   const result = useMemo(
-    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, lcm: needsLcm, ivelim: needsIvelim, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
-    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsLcm, needsIvelim, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
+    () => compile(programSource, options, { outOfSSA: needsOutSSA, ssaOpt: needsSsaOpt, registers: allocationSettings, schedule: needsSchedule, redundancy: needsRedundancy, loopopt: needsLoopOpt, pre: needsPre, lcm: needsLcm, ivelim: needsIvelim, reassoc: needsReassoc, irforms: needsIrForms, pdg: needsPdg, flowopt: needsFlowOpt, machines: needsMachines, codegen: generation }),
+    [programSource, options, needsOutSSA, needsSsaOpt, allocationSettings, needsSchedule, needsRedundancy, needsLoopOpt, needsPre, needsLcm, needsIvelim, needsReassoc, needsIrForms, needsPdg, needsFlowOpt, needsMachines, generation],
   );
   const ownInput = inputKind !== 'program';
   const copy = inputCopy[inputKind];
@@ -651,7 +654,7 @@ export default function App() {
     : 0;
   const currentStep = Math.max(0, Math.min(step, Math.max(0, length - 1)));
   const dirty = draft !== source;
-  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'lcm' ? lcmPresets : route === 'ivelim' ? ivelimPresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
+  const preferredPresets = route === 'ssa' ? ssaPresets : route === 'ssaopt' ? ssaOptPresets : route === 'codegen' ? codegenPresets : route === 'interproc' ? interprocPresets : route === 'tailcall' ? tailCallPresets : route === 'outssa' ? outSsaPresets : route === 'regalloc' ? regallocPresets : route === 'schedule' ? schedulePresets : route === 'cse' ? redundancyPresets : route === 'loopopt' ? loopOptPresets : route === 'pre' ? prePresets : route === 'lcm' ? lcmPresets : route === 'ivelim' ? ivelimPresets : route === 'reassoc' ? reassocPresets : route === 'irforms' ? irFormsPresets : route === 'pdg' ? pdgPresets : route === 'flowopt' ? flowOptPresets : route === 'machines' ? machinePresets : undefined;
   const labPresets = preferredPresets
     ? [...preferredPresets, ...copy.presets.filter((item) => !preferredPresets.some((own) => own.code === item.code))]
     : copy.presets;
@@ -847,6 +850,8 @@ export default function App() {
               ? lcmPresets[0].code
               : next === 'ivelim'
               ? ivelimPresets[0].code
+              : next === 'reassoc'
+              ? reassocPresets[0].code
               : next === 'irforms'
               ? irFormsPresets[0].code
               : next === 'pdg'
@@ -2203,7 +2208,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -2340,6 +2345,11 @@ export default function App() {
                   <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
                   <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
                   <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+                  <p>{T('第 56 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-12-07 通过缓存脚本单页重读第 07 讲时的记录：代数化简和循环优化。以前的记录里没有提到重新结合，所以不说原书讲过它。这部分另核对 LLVM 的 Reassociate.cpp（开头的说明、等级、提公因数、配对表）、Local.cpp 的 OverflowTracking::applyFlags（重排以后什么时候还能保留 nsw），GCC 的 tree-ssa-reassoc.cc（can_reassociate_type_p、undistribute_ops_list、累加变量排到最后、get_reassociation_width）和手册 invoke.texi（-fassociative-math）。区间分析的证明、六个版本的划分和 32 位回绕的对照是本项目的约定；没有拿真实编译器的输出核对。')}</p>
+                  <a href={LLVM_REASSOCIATE_REFERENCE} target="_blank" rel="noreferrer">LLVM · Reassociate.cpp ↗</a>
+                  <a href={LLVM_OVERFLOW_TRACKING_REFERENCE} target="_blank" rel="noreferrer">LLVM · Local.cpp: OverflowTracking ↗</a>
+                  <a href={GCC_REASSOC_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-reassoc.cc ↗</a>
+                  <a href={GCC_REASSOC_FLAGS_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fassociative-math ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2483,7 +2493,7 @@ function Home({
         </div>
         <div className="journey">
           {lessons
-            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'lcm', 'ivelim', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
+            .filter((item) => kindOf(item.id) === 'program' && !['cfg', 'dataflow', 'dominance', 'ssa', 'ssaopt', 'outssa', 'regalloc', 'schedule', 'cse', 'loopopt', 'pre', 'lcm', 'ivelim', 'reassoc', 'irforms', 'pdg', 'flowopt', 'machines', 'codegen'].includes(item.id))
             .map((item, index) => (
               <button key={item.id} onClick={() => navigate(item.id)}>
                 <span className={`journey-icon ${item.color}`}>{item.icon}</span>
@@ -2565,6 +2575,8 @@ function Home({
                               ? T('预期表达式 / 代码提升 / 最早放置 / 可推迟')
                               : item.id === 'ivelim'
                               ? T('测试替换 / 出口值 / 积极的无用代码删除')
+                              : item.id === 'reassoc'
+                              ? T('等级 / 区间分析 / 配对 / 提公因数')
                               : item.id === 'irforms'
                               ? T('HIR / MIR / LIR / 三元式 / DAG')
                               : item.id === 'pdg'
@@ -2824,7 +2836,7 @@ function Reading({
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'lcm' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
-              : lesson.id === 'attribute' || lesson.id === 'loopopt' || lesson.id === 'ivelim'
+              : lesson.id === 'attribute' || lesson.id === 'loopopt' || lesson.id === 'ivelim' || lesson.id === 'reassoc'
               ? '2026-12-07'
               : ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id)
                 ? '2026-11-18'
@@ -3135,6 +3147,15 @@ function Reading({
             <a href={GCC_SCEV_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-scalar-evolution.cc ↗</a>
             <a href={LLVM_INDVARS_REFERENCE} target="_blank" rel="noreferrer">LLVM · IndVarSimplify.cpp ↗</a>
             <a href={LLVM_ADCE_REFERENCE} target="_blank" rel="noreferrer">LLVM · ADCE.cpp ↗</a>
+          </>
+        )}
+        {lesson.id === 'reassoc' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-07 通过缓存脚本单页重读原书第 07 讲的记录（代数化简、循环优化），这次没有重新读取原书；以前的记录里没有提到重新结合，所以不说原书讲过它。这部分来自 2026-12-22 核对的源码与手册：LLVM 的 Reassociate.cpp（开头的说明：换成有利于常量传播、公共子表达式消除、循环外提和部分冗余消除的顺序，4 + (x + 5) 变成 x + (4 + 5)；等级按逆后序往上排；提公因数；配对表与 a*b*c*d*e 的例子）和 Local.cpp 的 OverflowTracking::applyFlags（原来的加法都带 nsw，各项又都不是负数或者都带 nuw，重排以后才留着 nsw），GCC 的 tree-ssa-reassoc.cc（can_reassociate_type_p：只处理会回绕的整数、不饱和的定点数和打开了 -fassociative-math 的浮点数；undistribute_ops_list；循环里的累加变量排到最后；get_reassociation_width）与 invoke.texi（-fassociative-math 的说明和 (x + 2**52) - 2**52）。先用区间分析证明再改、各项正负一致时只看最后的和、六个版本的划分、32 位回绕的对照和执行后的核对，是本项目的做法。')}</small>
+            <a href={LLVM_REASSOCIATE_REFERENCE} target="_blank" rel="noreferrer">LLVM · Reassociate.cpp ↗</a>
+            <a href={LLVM_OVERFLOW_TRACKING_REFERENCE} target="_blank" rel="noreferrer">LLVM · Local.cpp: OverflowTracking ↗</a>
+            <a href={GCC_REASSOC_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-reassoc.cc ↗</a>
+            <a href={GCC_REASSOC_FLAGS_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fassociative-math ↗</a>
           </>
         )}
         {lesson.id === 'gc' && (

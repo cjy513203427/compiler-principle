@@ -17,6 +17,7 @@ import { loopOptPresets } from './content/loopopt';
 import { prePresets } from './content/pre';
 import { lcmPresets } from './content/lcm';
 import { ivelimPresets } from './content/ivelim';
+import { reassocPresets } from './content/reassoc';
 import { irFormsPresets } from './content/irforms';
 import { pdgPresets } from './content/pdg';
 import { flowOptPresets } from './content/flowopt';
@@ -200,6 +201,13 @@ it('restores the loop optimization and partial redundancy labs with bounded inpu
   expect(readUrl('?lab=ivelim&code=' + 'a'.repeat(2001)).source).toBe(ivelimPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { ivelim: '出口值' }, completed: ['ivelim'] }))
     .toEqual({ version: 1, notes: { ivelim: '出口值' }, completed: ['ivelim'] });
+  expect(readUrl('?lab=reassoc').source).toBe(reassocPresets[0].code);
+  for (const preset of reassocPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const reassocShared = shareUrl('http://localhost:5173', 'reassoc', reassocPresets[2].code, 4, { fold: false, propagate: false, dead: false });
+  expect(readUrl(new URL(reassocShared).search)).toMatchObject({ route: 'reassoc', source: reassocPresets[2].code, step: 4 });
+  expect(readUrl('?lab=reassoc&code=' + 'a'.repeat(2001)).source).toBe(reassocPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { reassoc: '等级' }, completed: ['reassoc'] }))
+    .toEqual({ version: 1, notes: { reassoc: '等级' }, completed: ['reassoc'] });
   expect(validateNotebook({ version: 1, notes: { pre: '补算' }, completed: ['pre'] }))
     .toEqual({ version: 1, notes: { pre: '补算' }, completed: ['pre'] });
 });

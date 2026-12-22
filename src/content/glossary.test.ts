@@ -101,6 +101,7 @@ const programParts: Record<string, (result: Compilation) => unknown[]> = {
   pre: (r) => [r.pre],
   lcm: (r) => [r.lcm],
   ivelim: (r) => [r.ivelim],
+  reassoc: (r) => [r.reassoc],
   irforms: (r) => [r.irforms],
   pdg: (r) => [r.pdg],
   flowopt: (r) => [r.flowopt],
@@ -163,6 +164,7 @@ function labOutputs() {
       pre: true,
       lcm: true,
       ivelim: true,
+      reassoc: true,
       irforms: true,
       pdg: true,
       flowopt: true,
@@ -229,6 +231,7 @@ const panelFiles: Record<string, string> = {
   'SlpView.tsx': 'slp',
   'LcmView.tsx': 'lcm',
   'IvelimView.tsx': 'ivelim',
+  'ReassocView.tsx': 'reassoc',
   'RecoveryView.tsx': 'recovery',
   'MemssaView.tsx': 'memssa',
 };

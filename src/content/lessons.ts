@@ -44,6 +44,7 @@ import { locksLesson } from './locks';
 import { slpLesson } from './slp';
 import { lcmLesson, lcmPresets } from './lcm';
 import { ivelimLesson, ivelimPresets } from './ivelim';
+import { reassocLesson, reassocPresets } from './reassoc';
 import { recoveryLesson } from './recovery';
 import { memssaLesson } from './memssa';
 import { contextFreeLesson } from './contextfree';
@@ -646,7 +647,7 @@ export const lessons: Lesson[] = [
       '指令更少并不等于实测运行更快。本页统计指令条数，没有进行 CPU 性能测试。另一个误解是“数学上相等就能互换”：x / x 在数学上等于 1，可 x 为 0 时原程序会报错。化简必须对每一个可能的值都成立。',
     ),
     limit: T(
-      '支持直线代码与基于 CFG 的常量传播、分支简化和活跃性清理；没有 SSA、范围分析、浮点重排、CSE 或循环展开。代数化简只用单条指令内的恒等式（x + 0、x - 0、x * 1、x / 1、x * 0、x - x，以及 x 和自己比较），不做重组：把 (x + 5) - 3 改成 x + 2，x 很大时原程序在 x + 5 处就超出安全整数范围，改写后却不报错。',
+      '支持直线代码与基于 CFG 的常量传播、分支简化和活跃性清理；没有 SSA、范围分析、浮点重排、CSE 或循环展开。代数化简只用单条指令内的恒等式（x + 0、x - 0、x * 1、x / 1、x * 0、x - x，以及 x 和自己比较），不做重组：把 (x + 5) - 3 改成 x + 2，x 很大时原程序在 x + 5 处就超出安全整数范围，改写后却不报错。怎么证明改了也没事，见实验 56。',
     ),
     challenge: T(
       '关闭常量传播后，为什么有些折叠消失了？再试试 int unused = 1 / 0;，解释它为何必须保留。',
@@ -1010,6 +1011,7 @@ export const lessons: Lesson[] = [
   ivelimLesson,
   recoveryLesson,
   memssaLesson,
+  reassocLesson,
 ];
 export const flowPresets = [
   {
@@ -1176,6 +1178,7 @@ export const presets = [
   ...prePresets,
   ...lcmPresets,
   ...ivelimPresets,
+  ...reassocPresets,
   ...ssaOptPresets,
   ...irFormsPresets,
   ...pdgPresets,

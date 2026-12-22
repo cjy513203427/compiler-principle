@@ -27,6 +27,7 @@ export type Stage =
   | 'pre'
   | 'lcm'
   | 'ivelim'
+  | 'reassoc'
   | 'contextfree'
   | 'irforms'
   | 'pdg'
