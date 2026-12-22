@@ -53,6 +53,7 @@ import { slpPresets } from './content/slp';
 import { recoveryPresets } from './content/recovery';
 import { precedencePresets } from './content/precedence';
 import { coroutinePresets } from './content/coroutine';
+import { genericsPresets } from './content/generics';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -133,6 +134,8 @@ export function readUrl(search: string) {
         ? precedencePresets[0].code
         : route === 'coroutine'
         ? coroutinePresets[0].code
+        : route === 'generics'
+        ? genericsPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

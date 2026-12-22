@@ -49,6 +49,7 @@ import { recoveryLesson } from './recovery';
 import { precedenceLesson } from './precedence';
 import { memssaLesson } from './memssa';
 import { coroutineLesson } from './coroutine';
+import { genericsLesson } from './generics';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1016,6 +1017,7 @@ export const lessons: Lesson[] = [
   reassocLesson,
   precedenceLesson,
   coroutineLesson,
+  genericsLesson,
 ];
 export const flowPresets = [
   {

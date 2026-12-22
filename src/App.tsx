@@ -169,6 +169,20 @@ import {
   V8_GENERATOR_REFERENCE,
 } from './content/coroutine';
 import { CoroutineView } from './components/CoroutineView';
+import { analyzeGenerics } from './compiler/generics';
+import { GEN_LIMITS } from './compiler/genericlang';
+import {
+  CPP_TEMPLATES_REFERENCE,
+  DOTNET_SHARED_REFERENCE,
+  GHC_SPECIALISE_REFERENCE,
+  GO_SHAPE_REFERENCE,
+  JAVAC_ERASURE_REFERENCE,
+  RUST_COLLECTOR_REFERENCE,
+  SWIFT_METADATA_REFERENCE,
+  SWIFT_TIPS_REFERENCE,
+  genericsPresets,
+} from './content/generics';
+import { GenericsView } from './components/GenericsView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -277,13 +291,14 @@ const stageNames: Record<Stage, string> = {
   memssa: T('内存 SSA'),
   precedence: T('运算符优先级解析'),
   coroutine: T('协程与状态机'),
+  generics: T('泛型的实现'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -409,6 +424,11 @@ const inputCopy = {
     title: T('带 yield 的程序'), format: T('gen 函数 / next / send / value'), custom: T('自定义协程程序'), file: 'coroutine.c',
     field: T('协程程序代码'), run: T('改写成状态机'), dirty: T('程序已修改。改写成状态机后更新右侧结果。'),
     presets: coroutinePresets,
+  },
+  generics: {
+    title: T('带类型参数的程序'), format: T('struct / trait / impl / 泛型函数'), custom: T('自定义泛型程序'), file: 'generics.c',
+    field: T('泛型程序代码'), run: T('用五种做法编译'), dirty: T('程序已修改。用五种做法编译后更新右侧结果。'),
+    presets: genericsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -690,7 +710,11 @@ export default function App() {
     () => (inputKind === 'coroutine' ? analyzeCoroutines(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult;
+  const genericsResult = useMemo(
+    () => (inputKind === 'generics' ? analyzeGenerics(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -739,6 +763,7 @@ export default function App() {
     memssa: { source: memssaPresets[0].code, draft: memssaPresets[0].code },
     precedence: { source: precedencePresets[0].code, draft: precedencePresets[0].code },
     coroutine: { source: coroutinePresets[0].code, draft: coroutinePresets[0].code },
+    generics: { source: genericsPresets[0].code, draft: genericsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1564,6 +1589,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'generics' ? (
+                        <details className="language-help">
+                          <summary>{T('泛型程序怎么写？')}</summary>
+                          <p>{T('struct Pair<A, B> { A first; B second; } 定义结构体，用 Pair(1, 2) 新建一个，字段只能读，不能改。trait Order { int before(Self a, Self b); } 列出方法，Self 代表实现它的类型；impl Order for Point { … } 写出实现，只能给 int 和不带类型参数的结构体。')}</p>
+                          <p>{T('T larger<T: Order>(T a, T b) { … } 是泛型函数，约束有好几个时用 + 连接，方法按 before(a, b) 这样调用。调用泛型函数不写类型实参，由实参推出来。写在最外层的语句是主程序。')}</p>
+                          <p>{T('List<int> 是列表：[1, 2] 新建，items[i] 读，items[i] = 3; 写，push(items, 3); 在末尾添一个，len(items) 是长度；列表传的是引用。变量写类型或 var，还有 if / else、while、print 和 return；条件不等于 0 就算成立，除法向 0 取整。')}</p>
+                          <p>{T('最多 {#0} 个函数、{#1} 个结构体、{#2} 个 trait；每个函数最多 {#3} 个类型参数、{#4} 个形参、{#5} 个变量。', GEN_LIMITS.functions, GEN_LIMITS.structs, GEN_LIMITS.traits, GEN_LIMITS.typeParams, GEN_LIMITS.params, GEN_LIMITS.locals)}</p>
+                        </details>
                       ) : inputKind === 'coroutine' ? (
                         <details className="language-help">
                           <summary>{T('协程程序怎么写？')}</summary>
@@ -1752,7 +1785,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'coroutine' ? (
+                        {inputKind === 'generics' ? (
+                          genericsResult?.ok && <GenericsView key={source} analysis={genericsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'coroutine' ? (
                           coroutineResult?.ok && <CoroutineView key={source} analysis={coroutineResult.analysis} step={currentStep} />
                         ) : inputKind === 'precedence' ? (
                           precedenceResult?.ok && <PrecedenceView key={source} analysis={precedenceResult.analysis} step={currentStep} />
@@ -2435,6 +2470,15 @@ export default function App() {
                   <a href={V8_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">V8 · interpreter-generator.cc ↗</a>
                   <a href={CPYTHON_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">CPython · genobject.c ↗</a>
                   <a href={GO_STACK_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/stack.go ↗</a>
+                  <p>{T('第 59 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-12-13 从本地缓存重读第 04 讲的记录：类型分析和处理。记录里没有提到泛型；原书后面的讲目还没有读过，所以不说原书怎样讲它。这部分另核对源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</p>
+                  <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
+                  <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
+                  <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>
+                  <a href={SWIFT_METADATA_REFERENCE} target="_blank" rel="noreferrer">Swift · TypeMetadata.rst ↗</a>
+                  <a href={SWIFT_TIPS_REFERENCE} target="_blank" rel="noreferrer">Swift · OptimizationTips.rst ↗</a>
+                  <a href={GHC_SPECIALISE_REFERENCE} target="_blank" rel="noreferrer">GHC · Specialise.hs ↗</a>
+                  <a href={JAVAC_ERASURE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · TransTypes.java ↗</a>
+                  <a href={CPP_TEMPLATES_REFERENCE} target="_blank" rel="noreferrer">C++ · templates.tex ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2704,6 +2748,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'generics'
+                              ? T('单态化 / 布局 / 字典 / 类型擦除 / 装箱')
                               : item.id === 'coroutine'
                               ? T('挂起点 / 协程帧 / 状态机 / 跨过 yield 的变量 / await')
                               : item.id === 'precedence'
@@ -2913,7 +2959,7 @@ function Reading({
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
-              : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
+              : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer' || lesson.id === 'generics'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'recovery' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
@@ -3156,6 +3202,19 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'generics' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-13 从本地缓存重读原书第 04 讲的记录（类型分析和处理），这次没有重新读取原书；记录里没有提到泛型，原书后面的讲目还没有读过。这部分来自 2026-12-22 核对的源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</small>
+            <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
+            <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
+            <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>
+            <a href={SWIFT_METADATA_REFERENCE} target="_blank" rel="noreferrer">Swift · TypeMetadata.rst ↗</a>
+            <a href={SWIFT_TIPS_REFERENCE} target="_blank" rel="noreferrer">Swift · OptimizationTips.rst ↗</a>
+            <a href={GHC_SPECIALISE_REFERENCE} target="_blank" rel="noreferrer">GHC · Specialise.hs ↗</a>
+            <a href={JAVAC_ERASURE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · TransTypes.java ↗</a>
+            <a href={CPP_TEMPLATES_REFERENCE} target="_blank" rel="noreferrer">C++ · templates.tex ↗</a>
           </>
         )}
         {lesson.id === 'coroutine' && (

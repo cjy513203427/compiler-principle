@@ -121,7 +121,7 @@ export function highlightLine(line: string, language: SnippetLanguage): Piece[] 
         [/^[\w./-]+\.(c|s|sh)\b/, 'string'],
       ]);
     case 'text':
-      // Slot names such as n#0 or fact@1.n#0, and numbers such as #2 or #k, are not comments.
-      return scan(line, [[/^[A-Za-z_][\w.@]*#\d+/, 'plain'], [/^#(\d+|k)\b/, 'plain'], [/^#.*/, 'comment']]);
+      // Slot names such as n#0 or fact@1.n#0, numbers such as #2 or #k, and the size #T and dictionary D#T are not comments.
+      return scan(line, [[/^[A-Za-z_][\w.@]*#(\d+|[A-Z]\b)/, 'plain'], [/^#(\d+|k|[A-Z])\b/, 'plain'], [/^#.*/, 'comment']]);
   }
 }

@@ -27,6 +27,7 @@ import { analyzeSlp } from '../compiler/slp';
 import { analyzeRecovery } from '../compiler/recovery';
 import { analyzePrecedence } from '../compiler/precedence';
 import { analyzeCoroutines } from '../compiler/coroutine';
+import { analyzeGenerics } from '../compiler/generics';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -60,6 +61,7 @@ import { slpPresets } from './slp';
 import { recoveryPresets } from './recovery';
 import { precedencePresets } from './precedence';
 import { coroutinePresets } from './coroutine';
+import { genericsPresets } from './generics';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -149,6 +151,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['memssa', memssaPresets, analyzeMemssa],
   ['precedence', precedencePresets, analyzePrecedence],
   ['coroutine', coroutinePresets, analyzeCoroutines],
+  ['generics', genericsPresets, analyzeGenerics],
 ];
 
 /**
@@ -242,6 +245,7 @@ const panelFiles: Record<string, string> = {
   'MemssaView.tsx': 'memssa',
   'PrecedenceView.tsx': 'precedence',
   'CoroutineView.tsx': 'coroutine',
+  'GenericsView.tsx': 'generics',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

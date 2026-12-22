@@ -424,4 +424,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'coroutine', step: 4, term: T('状态机'), english: 'State machine', definition: T('按一个状态号决定从哪里接着执行的函数；协程的状态号就是上次停在哪个挂起点。') },
   { lab: 'coroutine', step: 4, term: T('协程帧'), english: 'Coroutine frame', definition: T('堆上的一块地方，放着状态号和跨过挂起点还要用的变量，协程挂起以后靠它恢复。') },
   { lab: 'coroutine', step: 7, term: T('异步函数'), english: 'Async function', definition: T('可以用 await 等结果的函数：等待时挂起，把控制权交给调度程序，结果到了再接着执行。') },
+  { lab: 'generics', step: 1, term: T('泛型'), english: 'Generics', definition: T('只写一遍、能用在许多类型上的代码；类型留成参数，用的时候才定下来。') },
+  { lab: 'generics', step: 1, term: T('类型参数'), english: 'Type parameter', definition: T('泛型代码里代表一个类型的名字，例如 T；每次调用时换成具体的类型。') },
+  { lab: 'generics', step: 1, term: T('类型实参'), english: 'Type argument', definition: T('调用泛型函数时换进类型参数的那个类型；本页从实参的类型推出来。') },
+  { lab: 'generics', step: 2, term: T('类型约束'), english: 'Type constraint', definition: T('写在类型参数后面的要求，例如 T: Order；换进来的类型都要实现它，函数体才能调用它的方法。') },
+  { lab: 'generics', step: 3, term: T('单态化'), english: 'Monomorphization', definition: T('为每一组类型实参各编译一份代码，副本里的类型、大小和方法都已经定下来。') },
+  { lab: 'generics', step: 4, term: T('字典'), english: 'Dictionary', definition: T('调用泛型函数时另外递过去的一张表，写着类型的大小和它的方法在哪里。') },
+  { lab: 'generics', step: 6, term: T('类型擦除'), english: 'Type erasure', definition: T('编译以后去掉类型参数：写着 T 的地方一律放引用，取出来时再核对类型。') },
+  { lab: 'generics', step: 7, term: T('多态递归'), english: 'Polymorphic recursion', definition: T('泛型函数调用自己时换了类型实参；要是类型越来越大，单态化就永远做不完。') },
 ];

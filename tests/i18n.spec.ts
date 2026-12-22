@@ -60,6 +60,7 @@ const LABS = [
   'memssa',
   'precedence',
   'coroutine',
+  'generics',
 ];
 const NAMES = {
   en: {

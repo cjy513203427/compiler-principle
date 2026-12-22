@@ -1,0 +1,36 @@
+/* Lab 59 reuses the lab 25 cards and the lab 52 compare table and picker; the cells and the code tones are its own. */
+.gen-status { background: #f1edf7; border-color: #d6cbe6; }
+.gen-status span { color: #52407a; }
+.gen-code .code-row > span { min-width: 2em; flex-shrink: 0; }
+.gen-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; }
+.gen-code .gen-label code { color: #e2b9ff; }
+.gen-code .gen-dict code { color: #ffd38a; }
+.gen-code .gen-ref code { color: #9cc8ff; }
+.gen-code .gen-call code { color: #9fe3b0; }
+.gen-codes { display: grid; gap: 14px; align-items: start; margin: 12px 0 16px; }
+.gen-codes > .loopopt-card { margin: 0; }
+.gen-codes details { margin: -8px 0; }
+@media (min-width: 1200px) { .gen-codes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gen-legend { margin: 16px 0 0; }
+.loopopt-card .gen-cell { display: inline-block; margin: 0 4px 4px 0; padding: 1px 6px; border: 1px solid #d6cbe6; border-radius: 4px; background: #f8f5fc; white-space: normal; overflow-wrap: anywhere; }
+.loopopt-card .gen-cell-dict { border-style: dashed; background: #fdf6e8; border-color: #dcc48f; }
+.gen-passed { list-style: none; margin: 0; padding: 0; }
+.gen-passed li + li { margin-top: 2px; }
+.gen-passed b { font: 700 13px var(--mono); margin-right: 4px; }
+.gen-inside { display: block; margin: 2px 0 4px; padding-left: 12px; color: #52407a; }
+.gen-calls th[scope='row'] { text-align: left; min-width: 6em; white-space: normal; }
+.gen-calls td { white-space: normal; min-width: 7em; vertical-align: top; }
+.gen-calls td:nth-child(2) { min-width: 13em; }
+.gen-groups td:last-child { white-space: normal; min-width: 10em; }
+.gen-groups td:first-child code, .gen-list td code { white-space: normal; overflow-wrap: anywhere; }
+.gen-list td:first-child, .gen-list td:last-child { white-space: normal; min-width: 11em; }
+.gen-groups td:first-child { min-width: 9em; }
+.gen-list td small { display: block; color: #52407a; }
+.gen-found { list-style: none; margin: 10px 0 0; padding: 0; }
+.gen-found li { margin-top: 4px; }
+.gen-found code { font-weight: 700; margin-right: 8px; }
+.gen-found span { color: #52407a; }
+/* Five versions side by side: narrower columns than lab 52, so that the last one still fits on a desktop. */
+.gen-view .lcm-compare th, .gen-view .lcm-compare td { min-width: 5.6em; }
+.gen-view .lcm-compare td:first-child { min-width: 7em; max-width: 10em; }
+.loopopt-card .gen-wrong { color: #8f2d2d; font-weight: 600; }
