@@ -25,6 +25,7 @@ import { analyzeConcurrent } from '../compiler/concurrent';
 import { analyzeLocks } from '../compiler/locks';
 import { analyzeSlp } from '../compiler/slp';
 import { analyzeRecovery } from '../compiler/recovery';
+import { analyzePrecedence } from '../compiler/precedence';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -56,6 +57,7 @@ import { concurrentPresets } from './concurrent';
 import { locksPresets } from './locks';
 import { slpPresets } from './slp';
 import { recoveryPresets } from './recovery';
+import { precedencePresets } from './precedence';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -143,6 +145,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['slp', slpPresets, analyzeSlp],
   ['recovery', recoveryPresets, analyzeRecovery],
   ['memssa', memssaPresets, analyzeMemssa],
+  ['precedence', precedencePresets, analyzePrecedence],
 ];
 
 /**
@@ -234,6 +237,7 @@ const panelFiles: Record<string, string> = {
   'ReassocView.tsx': 'reassoc',
   'RecoveryView.tsx': 'recovery',
   'MemssaView.tsx': 'memssa',
+  'PrecedenceView.tsx': 'precedence',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -320,11 +324,14 @@ describe('glossary', () => {
     'vectorize SLP': 'the same pointer to lab 51',
     'pre 懒惰代码移动': 'the note names what this lab leaves out and points to lab 52',
     'pre 代码提升': 'the book mentions it; the note points to lab 52, which explains it',
+    'grammar 结合性': 'the pitfall spells it out in the same sentence; 左结合 is known from lab 02',
+    'lr 结合性': 'the hint on conflicts names the remedy and points to lab 57',
+    'lalr 结合性': 'the note on ambiguous grammars names the same remedy and points to lab 57',
     'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
-  // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program).
-  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突']);
+  // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级).
+  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突', '优先级']);
   // The abbreviation in an English name, e.g. AST in Abstract syntax tree (AST), belongs to that term's lab.
   const abbreviations = glossary.flatMap((entry) =>
     [...entry.english.matchAll(/\(([A-Z]{2,})\)/g)].map((match) => ({ lab: entry.lab, term: match[1] })),

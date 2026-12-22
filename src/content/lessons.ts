@@ -46,6 +46,7 @@ import { lcmLesson, lcmPresets } from './lcm';
 import { ivelimLesson, ivelimPresets } from './ivelim';
 import { reassocLesson, reassocPresets } from './reassoc';
 import { recoveryLesson } from './recovery';
+import { precedenceLesson } from './precedence';
 import { memssaLesson } from './memssa';
 import { contextFreeLesson } from './contextfree';
 
@@ -1012,6 +1013,7 @@ export const lessons: Lesson[] = [
   recoveryLesson,
   memssaLesson,
   reassocLesson,
+  precedenceLesson,
 ];
 export const flowPresets = [
   {

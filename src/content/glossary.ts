@@ -408,4 +408,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'reassoc', step: 4, term: T('区间分析'), english: 'Interval analysis', definition: T('沿着控制流图算出每个变量最小、最大可能是多少的数据流分析，用来证明某一步不会越界。') },
   { lab: 'reassoc', step: 4, term: T('加宽'), english: 'Widening', definition: T('区间分析在循环头让还在增长的界直接跳到更大的值，不再一轮轮往上爬，保证分析几轮就停。') },
   { lab: 'reassoc', step: 7, term: T('提公因数'), english: 'Factoring', definition: T('用分配律把几个乘积共同的因数提出来，a * n + b * n 变成 (a + b) * n，几次乘法变成一次；GCC 叫撤销分配。') },
+  { lab: 'precedence', step: 1, term: T('优先级'), english: 'Precedence', definition: T('不同级的运算符抢同一个运算数时，哪一个先拿走它的约定：1 + 2 * 3 里，2 归 *。它决定语法树的形状，不决定运算数的求值顺序。') },
+  { lab: 'precedence', step: 1, term: T('结合性'), english: 'Associativity', definition: T('同级的运算符抢同一个运算数时，归左边还是归右边的约定：减号左结合，乘方一般右结合。') },
+  { lab: 'precedence', step: 2, term: T('运算符优先级解析'), english: 'Operator-precedence parsing', definition: T('把优先级放在一张表里、不写进文法的表达式解析办法；绑定力和两个栈都属于这一类。') },
+  { lab: 'precedence', step: 3, term: T('绑定力'), english: 'Binding power', definition: T('运算符抓住左边和右边的运算数有多紧，用两个数表示；两边不相等，同级的运算符才分得出归哪一边。') },
+  { lab: 'precedence', step: 4, term: T('优先级爬升'), english: 'Precedence climbing', definition: T('只用一个带最低优先级参数的函数解析全部二元运算符：不低于它的收下，低于它的留给外面一层。') },
+  { lab: 'precedence', step: 4, term: T('Pratt 解析器'), english: 'Pratt parser', definition: T('按绑定力解析的递归解析器，前缀、二元和后缀运算符都查同一张表。') },
+  { lab: 'precedence', step: 6, term: T('优先级声明'), english: 'Precedence declaration', definition: T('yacc 和 Bison 里的 %left、%right、%nonassoc 等声明，规定分析表里的移进/规约冲突选哪一个；文法本身仍然有歧义。') },
+  { lab: 'precedence', step: 7, term: T('不可结合'), english: 'Non-associative', definition: T('同级的运算符不能连着用、必须加括号的规定，比如有的语言不许写 a < b < c。') },
 ];

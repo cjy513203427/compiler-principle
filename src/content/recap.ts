@@ -59,6 +59,7 @@ const picks: Record<Stage, string[]> = {
   lcm: ['Critical edge', 'Spill', 'Register pressure', 'Available expression', 'Partial redundancy', 'Loop-invariant code motion', 'Loop inversion', 'Partial redundancy elimination (PRE)'],
   slp: ['Basic block', 'True dependence (RAW)', 'Anti-dependence (WAR)', 'Output dependence (WAW)', 'Loop unrolling', 'SIMD (single instruction, multiple data)', 'Vectorization'],
   burs: ['Three-address code', 'Production', 'Nonterminal', 'Register', 'Maximal munch', 'Strength reduction', 'Directed acyclic graph (DAG)'],
+  precedence: ['Recursive descent', 'Left associativity', 'Production', 'Nonterminal', 'Shift', 'Reduce', 'Simple LR(1)', 'Ambiguity'],
   recovery: ['Stack', 'Terminal', 'FOLLOW set', 'LL(1)', 'Shift', 'Reduce', 'Simple LR(1)', 'Look-ahead LR (LALR)'],
   memssa: ['Dominance frontier', 'Static single assignment (SSA)', 'Phi function', 'Common subexpression elimination (CSE)', 'Alias analysis', 'Dead store elimination', 'Dominator tree'],
   lalr: ['FIRST set', 'FOLLOW set', 'Conflict', 'Reduce', 'Rightmost derivation', 'Item', 'Simple LR(1)', 'Ambiguity'],

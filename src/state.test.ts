@@ -43,6 +43,7 @@ import { concurrentPresets } from './content/concurrent';
 import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
 import { recoveryPresets } from './content/recovery';
+import { precedencePresets } from './content/precedence';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -451,4 +452,14 @@ it('opens the Memory SSA lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=memssa&code=' + 'a'.repeat(2001)).source).toBe(memssaPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { memssa: '改写点' }, completed: ['memssa'] }))
     .toEqual({ version: 1, notes: { memssa: '改写点' }, completed: ['memssa'] });
+});
+
+it('opens the operator-precedence lab with its preset and a bounded table', () => {
+  expect(readUrl('?lab=precedence')).toMatchObject({ route: 'precedence', source: precedencePresets[0].code });
+  for (const preset of precedencePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'precedence', precedencePresets[4].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'precedence', source: precedencePresets[4].code, step: 3 });
+  expect(readUrl('?lab=precedence&code=' + 'a'.repeat(2001)).source).toBe(precedencePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { precedence: '绑定力' }, completed: ['precedence'] }))
+    .toEqual({ version: 1, notes: { precedence: '绑定力' }, completed: ['precedence'] });
 });

@@ -143,6 +143,17 @@ import {
   recoveryPresets,
 } from './content/recovery';
 import { RecoveryView } from './components/RecoveryView';
+import { analyzePrecedence, PREC_LIMITS } from './compiler/precedence';
+import {
+  BISON_PRECEDENCE_REFERENCE,
+  CLANG_PARSE_EXPR_REFERENCE,
+  GCC_C_PARSER_REFERENCE,
+  GO_PARSER_REFERENCE,
+  JAVAC_PARSER_REFERENCE,
+  PYTHON_GRAMMAR_REFERENCE,
+  precedencePresets,
+} from './content/precedence';
+import { PrecedenceView } from './components/PrecedenceView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -249,13 +260,14 @@ const stageNames: Record<Stage, string> = {
   slp: T('SLP 向量化'),
   recovery: T('语法错误恢复'),
   memssa: T('内存 SSA'),
+  precedence: T('运算符优先级解析'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -371,6 +383,11 @@ const inputCopy = {
     title: T('带指针的程序'), format: T('像 C 的方言 / & 与 *'), custom: T('自定义带指针的程序'), file: 'memssa.c',
     field: T('带指针的程序代码'), run: T('编版本号并优化'), dirty: T('程序已修改。编版本号并优化后更新右侧结果。'),
     presets: memssaPresets,
+  },
+  precedence: {
+    title: T('运算符表与表达式'), format: T('运算符表 / %% / 表达式'), custom: T('自定义运算符表'), file: 'operators.prec',
+    field: T('运算符表与表达式'), run: T('解析表达式'), dirty: T('运算符表或表达式已修改。解析表达式后更新右侧结果。'),
+    presets: precedencePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -644,7 +661,11 @@ export default function App() {
     () => (inputKind === 'memssa' ? analyzeMemssa(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult;
+  const precedenceResult = useMemo(
+    () => (inputKind === 'precedence' ? analyzePrecedence(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -691,6 +712,7 @@ export default function App() {
     slp: { source: slpPresets[0].code, draft: slpPresets[0].code },
     recovery: { source: recoveryPresets[0].code, draft: recoveryPresets[0].code },
     memssa: { source: memssaPresets[0].code, draft: memssaPresets[0].code },
+    precedence: { source: precedencePresets[0].code, draft: precedencePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1516,6 +1538,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'precedence' ? (
+                        <details className="language-help">
+                          <summary>{T('运算符表怎么写？')}</summary>
+                          <p>{T('%% 上方一行写一级，从松到紧：left + - 是左结合，right ** 是右结合，nonassoc < == 不能连着用，prefix - 是前缀，postfix ! 是后缀。运算符之间用空格隔开，可以全是符号，也可以是 and 这样的单词。# 后面是注释。')}</p>
+                          <p>{T('同一个运算符可以既是前缀又是二元，比如 -；二元、后缀里同一个运算符只能写一次。最多 {#0} 级、{#1} 个运算符。', PREC_LIMITS.levels, PREC_LIMITS.operators)}</p>
+                          <p>{T('%% 下方写一个表达式：整数、名字、括号和表里的运算符，最多 {#0} 个 Token。符号按最长匹配切开，所以有 ** 时，2**3 里是一个运算符。', PREC_LIMITS.tokens)}</p>
+                          <p>{T('右侧先数出不看优先级时有几种读法，再用同一张表驱动五种做法：一级一个函数、绑定力、两个栈、带声明的 SLR(1) 表，以及故意写错的一版。')}</p>
+                        </details>
                       ) : inputKind === 'recovery' ? (
                         <details className="language-help">
                           <summary>{T('文法怎么写？')}</summary>
@@ -1688,7 +1718,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'memssa' ? (
+                        {inputKind === 'precedence' ? (
+                          precedenceResult?.ok && <PrecedenceView key={source} analysis={precedenceResult.analysis} step={currentStep} />
+                        ) : inputKind === 'memssa' ? (
                           memssaResult?.ok && <MemssaView key={source} analysis={memssaResult.analysis} step={currentStep} />
                         ) : inputKind === 'recovery' ? (
                           recoveryResult?.ok && <RecoveryView key={source} analysis={recoveryResult.analysis} step={currentStep} />
@@ -2350,6 +2382,13 @@ export default function App() {
                   <a href={LLVM_OVERFLOW_TRACKING_REFERENCE} target="_blank" rel="noreferrer">LLVM · Local.cpp: OverflowTracking ↗</a>
                   <a href={GCC_REASSOC_REFERENCE} target="_blank" rel="noreferrer">GCC · tree-ssa-reassoc.cc ↗</a>
                   <a href={GCC_REASSOC_FLAGS_REFERENCE} target="_blank" rel="noreferrer">GCC · invoke.texi: -fassociative-math ↗</a>
+                  <p>{T('第 57 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-11-18 通过缓存脚本单页重读第 03 讲的记录：产生式写法、左递归及改写、LL(1) 与 LR 的直观介绍。记录里没有提到运算符优先级解析。这部分另核对 Go 的 parser.go 与 token.go（二元运算符 5 级；parseBinaryExpr 带最低优先级，右边用 oprec + 1 去读）、OpenJDK 的 JavacParser.java（类注释：为了效率，二元运算用运算符优先级的办法解析；term2Rest 的 odStack 与 opStack）、GCC 的 c-parser.cc（c_parser_binary_expression 的注释：用运算符优先级解析，栈里的优先级严格递增）、Clang 的 ParseExpr.cpp（ParseRHSOfBinaryExpression；只有赋值和条件运算右结合）、V8 的 parser-base.h（二元运算符里只有 ** 右结合；一元表达式直接写在 ** 前面要报错）、GNU Bison 手册 bison.texi 的 Operator Precedence 一节（%left、%right、%nonassoc、%precedence、%prec；冲突时怎样比较），以及 CPython 的 python.gram（一级一条规则，** 的右边是 factor）。五种做法用同一张表、按定义核对每棵树、把冲突的选择从真实的 SLR(1) 表里取出来，是本项目的做法；Pratt 1973 年的论文没有读。')}</p>
+                  <a href={GO_PARSER_REFERENCE} target="_blank" rel="noreferrer">Go · go/parser/parser.go ↗</a>
+                  <a href={JAVAC_PARSER_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · JavacParser.java ↗</a>
+                  <a href={GCC_C_PARSER_REFERENCE} target="_blank" rel="noreferrer">GCC · c-parser.cc ↗</a>
+                  <a href={CLANG_PARSE_EXPR_REFERENCE} target="_blank" rel="noreferrer">Clang · ParseExpr.cpp ↗</a>
+                  <a href={BISON_PRECEDENCE_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Operator Precedence ↗</a>
+                  <a href={PYTHON_GRAMMAR_REFERENCE} target="_blank" rel="noreferrer">CPython · Grammar/python.gram ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2619,6 +2658,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'precedence'
+                              ? T('加括号的办法 / 绑定力 / 两个栈 / %left 与 %right / 不可结合')
                               : item.id === 'memssa'
                               ? T('MemoryDef / MemoryUse / MemoryPhi / 改写点 / 往回走')
                               : item.id === 'recovery'
@@ -2838,7 +2879,7 @@ function Reading({
               ? '2026-12-08'
               : lesson.id === 'attribute' || lesson.id === 'loopopt' || lesson.id === 'ivelim' || lesson.id === 'reassoc'
               ? '2026-12-07'
-              : ['automata', 'grammar', 'lr', 'minimize'].includes(lesson.id)
+              : ['automata', 'grammar', 'lr', 'minimize', 'precedence'].includes(lesson.id)
                 ? '2026-11-18'
                 : '2026-11-16',
           )}
@@ -3067,6 +3108,17 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'precedence' && (
+          <>
+            <small>{T('概念来源：沿用 2026-11-18 通过缓存脚本单页重读原书第 03 讲的记录（产生式写法、左递归及改写、LL(1) 与 LR 的直观介绍），这次没有重新读取原书；记录里没有提到运算符优先级解析。这部分来自 2026-12-22 核对的源码与手册：Go 的 parser.go 与 token.go（二元运算符 5 级；parseBinaryExpr 带最低优先级，右边用 oprec + 1 去读）、OpenJDK 的 JavacParser.java（类注释：为了效率，二元运算用运算符优先级的办法解析；term2Rest 的 odStack 与 opStack）、GCC 的 c-parser.cc（c_parser_binary_expression 的注释：用运算符优先级解析，栈里的优先级严格递增）、Clang 的 ParseExpr.cpp（ParseRHSOfBinaryExpression；只有赋值和条件运算右结合）、V8 的 parser-base.h（二元运算符里只有 ** 右结合；一元表达式直接写在 ** 前面要报错）、GNU Bison 手册 bison.texi 的 Operator Precedence 一节（%left、%right、%nonassoc、%precedence、%prec；冲突时怎样比较），以及 CPython 的 python.gram（一级一条规则，** 的右边是 factor）。五种做法用同一张表、按定义核对每棵树、把冲突的选择从真实的 SLR(1) 表里取出来，是本项目的做法；Pratt 1973 年的论文没有读。')}</small>
+            <a href={GO_PARSER_REFERENCE} target="_blank" rel="noreferrer">Go · go/parser/parser.go ↗</a>
+            <a href={JAVAC_PARSER_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · JavacParser.java ↗</a>
+            <a href={GCC_C_PARSER_REFERENCE} target="_blank" rel="noreferrer">GCC · c-parser.cc ↗</a>
+            <a href={CLANG_PARSE_EXPR_REFERENCE} target="_blank" rel="noreferrer">Clang · ParseExpr.cpp ↗</a>
+            <a href={BISON_PRECEDENCE_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Operator Precedence ↗</a>
+            <a href={PYTHON_GRAMMAR_REFERENCE} target="_blank" rel="noreferrer">CPython · Grammar/python.gram ↗</a>
           </>
         )}
         {lesson.id === 'recovery' && (

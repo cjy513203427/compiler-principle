@@ -347,7 +347,7 @@ function LrConflicts({ analysis }: { analysis: LrAnalysis }) {
       <p>
         {analysis.conflicts.some((c) => c.kind === 'shift-reduce')
           ? T(
-              '移进/规约冲突常见于有歧义的文法：同一串 Token 能拼成两种树。改写文法（例如按优先级分层），或给运算符规定结合性，就能消除。',
+              '移进/规约冲突常见于有歧义的文法：同一串 Token 能拼成两种树。改写文法（例如按优先级分层），或给运算符规定优先级和结合性（实验 57），就能消除。',
             )
           : T(
               '规约/规约冲突说明同一串 Token 能合成两个不同的名字，而下一个 Token 又分不出来，需要合并或改写这两条规则。',

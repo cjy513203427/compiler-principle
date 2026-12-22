@@ -18,8 +18,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'frontend',
     title: T('词法与文法进阶'),
-    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，再看解析器碰到语法错误以后怎样跳过或补上 Token、接着检查后面的输入，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
-    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'lalr', 'recovery', 'contextfree', 'attribute'],
+    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，看真实的编译器怎样用一张运算符表解析表达式，再看解析器碰到语法错误以后怎样跳过或补上 Token、接着检查后面的输入，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
+    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'precedence', 'lalr', 'recovery', 'contextfree', 'attribute'],
   },
   {
     id: 'middle',
@@ -52,7 +52,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   dominance: { before: ['cfg'], after: ['pdg', 'ssa', 'cse'] },
   automata: { before: ['lex'], after: ['minimize'] },
   grammar: { before: ['parse'], after: ['backtrack', 'lr'] },
-  lr: { before: ['grammar'], after: ['lalr', 'contextfree', 'attribute', 'semantic'] },
+  lr: { before: ['grammar'], after: ['precedence', 'lalr', 'contextfree', 'attribute', 'semantic'] },
   ssa: { before: ['dominance', 'dataflow'], after: ['ssaopt', 'outssa'] },
   minimize: { before: ['automata'], after: ['grammar'] },
   outssa: { before: ['ssa', 'ssaopt'], after: ['regalloc', 'vm'] },
@@ -95,6 +95,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   lcm: { before: ['pre', 'cse', 'dataflow'], after: ['regalloc', 'loopopt', 'speculate'] },
   ivelim: { before: ['loopopt', 'dataflow', 'optimize'], after: ['regalloc', 'gc', 'flowopt'] },
   reassoc: { before: ['optimize', 'cse', 'loopopt'], after: ['pre', 'vectorize', 'schedule'] },
+  precedence: { before: ['parse', 'grammar', 'lr'], after: ['lalr', 'recovery', 'contextfree'] },
   recovery: { before: ['grammar', 'lr', 'lalr'], after: ['contextfree', 'semantic', 'attribute'] },
   memssa: { before: ['alias', 'ssa', 'cse'], after: ['codegen', 'loopopt', 'pre'] },
 };
