@@ -17,7 +17,8 @@
   flex-direction: column;
   gap: 4px;
   text-align: center;
-  min-width: 0;
+  /* Never narrower than the longest word. */
+  min-width: min-content;
 }
 .dataflow-domain b {
   color: #53743d;
@@ -230,7 +231,8 @@
 }
 .dataflow-liveness th:first-child,
 .dataflow-reaching th:first-child {
-  width: 70px;
+  /* Room for “Basic block” and „Basisblock“. */
+  width: 92px;
 }
 .dataflow-liveness td,
 .dataflow-reaching td {
@@ -293,6 +295,13 @@
   color: #628345;
 }
 @media (max-width: 520px) {
+  .dataflow-liveness th:first-child,
+  .dataflow-reaching th:first-child {
+    width: 84px;
+  }
+  .dataflow-reaching table {
+    min-width: 260px;
+  }
   .dataflow-domain {
     gap: 5px;
     padding: 13px 7px;
