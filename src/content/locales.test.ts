@@ -114,6 +114,7 @@ async function labs() {
     recovery: (await import('../compiler/recovery')).analyzeRecovery,
     memssa: (await import('../compiler/memssa')).analyzeMemssa,
     precedence: (await import('../compiler/precedence')).analyzePrecedence,
+    coroutine: (await import('../compiler/coroutine')).analyzeCoroutines,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -170,6 +171,7 @@ async function labs() {
     ['recovery', (await import('./recovery')).recoveryPresets, own.recovery],
     ['memssa', (await import('./memssa')).memssaPresets, own.memssa],
     ['precedence', (await import('./precedence')).precedencePresets, own.precedence],
+    ['coroutine', (await import('./coroutine')).coroutinePresets, own.coroutine],
   ];
   return lists;
 }
@@ -224,6 +226,7 @@ const CONTENT = {
   recovery: () => import('./recovery'),
   memssa: () => import('./memssa'),
   precedence: () => import('./precedence'),
+  coroutine: () => import('./coroutine'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

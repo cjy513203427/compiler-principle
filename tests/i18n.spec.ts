@@ -59,6 +59,7 @@ const LABS = [
   'recovery',
   'memssa',
   'precedence',
+  'coroutine',
 ];
 const NAMES = {
   en: {

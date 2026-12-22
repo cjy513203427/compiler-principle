@@ -1,0 +1,36 @@
+/* Lab 58 reuses the lab 25 cards and the lab 52 compare table and picker; the slots, the frames and the sequence figure are its own. */
+.co-status { background: #e9f3f1; border-color: #c3ddd7; }
+.co-status span { color: #2f5a52; }
+.co-code .code-row > span { min-width: 2em; flex-shrink: 0; }
+.co-code .co-label code { color: #e2b9ff; }
+.co-code .co-yield code, .co-code .co-state code, .co-code .co-suspend code, .co-code .co-dispatch code { color: #ffd38a; }
+.co-code .co-save code { color: #9fe3b0; }
+.co-code .co-load code, .co-code .co-receive code { color: #9cc8ff; }
+.co-code .co-yield b { color: #ffd38a; font-weight: 400; }
+.co-code .co-yield.current b { font-weight: 700; text-decoration: underline; }
+.co-live td:last-child { white-space: normal; min-width: 10em; overflow-wrap: anywhere; }
+.co-live th { white-space: nowrap; }
+.co-live td em { display: block; font-style: normal; color: #8f2d2d; }
+.co-live tr.dropped td { color: #6b7268; }
+/* Six versions side by side: narrower columns than lab 52, so that the last one still fits on a desktop. */
+.co-view .lcm-compare th, .co-view .lcm-compare td { min-width: 5.2em; }
+.co-view .lcm-compare td:first-child { min-width: 7em; max-width: 9em; }
+.co-frames th:nth-child(2) { white-space: nowrap; }
+.co-slots td, .co-slots th { text-align: center; }
+.co-slots td.held { background: #e9f3f1; }
+.co-frames td:first-child { white-space: normal; min-width: 8em; }
+.co-frames td:last-child { white-space: normal; min-width: 9em; }
+.loopopt-card .co-cell { display: inline-block; margin: 0 6px 4px 0; padding: 1px 6px; border: 1px solid #c3ddd7; border-radius: 4px; background: #f3f9f7; white-space: nowrap; }
+.co-scroll { overflow-x: auto; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #fdfdfb; }
+.co-scroll:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.co-figure { display: block; margin: 0 auto; }
+.co-figure text { font: 12px var(--mono); fill: #2c3a36; }
+.co-figure text.co-lane { font-weight: 700; }
+.co-figure line { stroke: #2f6f63; stroke-width: 1.5; }
+.co-figure line.co-lane { stroke: #cdd6d1; stroke-width: 1; }
+.co-figure marker path { fill: #2f6f63; }
+.co-figure .co-create line { stroke-dasharray: 4 3; }
+.co-figure .co-suspend line, .co-figure .co-finish line { stroke: #a8672a; }
+.co-figure .current line { stroke-width: 3; }
+.co-figure .current text { font-weight: 700; }
+.loopopt-card .co-wrong { color: #8f2d2d; font-weight: 600; }

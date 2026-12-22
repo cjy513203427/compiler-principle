@@ -55,7 +55,8 @@ export type Stage =
   | 'slp'
   | 'recovery'
   | 'memssa'
-  | 'precedence';
+  | 'precedence'
+  | 'coroutine';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

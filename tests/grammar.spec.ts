@@ -73,7 +73,7 @@ test('the reading walks step by step, and each input kind keeps its own text', a
   const walk = page.getByLabel('一步一步读懂');
   await expect(walk.locator('li')).toHaveCount(9);
   await expect(walk.locator('li').first()).toContainText('实验 02');
-  await expect(page.locator('.walkthrough-summary')).toContainText('需要记住的三件事');
+  await expect(page.locator('.walkthrough-summary')).toContainText('需要记住的几件事');
   await page.getByRole('button', { name: '动手实验', exact: true }).click();
   await page.getByLabel('文法与输入').fill('s -> Num\n%%\n7');
   await page.getByRole('button', { name: '计算分析表' }).click();

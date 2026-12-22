@@ -416,4 +416,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'precedence', step: 4, term: T('Pratt 解析器'), english: 'Pratt parser', definition: T('按绑定力解析的递归解析器，前缀、二元和后缀运算符都查同一张表。') },
   { lab: 'precedence', step: 6, term: T('优先级声明'), english: 'Precedence declaration', definition: T('yacc 和 Bison 里的 %left、%right、%nonassoc 等声明，规定分析表里的移进/规约冲突选哪一个；文法本身仍然有歧义。') },
   { lab: 'precedence', step: 7, term: T('不可结合'), english: 'Non-associative', definition: T('同级的运算符不能连着用、必须加括号的规定，比如有的语言不许写 a < b < c。') },
+  { lab: 'coroutine', step: 1, term: T('协程'), english: 'Coroutine', definition: T('能停在半路的函数：执行到 yield 就交出一个值和控制权，恢复时从原处接着执行，变量还是停下时的值。') },
+  { lab: 'coroutine', step: 1, term: T('生成器'), english: 'Generator', definition: T('用来一个一个给出值的协程，要一个才算一个，所以可以没有尽头。') },
+  { lab: 'coroutine', step: 2, term: T('挂起点'), english: 'Suspension point', definition: T('协程可能停下来的地方，也就是一个 yield 或 await；从半路恢复要靠它知道接着执行哪一条。') },
+  { lab: 'coroutine', step: 3, term: T('有栈协程'), english: 'Stackful coroutine', definition: T('每个协程有一个单独的栈，挂起时换一个栈接着跑，变量不用搬，在它调用的普通函数里也能挂起。') },
+  { lab: 'coroutine', step: 4, term: T('无栈协程'), english: 'Stackless coroutine', definition: T('没有单独的栈的协程：编译器把它改写成状态机，挂起就是返回，只能在自己的函数体里挂起。') },
+  { lab: 'coroutine', step: 4, term: T('状态机'), english: 'State machine', definition: T('按一个状态号决定从哪里接着执行的函数；协程的状态号就是上次停在哪个挂起点。') },
+  { lab: 'coroutine', step: 4, term: T('协程帧'), english: 'Coroutine frame', definition: T('堆上的一块地方，放着状态号和跨过挂起点还要用的变量，协程挂起以后靠它恢复。') },
+  { lab: 'coroutine', step: 7, term: T('异步函数'), english: 'Async function', definition: T('可以用 await 等结果的函数：等待时挂起，把控制权交给调度程序，结果到了再接着执行。') },
 ];

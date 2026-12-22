@@ -44,6 +44,7 @@ import { locksPresets } from './content/locks';
 import { slpPresets } from './content/slp';
 import { recoveryPresets } from './content/recovery';
 import { precedencePresets } from './content/precedence';
+import { coroutinePresets } from './content/coroutine';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -462,4 +463,14 @@ it('opens the operator-precedence lab with its preset and a bounded table', () =
   expect(readUrl('?lab=precedence&code=' + 'a'.repeat(2001)).source).toBe(precedencePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { precedence: '绑定力' }, completed: ['precedence'] }))
     .toEqual({ version: 1, notes: { precedence: '绑定力' }, completed: ['precedence'] });
+});
+
+it('opens the coroutine lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=coroutine')).toMatchObject({ route: 'coroutine', source: coroutinePresets[0].code });
+  for (const preset of coroutinePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'coroutine', coroutinePresets[5].code, 9, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'coroutine', source: coroutinePresets[5].code, step: 9 });
+  expect(readUrl('?lab=coroutine&code=' + 'a'.repeat(2001)).source).toBe(coroutinePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { coroutine: '协程帧' }, completed: ['coroutine'] }))
+    .toEqual({ version: 1, notes: { coroutine: '协程帧' }, completed: ['coroutine'] });
 });

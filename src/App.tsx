@@ -154,6 +154,21 @@ import {
   precedencePresets,
 } from './content/precedence';
 import { PrecedenceView } from './components/PrecedenceView';
+import { analyzeCoroutines } from './compiler/coroutine';
+import { CO_LIMITS } from './compiler/colang';
+import {
+  coroutinePresets,
+  CPYTHON_GENERATOR_REFERENCE,
+  GCC_COROUTINES_REFERENCE,
+  GO_STACK_REFERENCE,
+  KOTLIN_COROUTINES_REFERENCE,
+  LLVM_COROUTINES_REFERENCE,
+  LLVM_CORO_FRAME_REFERENCE,
+  ROSLYN_CAPTURE_REFERENCE,
+  RUST_COROUTINE_REFERENCE,
+  V8_GENERATOR_REFERENCE,
+} from './content/coroutine';
+import { CoroutineView } from './components/CoroutineView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -261,13 +276,14 @@ const stageNames: Record<Stage, string> = {
   recovery: T('语法错误恢复'),
   memssa: T('内存 SSA'),
   precedence: T('运算符优先级解析'),
+  coroutine: T('协程与状态机'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -388,6 +404,11 @@ const inputCopy = {
     title: T('运算符表与表达式'), format: T('运算符表 / %% / 表达式'), custom: T('自定义运算符表'), file: 'operators.prec',
     field: T('运算符表与表达式'), run: T('解析表达式'), dirty: T('运算符表或表达式已修改。解析表达式后更新右侧结果。'),
     presets: precedencePresets,
+  },
+  coroutine: {
+    title: T('带 yield 的程序'), format: T('gen 函数 / next / send / value'), custom: T('自定义协程程序'), file: 'coroutine.c',
+    field: T('协程程序代码'), run: T('改写成状态机'), dirty: T('程序已修改。改写成状态机后更新右侧结果。'),
+    presets: coroutinePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -665,7 +686,11 @@ export default function App() {
     () => (inputKind === 'precedence' ? analyzePrecedence(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult;
+  const coroutineResult = useMemo(
+    () => (inputKind === 'coroutine' ? analyzeCoroutines(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -713,6 +738,7 @@ export default function App() {
     recovery: { source: recoveryPresets[0].code, draft: recoveryPresets[0].code },
     memssa: { source: memssaPresets[0].code, draft: memssaPresets[0].code },
     precedence: { source: precedencePresets[0].code, draft: precedencePresets[0].code },
+    coroutine: { source: coroutinePresets[0].code, draft: coroutinePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1538,6 +1564,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'coroutine' ? (
+                        <details className="language-help">
+                          <summary>{T('协程程序怎么写？')}</summary>
+                          <p>{T('gen range(int from, int to) { … } 定义一个协程函数，写在最外层；形参和变量的类型是 int 或者 gen（一个协程）。函数体里可以用声明、赋值、if、while、print、yield 和 return;。')}</p>
+                          <p>{T('写在 gen 函数外面的语句是主程序。gen a = range(1, 4); 创建协程；next(a) 恢复它，给出了值得 1，已经结束得 0；value(a) 取刚才给出的值；send(a, 10) 恢复它，同时送进去 10。')}</p>
+                          <p>{T('int x = yield 1; 里的 x 是恢复时送进来的值，用 next 恢复就是 0；yield 夹在式子中间时要加括号，例如 total + (yield 1)。条件不等于 0 就算成立，除法向 0 取整。')}</p>
+                          <p>{T('最多 {#0} 个 gen 函数，每个最多 {#1} 个形参、{#2} 个变量。', CO_LIMITS.functions, CO_LIMITS.params, CO_LIMITS.locals)}</p>
+                        </details>
                       ) : inputKind === 'precedence' ? (
                         <details className="language-help">
                           <summary>{T('运算符表怎么写？')}</summary>
@@ -1718,7 +1752,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'precedence' ? (
+                        {inputKind === 'coroutine' ? (
+                          coroutineResult?.ok && <CoroutineView key={source} analysis={coroutineResult.analysis} step={currentStep} />
+                        ) : inputKind === 'precedence' ? (
                           precedenceResult?.ok && <PrecedenceView key={source} analysis={precedenceResult.analysis} step={currentStep} />
                         ) : inputKind === 'memssa' ? (
                           memssaResult?.ok && <MemssaView key={source} analysis={memssaResult.analysis} step={currentStep} />
@@ -2389,6 +2425,16 @@ export default function App() {
                   <a href={CLANG_PARSE_EXPR_REFERENCE} target="_blank" rel="noreferrer">Clang · ParseExpr.cpp ↗</a>
                   <a href={BISON_PRECEDENCE_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Operator Precedence ↗</a>
                   <a href={PYTHON_GRAMMAR_REFERENCE} target="_blank" rel="noreferrer">CPython · Grammar/python.gram ↗</a>
+                  <p>{T('第 58 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-12-09 从本地缓存重读第 05 讲的记录：内存布局、栈帧与活动记录。记录里没有提到协程；原书后面讲并发的几讲还没有读过，所以不说原书怎样讲它。这部分另核对源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</p>
+                  <a href={LLVM_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">LLVM · Coroutines.md ↗</a>
+                  <a href={LLVM_CORO_FRAME_REFERENCE} target="_blank" rel="noreferrer">LLVM · CoroFrame.cpp ↗</a>
+                  <a href={RUST_COROUTINE_REFERENCE} target="_blank" rel="noreferrer">Rust · coroutine/layout.rs ↗</a>
+                  <a href={ROSLYN_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Roslyn · IteratorAndAsyncCaptureWalker.cs ↗</a>
+                  <a href={KOTLIN_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">Kotlin · coroutines-codegen.md ↗</a>
+                  <a href={GCC_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">GCC · coroutines.cc ↗</a>
+                  <a href={V8_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">V8 · interpreter-generator.cc ↗</a>
+                  <a href={CPYTHON_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">CPython · genobject.c ↗</a>
+                  <a href={GO_STACK_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/stack.go ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2658,6 +2704,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'coroutine'
+                              ? T('挂起点 / 协程帧 / 状态机 / 跨过 yield 的变量 / await')
                               : item.id === 'precedence'
                               ? T('加括号的办法 / 绑定力 / 两个栈 / %left 与 %right / 不可结合')
                               : item.id === 'memssa'
@@ -2810,7 +2858,7 @@ function Reading({
         <section className="walkthrough" aria-label={T('一步一步读懂')}>
           <p className="walkthrough-lead">
             {lesson.walkthroughLead ??
-              T('从你已经做过的实验出发，每一步只多走一点。读完再看下面的三条小结。')}
+              T('从你已经做过的实验出发，每一步只多走一点。读完再看下面的小结。')}
           </p>
           <ol>
             {lesson.walkthrough.map((item, index) => (
@@ -2836,7 +2884,7 @@ function Reading({
           </ol>
         </section>
       )}
-      {lesson.walkthrough && <h3 className="walkthrough-summary">{T('小结：需要记住的三件事')}</h3>}
+      {lesson.walkthrough && <h3 className="walkthrough-summary">{T('小结：需要记住的几件事')}</h3>}
       {lesson.note.map((note, index) => (
         <section key={note.title} id={readingAnchor.note(index)} tabIndex={-1}>
           <div className="reading-number">0{index + 1}</div>
@@ -2873,7 +2921,7 @@ function Reading({
               ? '2026-12-11'
               : lesson.id === 'activation'
               ? '2026-12-10'
-              : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
+              : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines' || lesson.id === 'coroutine'
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'lcm' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
@@ -3108,6 +3156,20 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'coroutine' && (
+          <>
+            <small>{T('概念来源：沿用 2026-12-09 从本地缓存重读原书第 05 讲的记录（内存布局、栈帧与活动记录），这次没有重新读取原书；记录里没有提到协程，原书后面讲并发的几讲还没有读过。这部分来自 2026-12-22 核对的源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</small>
+            <a href={LLVM_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">LLVM · Coroutines.md ↗</a>
+            <a href={LLVM_CORO_FRAME_REFERENCE} target="_blank" rel="noreferrer">LLVM · CoroFrame.cpp ↗</a>
+            <a href={RUST_COROUTINE_REFERENCE} target="_blank" rel="noreferrer">Rust · coroutine/layout.rs ↗</a>
+            <a href={ROSLYN_CAPTURE_REFERENCE} target="_blank" rel="noreferrer">Roslyn · IteratorAndAsyncCaptureWalker.cs ↗</a>
+            <a href={KOTLIN_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">Kotlin · coroutines-codegen.md ↗</a>
+            <a href={GCC_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">GCC · coroutines.cc ↗</a>
+            <a href={V8_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">V8 · interpreter-generator.cc ↗</a>
+            <a href={CPYTHON_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">CPython · genobject.c ↗</a>
+            <a href={GO_STACK_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/stack.go ↗</a>
           </>
         )}
         {lesson.id === 'precedence' && (
