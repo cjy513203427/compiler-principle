@@ -414,6 +414,15 @@ for (const locale of ['en', 'de'] as const)
     });
   });
 
+test('a lab page fits a 320 px screen in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const [prefix, notes] of [['/', '原理笔记'], ['/en/', NAMES.en.tabs[0]], ['/de/', NAMES.de.tabs[0]]]) {
+    await page.goto(`${prefix}?lab=lex`);
+    await expect(page.getByRole('button', { name: notes, exact: true })).toBeVisible();
+    expect(await overflow(page), prefix).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the language switch keeps the lab, its source and step', async ({ page }) => {
   await page.goto('/en/?lab=lr');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

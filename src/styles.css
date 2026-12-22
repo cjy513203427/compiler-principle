@@ -4154,3 +4154,9 @@ tr.highlight-row td {
 .tok-function {
   color: #dcdcaa;
 }
+/* The English tab names need more room than the Chinese ones on the narrowest phones. */
+@media (max-width: 360px) {
+  .lesson-tabs {
+    gap: 10px;
+  }
+}
