@@ -503,4 +503,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'memmodel', step: 7, term: T('内存模型'), english: 'Memory model', definition: T('语言或处理器的规定：多线程时哪些先后必须保证，一次读可以读到哪些写的值。') },
   { lab: 'memmodel', step: 7, term: T('数据竞争'), english: 'Data race', definition: T('两个线程可以同时碰同一个普通字段，其中至少一个在写。') },
   { lab: 'memmodel', step: 7, term: T('顺序一致'), english: 'Sequential consistency', definition: T('结果就像所有线程轮流执行，每次走一步，写进去的值马上所有线程都看得到。') },
+  { lab: 'actors', step: 1, term: T('Actor 模型'), english: 'Actor model', definition: T('一种并发的办法：每个 Actor 只管自己的数据，什么也不共用，只靠互相写信来合作。') },
+  { lab: 'actors', step: 2, term: T('信箱'), english: 'Mailbox', definition: T('每个 Actor 都有的一条队伍，别人写来的信按到达的先后排在里面，等它来收。') },
+  { lab: 'actors', step: 3, term: T('选择性接收'), english: 'Selective receive', definition: T('收信时写明想要什么样的信：对得上的才拿走，对不上的留在信箱里，以后再收。') },
+  { lab: 'actors', step: 5, term: T('运行队列'), english: 'Run queue', definition: T('能往下走、正在等处理器的 Actor 排成的队伍：哪个线程空了，就从最前面取一个来执行。') },
+  { lab: 'actors', step: 5, term: T('协作式调度'), english: 'Cooperative scheduling', definition: T('只有正在执行的那个自己停下来，才轮到下一个；它一直不停，别的就一直等。') },
+  { lab: 'actors', step: 6, term: T('抢占式调度'), english: 'Preemptive scheduling', definition: T('执行得太久就被停下来，换别的先执行，不管它自己愿不愿意。') },
+  { lab: 'actors', step: 7, term: T('私有堆'), english: 'Private heap', definition: T('只属于一个 Actor 的堆：收垃圾时只停下它自己，它一结束，整块内存就还掉。') },
+  { lab: 'actors', step: 8, term: T('监督'), english: 'Supervision', definition: T('让一个 Actor 看着另一个：它出错停下时会收到通知，再决定要不要重新启动。') },
 ];

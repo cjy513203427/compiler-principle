@@ -127,6 +127,7 @@ async function labs() {
     specialize: (await import('../compiler/specialize')).analyzeSpecialize,
     seanodes: (await import('../compiler/seanodes')).analyzeSeaNodes,
     memmodel: (await import('../compiler/memmodel')).analyzeMemory,
+    actors: (await import('../compiler/actors')).analyzeActors,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -195,6 +196,7 @@ async function labs() {
     ['specialize', (await import('./specialize')).specializePresets, own.specialize],
     ['seanodes', (await import('./seanodes')).seaNodesPresets, own.seanodes],
     ['memmodel', (await import('./memmodel')).memoryModelPresets, own.memmodel],
+    ['actors', (await import('./actors')).actorsPresets, own.actors],
   ];
   return lists;
 }
@@ -261,6 +263,7 @@ const CONTENT = {
   specialize: () => import('./specialize'),
   seanodes: () => import('./seanodes'),
   memmodel: () => import('./memmodel'),
+  actors: () => import('./actors'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

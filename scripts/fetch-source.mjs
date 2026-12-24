@@ -24,6 +24,7 @@ const files = {
   32: '32 运行时（二）：垃圾收集与语言的特性有关吗？.md',
   33: '33 并发中的编译技术（一）：如何从语言层面支持线程？.md',
   34: '34 并发中的编译技术（二）：如何从语言层面支持协程？.md',
+  35: '35 并发中的编译技术（三）：Erlang语言厉害在哪里？.md',
   36: '36 高级特性（一）：揭秘元编程的实现机制.md',
   37: '37 高级特性（二）：揭秘泛型编程的实现机制.md',
 };
@@ -32,7 +33,7 @@ const index = args.indexOf('--chapter');
 const chapter = index >= 0 ? args[index + 1] : undefined;
 if (!chapter || !files[chapter]) {
   console.log(
-    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、20、21、22、23、32、33、34、36、37。默认优先使用缓存。',
+    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、20、21、22、23、32、33、34、35、36、37。默认优先使用缓存。',
   );
   process.exit(chapter ? 1 : 0);
 }

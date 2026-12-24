@@ -210,6 +210,7 @@ import { analyzeDispatch, JL_LIMITS } from './compiler/dispatch';
 import { analyzeSpecialize } from './compiler/specialize';
 import { analyzeSeaNodes } from './compiler/seanodes';
 import { analyzeMemory } from './compiler/memmodel';
+import { analyzeActors } from './compiler/actors';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -272,6 +273,7 @@ import {
 } from './content/specialize';
 import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNodesPresets } from './content/seanodes';
 import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } from './content/memmodel';
+import { ACTORS_GUIDE, ACTORS_MESSAGES, actorsPresets } from './content/actors';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -279,6 +281,7 @@ import { DispatchView } from './components/DispatchView';
 import { SpecializeView } from './components/SpecializeView';
 import { SeaNodesView } from './components/SeaNodesView';
 import { MemoryModelView } from './components/MemoryModelView';
+import { ActorsView } from './components/ActorsView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -398,13 +401,14 @@ const stageNames: Record<Stage, string> = {
   specialize: T('方法特化'),
   seanodes: T('节点之海'),
   memmodel: T('线程与内存模型'),
+  actors: T('Actor 与信箱'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -585,6 +589,11 @@ const inputCopy = {
     title: T('几个线程和它们共用的字段'), format: 'int x = 0; / thread A { … } / print(x);', custom: T('自定义线程'), file: 'threads.java',
     field: T('线程代码'), run: T('走遍所有先后'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
     presets: memoryModelPresets,
+  },
+  actors: {
+    title: T('互相写信的 Actor'), format: 'main() -> P = spawn(fun() -> … end), P ! {hello, self()}.', custom: T('自定义 Actor'), file: 'actors.erl',
+    field: T('Erlang 代码'), run: T('编译并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
+    presets: actorsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -910,7 +919,11 @@ export default function App() {
     () => (inputKind === 'memmodel' ? analyzeMemory(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult;
+  const actorsResult = useMemo(
+    () => (inputKind === 'actors' ? analyzeActors(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -970,6 +983,7 @@ export default function App() {
     specialize: { source: specializePresets[0].code, draft: specializePresets[0].code },
     seanodes: { source: seaNodesPresets[0].code, draft: seaNodesPresets[0].code },
     memmodel: { source: memoryModelPresets[0].code, draft: memoryModelPresets[0].code },
+    actors: { source: actorsPresets[0].code, draft: actorsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2043,7 +2057,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'memmodel' ? (
+                        {inputKind === 'actors' ? (
+                          actorsResult?.ok && <ActorsView key={source} analysis={actorsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'memmodel' ? (
                           memoryModelResult?.ok && <MemoryModelView key={source} analysis={memoryModelResult.analysis} step={currentStep} />
                         ) : inputKind === 'seanodes' ? (
                           seaNodesResult?.ok && <SeaNodesView key={source} analysis={seaNodesResult.analysis} step={currentStep} />
@@ -2821,6 +2837,9 @@ export default function App() {
                   <a href={MEMORY_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（MembarNode.java 等）')} ↗</a>
                   <a href={MEMORY_COOKBOOK} target="_blank" rel="noreferrer">Doug Lea · The JSR-133 Cookbook for Compiler Writers ↗</a>
                   <a href={MEMORY_JLS} target="_blank" rel="noreferrer">Java Language Specification 21 · Chapter 17, Threads and Locks ↗</a>
+                  <p>{T('第 70 个实验于 2026-12-24 编写，来自第 35 讲。生成的指令交给真正的 Erlang/OTP 25.3 检查和执行过，随机程序的结果和它相同。两页 Erlang 文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={ACTORS_GUIDE} target="_blank" rel="noreferrer">Erlang System Documentation · Efficiency Guide, Processes ↗</a>
+                  <a href={ACTORS_MESSAGES} target="_blank" rel="noreferrer">Erlang/OTP blog · A few notes on message passing ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3090,6 +3109,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'actors'
+                              ? T('Actor 模型 / 信箱 / 选择性接收 / 运行队列 / 抢占 / 私有堆')
                               : item.id === 'memmodel'
                               ? T('原子性 / 可见性 / 比较并交换 / 写缓冲 / 内存屏障 / 数据竞争')
                               : item.id === 'seanodes'
@@ -3317,7 +3338,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3566,6 +3587,13 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'actors' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 35 讲，这一页讲其中的：Actor 模型、订票的例子、Erlang 的调度和 Reduction、每个 Actor 自己的栈和堆、send 和 receive 指令、出错以后重新启动。指令的样子、检查器、计数和结果，都用 Ubuntu 24.04 软件包里的 Erlang/OTP 25.3 试过。下面两页文档这次没有打开，只看到检索给出的摘要，列出供查阅。五种做法的对照和图形由本站补充，没有复制原书的图。')}</small>
+            <a href={ACTORS_GUIDE} target="_blank" rel="noreferrer">Erlang System Documentation · Efficiency Guide, Processes ↗</a>
+            <a href={ACTORS_MESSAGES} target="_blank" rel="noreferrer">Erlang/OTP blog · A few notes on message passing ↗</a>
           </>
         )}
         {lesson.id === 'memmodel' && (

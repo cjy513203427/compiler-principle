@@ -71,6 +71,7 @@ const LABS = [
   'specialize',
   'seanodes',
   'memmodel',
+  'actors',
 ];
 const NAMES = {
   en: {

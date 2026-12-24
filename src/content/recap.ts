@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  actors: ['Recursion', 'Bytecode', 'Stack frame', 'Register', 'Heap', 'Tail call', 'Stop-the-world (STW)', 'Lost update'],
   memmodel: ['Register', 'Loop-invariant code motion', 'Critical section', 'Lost update'],
   seanodes: ['Constant folding', 'Basic block', 'Dominator tree', 'Static single assignment (SSA)', 'Phi function', 'Loop-invariant code motion', 'Global value numbering (GVN)', 'Memory SSA'],
   specialize: ['Basic block', 'Fixed point', 'Inlining', 'Type inference', 'Monomorphization', 'Lowering', 'Type feedback', 'Multiple dispatch'],

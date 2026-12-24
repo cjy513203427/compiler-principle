@@ -38,6 +38,7 @@ import { analyzeDispatch } from '../compiler/dispatch';
 import { analyzeSpecialize } from '../compiler/specialize';
 import { analyzeSeaNodes } from '../compiler/seanodes';
 import { analyzeMemory } from '../compiler/memmodel';
+import { analyzeActors } from '../compiler/actors';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -82,6 +83,7 @@ import { dispatchPresets } from './dispatch';
 import { specializePresets } from './specialize';
 import { seaNodesPresets } from './seanodes';
 import { memoryModelPresets } from './memmodel';
+import { actorsPresets } from './actors';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -182,6 +184,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['specialize', specializePresets, analyzeSpecialize],
   ['seanodes', seaNodesPresets, analyzeSeaNodes],
   ['memmodel', memoryModelPresets, analyzeMemory],
+  ['actors', actorsPresets, analyzeActors],
 ];
 
 /**
@@ -286,6 +289,7 @@ const panelFiles: Record<string, string> = {
   'SpecializeView.tsx': 'specialize',
   'SeaNodesView.tsx': 'seanodes',
   'MemoryModelView.tsx': 'memmodel',
+  'ActorsView.tsx': 'actors',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

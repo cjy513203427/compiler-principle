@@ -1,0 +1,47 @@
+/* Lab 70 reuses the cards of lab 25 and the compare table of lab 52. */
+.ac-status { background: #fbeee2; border-color: #e6c7a6; }
+.ac-status span { color: #6e3d10; }
+.ac-source { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #e3d5c5; border-radius: 6px; background: #fdfaf6; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-source code { font: inherit; }
+.ac-fun { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 14px 0 6px; font-size: 14px; }
+.ac-fun code { font-weight: 400; overflow-wrap: anywhere; }
+.ac-code td { white-space: normal; vertical-align: top; }
+.ac-code td:first-child { width: 3em; color: #6e3d10; }
+.ac-code td:nth-child(2) { min-width: 190px; }
+.ac-code td:nth-child(3) { min-width: 150px; }
+.ac-code td code { display: block; overflow-wrap: anywhere; word-break: normal; line-height: 1.55; }
+.ac-code tr.told td:nth-child(2) code { color: #7a4310; font-weight: 700; }
+.ac-board { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.ac-board li { min-width: 0; padding: 8px 10px; border: 1px solid #ddd3c8; border-radius: 6px; background: #fff; }
+.ac-board li.now { border-color: #a8651f; box-shadow: inset 3px 0 0 #a8651f; }
+.ac-board li.done { background: #f6f5f3; }
+.ac-board li.crashed { background: #fdf0ed; border-color: #d59a8a; }
+.ac-board h4 { margin: 0 0 6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 14px; }
+.ac-board h4 small { font-weight: 400; color: #5f5145; font-size: 12.5px; }
+.ac-board li.crashed h4 small { color: #8a2f1a; font-weight: 700; }
+.ac-board p { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.ac-letter { display: inline-block; margin: 0 6px 4px 0; padding: 0 6px; border: 1px solid #d9b98f; border-radius: 4px; background: #fff7ec; }
+.ac-block { display: flex; justify-content: space-between; height: 10px; margin-top: 6px; border: 1px solid #cdbfae; border-radius: 3px; background: #f7f3ee; overflow: hidden; }
+.ac-block .heap { background: #c9853e; }
+.ac-block .stack { background: #5d7f9e; }
+.ac-words { color: #5f5145; font-size: 12.5px; }
+.ac-events { margin: 0; padding-left: 26px; }
+.ac-events li { padding: 2px 0; overflow-wrap: anywhere; }
+.ac-events li.collect { color: #6e3d10; }
+.ac-events li.print { font-weight: 700; }
+.ac-compare td:first-child { white-space: normal; min-width: 9em; }
+.ac-compare td { white-space: normal; }
+.ac-compare td small { display: block; color: #6b5b4b; font-size: 12.5px; }
+.ac-timeline { margin: 0; display: grid; gap: 8px; }
+.ac-timeline > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 2px 10px; align-items: start; }
+.ac-timeline dt { font-size: 13px; }
+.ac-timeline dd { margin: 0; }
+.ac-timeline small { color: #5f5145; font-size: 12.5px; }
+.ac-track { position: relative; display: block; height: 16px; border-radius: 3px; background: #f4f0ea; overflow: hidden; }
+.ac-track > span { position: absolute; top: 0; bottom: 0; min-width: 1px; }
+.ac-track .queued { background: #f1d3ae; }
+.ac-track .first { background: #a8651f; }
+.ac-track .second { background: #3f6f96; }
+.loopopt-card .ac-output { margin: 18px 0 4px; font-size: 14px; }
+.ac-prints { margin: 0; padding-left: 26px; display: flex; flex-wrap: wrap; gap: 2px 34px; font-size: 13px; }
+.ac-prints small { margin-left: 8px; color: #5f5145; }

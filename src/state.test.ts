@@ -56,6 +56,7 @@ import { dispatchPresets } from './content/dispatch';
 import { specializePresets } from './content/specialize';
 import { seaNodesPresets } from './content/seanodes';
 import { memoryModelPresets } from './content/memmodel';
+import { actorsPresets } from './content/actors';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -593,4 +594,14 @@ it('opens the threads and memory model lab with its preset and a bounded program
   expect(readUrl('?lab=memmodel&code=' + 'a'.repeat(2001)).source).toBe(memoryModelPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { memmodel: '线程与内存模型' }, completed: ['memmodel'] }))
     .toEqual({ version: 1, notes: { memmodel: '线程与内存模型' }, completed: ['memmodel'] });
+});
+
+it('opens the actors lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=actors')).toMatchObject({ route: 'actors', source: actorsPresets[0].code });
+  for (const preset of actorsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'actors', actorsPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'actors', source: actorsPresets[2].code, step: 3 });
+  expect(readUrl('?lab=actors&code=' + 'a'.repeat(2001)).source).toBe(actorsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { actors: 'Actor 与信箱' }, completed: ['actors'] }))
+    .toEqual({ version: 1, notes: { actors: 'Actor 与信箱' }, completed: ['actors'] });
 });

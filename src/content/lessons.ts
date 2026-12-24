@@ -60,6 +60,7 @@ import { dispatchLesson } from './dispatch';
 import { specializeLesson } from './specialize';
 import { seaNodesLesson } from './seanodes';
 import { memoryModelLesson } from './memmodel';
+import { actorsLesson } from './actors';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -153,6 +154,11 @@ export const chapters = [
     number: '34',
     title: T('并发中的编译技术（二）：如何从语言层面支持协程？'),
     file: '34 并发中的编译技术（二）：如何从语言层面支持协程？.md',
+  },
+  {
+    number: '35',
+    title: T('并发中的编译技术（三）：Erlang语言厉害在哪里？'),
+    file: '35 并发中的编译技术（三）：Erlang语言厉害在哪里？.md',
   },
   {
     number: '36',
@@ -1088,6 +1094,7 @@ export const lessons: Lesson[] = [
   specializeLesson,
   seaNodesLesson,
   memoryModelLesson,
+  actorsLesson,
 ];
 export const flowPresets = [
   {

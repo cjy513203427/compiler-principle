@@ -64,6 +64,7 @@ import { dispatchPresets } from './content/dispatch';
 import { specializePresets } from './content/specialize';
 import { seaNodesPresets } from './content/seanodes';
 import { memoryModelPresets } from './content/memmodel';
+import { actorsPresets } from './content/actors';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -166,6 +167,8 @@ export function readUrl(search: string) {
         ? seaNodesPresets[0].code
         : route === 'memmodel'
         ? memoryModelPresets[0].code
+        : route === 'actors'
+        ? actorsPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'
