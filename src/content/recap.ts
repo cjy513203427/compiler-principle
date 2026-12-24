@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  sqlquery: ['Look-ahead LR (LALR)', 'Precedence declaration', 'Scope', 'Symbol table', 'Constant propagation', 'Dynamic programming', 'Virtual machine (VM)', 'Register'],
   lazyeval: ['Recursion', 'Dataflow analysis', 'Pure function', 'Tail call', 'Generational collection', 'Write barrier', 'Free variable', 'Generator'],
   objects: ['Symbol table', 'Object header', 'Boxing', 'Method table (vtable)', 'Subtype', 'Monomorphization', 'Type erasure'],
   actors: ['Recursion', 'Bytecode', 'Stack frame', 'Register', 'Heap', 'Tail call', 'Stop-the-world (STW)', 'Lost update'],

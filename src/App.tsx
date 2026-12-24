@@ -213,6 +213,7 @@ import { analyzeMemory } from './compiler/memmodel';
 import { analyzeActors } from './compiler/actors';
 import { analyzeObjects } from './compiler/cppobjects';
 import { analyzeLazyEval } from './compiler/lazyeval';
+import { analyzeSqlQuery } from './compiler/sqlquery';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -278,6 +279,7 @@ import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } 
 import { ACTORS_GUIDE, ACTORS_MESSAGES, actorsPresets } from './content/actors';
 import { OBJECTS_ABI, OBJECTS_GO, OBJECTS_ITABLE, objectsPresets } from './content/objects';
 import { LAZYEVAL_DEMAND, LAZYEVAL_GC, LAZYEVAL_STG, lazyevalPresets } from './content/lazyeval';
+import { SQLQUERY_JIT, SQLQUERY_NEUMANN, SQLQUERY_SELINGER, SQLQUERY_WHERE, sqlqueryPresets } from './content/sqlquery';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -288,6 +290,7 @@ import { MemoryModelView } from './components/MemoryModelView';
 import { ActorsView } from './components/ActorsView';
 import { ObjectsView } from './components/ObjectsView';
 import { LazyEvalView } from './components/LazyEvalView';
+import { SqlQueryView } from './components/SqlQueryView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -410,13 +413,14 @@ const stageNames: Record<Stage, string> = {
   actors: T('Actor 与信箱'),
   objects: T('对象的布局与多重继承'),
   lazyeval: T('延迟求值'),
+  sqlquery: T('编译一条 SQL 查询'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -612,6 +616,11 @@ const inputCopy = {
     title: T('函数式程序'), format: 'f x = …   main = do { print … }', custom: T('自定义程序'), file: 'lazy.hs',
     field: T('Haskell 代码'), run: T('翻译并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
     presets: lazyevalPresets,
+  },
+  sqlquery: {
+    title: T('表和查询'), format: 'create table …;   insert into …;   select …;', custom: T('自定义查询'), file: 'query.sql',
+    field: T('SQL 语句'), run: T('编译并执行'), dirty: T('语句已修改。重新执行后更新右侧结果。'),
+    presets: sqlqueryPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -949,7 +958,11 @@ export default function App() {
     () => (inputKind === 'lazyeval' ? analyzeLazyEval(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult;
+  const sqlqueryResult = useMemo(
+    () => (inputKind === 'sqlquery' ? analyzeSqlQuery(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1012,6 +1025,7 @@ export default function App() {
     actors: { source: actorsPresets[0].code, draft: actorsPresets[0].code },
     objects: { source: objectsPresets[0].code, draft: objectsPresets[0].code },
     lazyeval: { source: lazyevalPresets[0].code, draft: lazyevalPresets[0].code },
+    sqlquery: { source: sqlqueryPresets[0].code, draft: sqlqueryPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2085,7 +2099,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'lazyeval' ? (
+                        {inputKind === 'sqlquery' ? (
+                          sqlqueryResult?.ok && <SqlQueryView key={source} analysis={sqlqueryResult.analysis} step={currentStep} />
+                        ) : inputKind === 'lazyeval' ? (
                           lazyevalResult?.ok && <LazyEvalView key={source} analysis={lazyevalResult.analysis} step={currentStep} />
                         ) : inputKind === 'objects' ? (
                           objectsResult?.ok && <ObjectsView key={source} analysis={objectsResult.analysis} step={currentStep} />
@@ -2880,6 +2896,11 @@ export default function App() {
                   <a href={LAZYEVAL_STG} target="_blank" rel="noreferrer">Peyton Jones · Spineless Tagless G-machine (1992) ↗</a>
                   <a href={LAZYEVAL_DEMAND} target="_blank" rel="noreferrer">Sergey, Peyton Jones, Vytiniotis · Demand analysis in Haskell ↗</a>
                   <a href={LAZYEVAL_GC} target="_blank" rel="noreferrer">Marlow et al. · Parallel generational-copying GC ↗</a>
+                  <p>{T('第 73 个实验于 2026-12-24 编写，来自第 25 讲和第 26 讲。随机查询的结果与 SQLite 3.54.1、PostgreSQL 16.15 和 MySQL 8.0.46 对照过，化简条件和编译的效果也在后两种数据库里试过。四篇资料只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={SQLQUERY_SELINGER} target="_blank" rel="noreferrer">Selinger et al. · Access path selection (1979) ↗</a>
+                  <a href={SQLQUERY_NEUMANN} target="_blank" rel="noreferrer">Neumann · Efficiently compiling query plans (2011) ↗</a>
+                  <a href={SQLQUERY_WHERE} target="_blank" rel="noreferrer">MySQL 8.0 · WHERE clause optimization ↗</a>
+                  <a href={SQLQUERY_JIT} target="_blank" rel="noreferrer">PostgreSQL 16 · What is JIT compilation? ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3149,6 +3170,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'sqlquery'
+                              ? T('数据字典 / 化简条件 / 次序与索引 / 迭代器 / 编译成循环')
                               : item.id === 'lazyeval'
                               ? T('换名调用 / 按需调用 / 挂起 / 严格性分析 / 不变性 / 写回与写屏障')
                               : item.id === 'objects'
@@ -3382,7 +3405,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3631,6 +3654,15 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'sqlquery' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 25 讲和第 26 讲，这一页讲其中的：SQL 与关系代数，MySQL 的词法分析、语法分析和优先级，查询块与作用域，常量传播、去掉多余条件、常量折叠，三张表的执行计划，执行引擎与存储引擎，编译成机器码。查询结果和 SQLite 3.54.1、PostgreSQL 16.15、MySQL 8.0.46 对照过。下面四篇资料这次没有打开，只看到检索给出的摘要，列出供查阅。选次序的算法、三值逻辑、哈希连接、迭代器和图形由本站补充，没有复制原书的图。')}</small>
+            <a href={SQLQUERY_SELINGER} target="_blank" rel="noreferrer">Selinger et al. · Access path selection (1979) ↗</a>
+            <a href={SQLQUERY_NEUMANN} target="_blank" rel="noreferrer">Neumann · Efficiently compiling query plans (2011) ↗</a>
+            <a href={SQLQUERY_WHERE} target="_blank" rel="noreferrer">MySQL 8.0 · WHERE clause optimization ↗</a>
+            <a href={SQLQUERY_JIT} target="_blank" rel="noreferrer">PostgreSQL 16 · What is JIT compilation? ↗</a>
           </>
         )}
         {lesson.id === 'lazyeval' && (

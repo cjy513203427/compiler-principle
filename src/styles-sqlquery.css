@@ -1,0 +1,55 @@
+/* Lab 73 reuses the cards of lab 25 and the compare table of lab 52. */
+.sq-status { background: #e2f0f1; border-color: #a5cbd0; }
+.sq-status span { color: #1f535a; }
+.sq-view h4 { margin: 12px 0 6px; font-size: 14px; }
+.sq-view h4 small { margin-left: 10px; color: #3f5558; font-weight: 400; font-size: 13px; }
+.sq-source { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #c4dadd; border-radius: 6px; background: #f6fbfb; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sq-source code { font: inherit; }
+.sq-source mark { padding: 1px 2px; border-radius: 3px; background: #cfe8ea; color: inherit; }
+.sq-source mark.outer { background: #ffe28a; }
+.sq-tree { max-height: 460px; overflow: auto; border: 1px solid #c4dadd; border-radius: 6px; background: #f6fbfb; }
+.sq-tree ul { width: max-content; min-width: 100%; margin: 0; padding: 6px 0; list-style: none; }
+.sq-tree li { padding: 1px 10px; font: 13px/1.7 var(--mono); white-space: nowrap; }
+.sq-tree li b { margin-right: 8px; color: #1f535a; }
+.sq-view .loopopt-table td { white-space: normal; vertical-align: top; overflow-wrap: break-word; }
+.sq-view .loopopt-table th { white-space: normal; vertical-align: bottom; }
+.sq-names td, .sq-rows td { min-width: 3.5em; }
+.sq-view .loopopt-table td:first-child code, .sq-plan td:nth-child(n+4), .sq-levels td:nth-child(n+3) { white-space: nowrap; }
+.sq-names td:nth-child(n+2) { min-width: 7em; }
+.sq-statistics td:last-child { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 14em; }
+.sq-statistics td span { padding: 0 6px; border: 1px solid transparent; }
+.sq-statistics td .indexed { border-color: #3d8790; border-radius: 4px; background: #e2f0f1; }
+.sq-levels td:nth-child(-n+2) { min-width: 11em; }
+.sq-levels small, .sq-steps small { display: block; color: #3f5558; font-size: 12.5px; }
+.sq-levels .chosen td { background: #e2f0f1; }
+.sq-levels .chosen td:first-child { box-shadow: inset 4px 0 #1f737c; }
+.sq-plan td:nth-child(2), .sq-plan td:nth-child(3) { min-width: 8em; }
+.sq-plan td code { display: block; }
+.sq-rows td.null code { color: #7a5a12; font-style: italic; }
+.sq-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px 20px; }
+.sq-two > div { min-width: 0; }
+.sq-two h4 { margin-top: 0; }
+.sq-conditions { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sq-conditions li { display: grid; grid-template-columns: 1em minmax(0, 1fr); gap: 6px; padding: 3px 8px; border: 1px solid #c4dadd; border-radius: 5px; background: #fff; }
+.sq-conditions code { font-size: 13px; overflow-wrap: anywhere; }
+.sq-conditions .gone { border-color: #d9a3a3; background: #fcefef; }
+.sq-conditions .gone code { text-decoration: line-through; }
+.sq-conditions .fresh { border-color: #6ea98b; background: #e4f3ea; }
+.sq-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sq-steps li { display: grid; grid-template-columns: minmax(6em, auto) minmax(0, 1fr); gap: 2px 12px; padding: 6px 10px; border: 1px solid #c4dadd; border-left-width: 5px; border-radius: 5px; background: #fff; font-size: 13px; }
+.sq-steps li.now { border-left-color: #1f737c; background: #eef7f8; }
+.sq-access { color: #3f5558; overflow-wrap: anywhere; }
+.sq-cells { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
+.sq-cells small { display: inline; }
+.sq-cells code { overflow-wrap: anywhere; font-weight: 700; }
+.sq-counters { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.sq-counters div { display: flex; gap: 8px; padding: 3px 10px; border: 1px solid #c4dadd; border-radius: 5px; background: #f6fbfb; font-size: 13px; }
+.sq-counters dt { color: #3f5558; }
+.sq-counters dd { margin: 0; font-weight: 700; }
+.sq-code { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d5e4e6; }
+.sq-code li { display: flex; justify-content: space-between; gap: 0 12px; padding: 2px 8px 2px 24px; border-bottom: 1px solid #d5e4e6; }
+.sq-code li.label { padding-left: 6px; background: #eef7f8; }
+.sq-code li.never code { color: #5c6b6d; }
+.sq-code code { font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
+.sq-code small { flex: none; color: #3f5558; font: 400 12.5px/1.7 var(--mono); }
+.sq-compare td:first-child { min-width: 8.5em; }

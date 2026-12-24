@@ -67,6 +67,7 @@ import { memoryModelPresets } from './content/memmodel';
 import { actorsPresets } from './content/actors';
 import { objectsPresets } from './content/objects';
 import { lazyevalPresets } from './content/lazyeval';
+import { sqlqueryPresets } from './content/sqlquery';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -175,6 +176,8 @@ export function readUrl(search: string) {
         ? objectsPresets[0].code
         : route === 'lazyeval'
         ? lazyevalPresets[0].code
+        : route === 'sqlquery'
+        ? sqlqueryPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

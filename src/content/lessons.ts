@@ -63,6 +63,7 @@ import { memoryModelLesson } from './memmodel';
 import { actorsLesson } from './actors';
 import { objectsLesson } from './objects';
 import { lazyevalLesson } from './lazyeval';
+import { sqlqueryLesson } from './sqlquery';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -141,6 +142,16 @@ export const chapters = [
     number: '23',
     title: T('Julia编译器（二）：如何利用LLVM的优化和后端功能？'),
     file: '23 Julia编译器（二）：如何利用LLVM的优化和后端功能？.md',
+  },
+  {
+    number: '25',
+    title: T('MySQL编译器（一）：解析一条SQL语句的执行过程'),
+    file: '25 MySQL编译器（一）：解析一条SQL语句的执行过程.md',
+  },
+  {
+    number: '26',
+    title: T('MySQL编译器（二）：编译技术如何帮你提升数据库性能？'),
+    file: '26 MySQL编译器（二）：编译技术如何帮你提升数据库性能？.md',
   },
   {
     number: '32',
@@ -1109,6 +1120,7 @@ export const lessons: Lesson[] = [
   actorsLesson,
   objectsLesson,
   lazyevalLesson,
+  sqlqueryLesson,
 ];
 export const flowPresets = [
   {

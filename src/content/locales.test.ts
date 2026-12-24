@@ -130,6 +130,7 @@ async function labs() {
     actors: (await import('../compiler/actors')).analyzeActors,
     objects: (await import('../compiler/cppobjects')).analyzeObjects,
     lazyeval: (await import('../compiler/lazyeval')).analyzeLazyEval,
+    sqlquery: (await import('../compiler/sqlquery')).analyzeSqlQuery,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -201,6 +202,7 @@ async function labs() {
     ['actors', (await import('./actors')).actorsPresets, own.actors],
     ['objects', (await import('./objects')).objectsPresets, own.objects],
     ['lazyeval', (await import('./lazyeval')).lazyevalPresets, own.lazyeval],
+    ['sqlquery', (await import('./sqlquery')).sqlqueryPresets, own.sqlquery],
   ];
   return lists;
 }
@@ -270,6 +272,7 @@ const CONTENT = {
   actors: () => import('./actors'),
   objects: () => import('./objects'),
   lazyeval: () => import('./lazyeval'),
+  sqlquery: () => import('./sqlquery'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

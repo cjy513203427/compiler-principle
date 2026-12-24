@@ -74,6 +74,7 @@ const LABS = [
   'actors',
   'objects',
   'lazyeval',
+  'sqlquery',
 ];
 const NAMES = {
   en: {
