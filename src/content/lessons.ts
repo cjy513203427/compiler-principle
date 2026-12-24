@@ -64,6 +64,7 @@ import { actorsLesson } from './actors';
 import { objectsLesson } from './objects';
 import { lazyevalLesson } from './lazyeval';
 import { sqlqueryLesson } from './sqlquery';
+import { levelsLesson } from './levels';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -192,6 +193,11 @@ export const chapters = [
     number: '39',
     title: T('综合实现（二）：如何实现函数式编程？'),
     file: '39 综合实现（二）：如何实现函数式编程？.md',
+  },
+  {
+    number: '40',
+    title: T('成果检验：方舟编译器的优势在哪里？'),
+    file: '40 成果检验：方舟编译器的优势在哪里？.md',
   },
   {
     number: '18',
@@ -1121,6 +1127,7 @@ export const lessons: Lesson[] = [
   objectsLesson,
   lazyevalLesson,
   sqlqueryLesson,
+  levelsLesson,
 ];
 export const flowPresets = [
   {

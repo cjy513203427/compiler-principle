@@ -42,6 +42,7 @@ import { analyzeActors } from '../compiler/actors';
 import { analyzeObjects } from '../compiler/cppobjects';
 import { analyzeLazyEval } from '../compiler/lazyeval';
 import { analyzeSqlQuery } from '../compiler/sqlquery';
+import { analyzeLevels } from '../compiler/levels';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -90,6 +91,7 @@ import { actorsPresets } from './actors';
 import { objectsPresets } from './objects';
 import { lazyevalPresets } from './lazyeval';
 import { sqlqueryPresets } from './sqlquery';
+import { levelsPresets } from './levels';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -194,6 +196,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['objects', objectsPresets, analyzeObjects],
   ['lazyeval', lazyevalPresets, analyzeLazyEval],
   ['sqlquery', sqlqueryPresets, analyzeSqlQuery],
+  ['levels', levelsPresets, analyzeLevels],
 ];
 
 /**
@@ -302,6 +305,7 @@ const panelFiles: Record<string, string> = {
   'ObjectsView.tsx': 'objects',
   'LazyEvalView.tsx': 'lazyeval',
   'SqlQueryView.tsx': 'sqlquery',
+  'LevelsView.tsx': 'levels',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

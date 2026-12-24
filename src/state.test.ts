@@ -60,6 +60,7 @@ import { actorsPresets } from './content/actors';
 import { objectsPresets } from './content/objects';
 import { lazyevalPresets } from './content/lazyeval';
 import { sqlqueryPresets } from './content/sqlquery';
+import { levelsPresets } from './content/levels';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -637,4 +638,14 @@ it('opens the SQL query lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=sqlquery&code=' + 'a'.repeat(2001)).source).toBe(sqlqueryPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { sqlquery: '编译一条 SQL 查询' }, completed: ['sqlquery'] }))
     .toEqual({ version: 1, notes: { sqlquery: '编译一条 SQL 查询' }, completed: ['sqlquery'] });
+});
+
+it('opens the IR levels lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=levels')).toMatchObject({ route: 'levels', source: levelsPresets[0].code });
+  for (const preset of levelsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'levels', levelsPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'levels', source: levelsPresets[2].code, step: 3 });
+  expect(readUrl('?lab=levels&code=' + 'a'.repeat(2001)).source).toBe(levelsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { levels: '一种 IR，从高到低' }, completed: ['levels'] }))
+    .toEqual({ version: 1, notes: { levels: '一种 IR，从高到低' }, completed: ['levels'] });
 });

@@ -33,9 +33,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'backend',
     title: T('优化、后端与运行时'),
     description: T(
-      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、再删掉只用来数轮数的变量、给一长串加法挑个好顺序、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，在整张流图上找每个计算最早和最晚能放在哪里，再把值分到有限寄存器、重排指令，把互不影响的几轮循环合成一组、用一条向量指令一起算，没有循环时也把基本块里做同样事情的几条语句合成向量指令，证明循环里的下标不会越界、去掉数组的边界检查，算出每个指针可能指向谁、省掉多余的内存读写，再把整块内存也写成 SSA，沿着版本往回找每次读到的值是谁写的，或者干脆把函数变成一张节点图、最后才决定每个运算放在哪个基本块，然后把 IR 真正翻译成 x86-64 汇编，再看同一条语句有好几种翻译法时怎样保证挑到最省的一种、换一台机器又只要换一张规则表，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，怎样替引用计数插入加减、再省掉多余的那些，分代收集与增量收集又怎样缩短收集时的停顿，搬动对象的收集器又怎样靠编译器插入的安全点和栈图找到每一个旧地址，收集器和程序的几个线程同时运行时，写屏障又怎样保证不收走还在用的对象，逃逸分析又怎样找出只有一个线程拿得到的对象、去掉白加的锁，把紧挨着的锁合成一把，几个线程共用字段时，又为什么要靠锁、比较并交换和内存屏障才能得到该有的结果，或者干脆什么也不共用，只互相写信；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边、推测落空时再退回解释器，又怎样按对象的类型统计把虚方法调用内联进来；一个类有两个父类时，字段放在对象的哪里、方法又怎样找到；JavaScript 的对象没有写明的类，V8 又怎样给它们配上隐藏类、记住每个属性放在第几格，它的字节码又怎样用一个累加器写得短、少读写内存；同一个函数有好几份实现时，再看 Julia 怎样按所有实参的类型选一份，又怎样按这些类型编译出专门的代码；数据库里也有编译器，一条 SQL 查询怎样变成执行计划、又怎样编译成循环。',
+      '在数据流与循环分析之上消除重复计算、把循环里的乘法换成加法、再删掉只用来数轮数的变量、给一长串加法挑个好顺序、减少循环里的判断和跳转、补齐只在部分路径上算过的计算，在整张流图上找每个计算最早和最晚能放在哪里，再把值分到有限寄存器、重排指令，把互不影响的几轮循环合成一组、用一条向量指令一起算，没有循环时也把基本块里做同样事情的几条语句合成向量指令，证明循环里的下标不会越界、去掉数组的边界检查，算出每个指针可能指向谁、省掉多余的内存读写，再把整块内存也写成 SSA，沿着版本往回找每次读到的值是谁写的，或者干脆把函数变成一张节点图、最后才决定每个运算放在哪个基本块，然后把 IR 真正翻译成 x86-64 汇编，再看同一条语句有好几种翻译法时怎样保证挑到最省的一种、换一台机器又只要换一张规则表，并省掉函数调用的一部分开销；接着看运行时怎样回收不再使用的对象，以及编译器怎样判断对象不会逃逸、把它放进栈帧或拆成局部变量，怎样替引用计数插入加减、再省掉多余的那些，分代收集与增量收集又怎样缩短收集时的停顿，搬动对象的收集器又怎样靠编译器插入的安全点和栈图找到每一个旧地址，收集器和程序的几个线程同时运行时，写屏障又怎样保证不收走还在用的对象，逃逸分析又怎样找出只有一个线程拿得到的对象、去掉白加的锁，把紧挨着的锁合成一把，几个线程共用字段时，又为什么要靠锁、比较并交换和内存屏障才能得到该有的结果，或者干脆什么也不共用，只互相写信；最后看即时编译器怎样按运行时记下的次数只编译常走的那一边、推测落空时再退回解释器，又怎样按对象的类型统计把虚方法调用内联进来；一个类有两个父类时，字段放在对象的哪里、方法又怎样找到；JavaScript 的对象没有写明的类，V8 又怎样给它们配上隐藏类、记住每个属性放在第几格，它的字节码又怎样用一个累加器写得短、少读写内存；同一个函数有好几份实现时，再看 Julia 怎样按所有实参的类型选一份，又怎样按这些类型编译出专门的代码；数据库里也有编译器，一条 SQL 查询怎样变成执行计划、又怎样编译成循环；最后把一种 IR 从高到低走一遍，看每种优化放在哪一层合适。',
     ),
-    stages: ['cse', 'loopopt', 'ivelim', 'reassoc', 'flowopt', 'pre', 'lcm', 'regalloc', 'schedule', 'vectorize', 'slp', 'bounds', 'alias', 'memssa', 'seanodes', 'codegen', 'burs', 'tailcall', 'gc', 'escape', 'refcount', 'gengc', 'safepoint', 'concurrent', 'locks', 'memmodel', 'actors', 'speculate', 'devirt', 'objects', 'shapes', 'ignition', 'dispatch', 'specialize', 'sqlquery'],
+    stages: ['cse', 'loopopt', 'ivelim', 'reassoc', 'flowopt', 'pre', 'lcm', 'regalloc', 'schedule', 'vectorize', 'slp', 'bounds', 'alias', 'memssa', 'seanodes', 'codegen', 'burs', 'tailcall', 'gc', 'escape', 'refcount', 'gengc', 'safepoint', 'concurrent', 'locks', 'memmodel', 'actors', 'speculate', 'devirt', 'objects', 'shapes', 'ignition', 'dispatch', 'specialize', 'sqlquery', 'levels'],
   },
 ];
 
@@ -99,6 +99,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   dispatch: { before: ['devirt', 'shapes', 'variance'], after: ['specialize', 'generics', 'speculate'] },
   specialize: { before: ['dispatch', 'typeinfer', 'dataflow'], after: ['speculate', 'interproc', 'generics'] },
   sqlquery: { before: ['parse', 'semantic', 'optimize'], after: ['burs', 'closure', 'loopopt'] },
+  levels: { before: ['irforms', 'machines', 'bounds'], after: ['seanodes', 'devirt', 'codegen'] },
   seanodes: { before: ['pdg', 'lcm', 'memssa'], after: ['schedule', 'escape', 'speculate'] },
   memmodel: { before: ['locks', 'schedule', 'loopopt'], after: ['actors', 'concurrent', 'coroutine'] },
   actors: { before: ['memmodel', 'tailcall', 'gengc'], after: ['coroutine', 'safepoint', 'closure'] },

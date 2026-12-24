@@ -131,6 +131,7 @@ async function labs() {
     objects: (await import('../compiler/cppobjects')).analyzeObjects,
     lazyeval: (await import('../compiler/lazyeval')).analyzeLazyEval,
     sqlquery: (await import('../compiler/sqlquery')).analyzeSqlQuery,
+    levels: (await import('../compiler/levels')).analyzeLevels,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -203,6 +204,7 @@ async function labs() {
     ['objects', (await import('./objects')).objectsPresets, own.objects],
     ['lazyeval', (await import('./lazyeval')).lazyevalPresets, own.lazyeval],
     ['sqlquery', (await import('./sqlquery')).sqlqueryPresets, own.sqlquery],
+    ['levels', (await import('./levels')).levelsPresets, own.levels],
   ];
   return lists;
 }
@@ -273,6 +275,7 @@ const CONTENT = {
   objects: () => import('./objects'),
   lazyeval: () => import('./lazyeval'),
   sqlquery: () => import('./sqlquery'),
+  levels: () => import('./levels'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

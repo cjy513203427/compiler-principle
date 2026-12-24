@@ -1,0 +1,39 @@
+/* Lab 74 reuses the cards of lab 25 and the compare table of lab 52. */
+.lv-status { background: #eee9f7; border-color: #cbbfe3; }
+.lv-status span { color: #4b3b74; }
+.lv-view h4 { margin: 12px 0 6px; font-size: 14px; }
+.lv-view h4 small { margin-left: 10px; color: #544b66; font-weight: 400; font-size: 13px; }
+.lv-view > .lcm-pick { margin: 12px 0 0; }
+.lv-code { margin: 0 0 10px; padding: 6px 0; list-style: none; border: 1px solid #d3cae6; border-radius: 6px; background: linear-gradient(90deg, #f1edfa calc(2.2em + 8px), #fbfaff 0); font-size: 13px; }
+.lv-view .lv-code li { display: flex; padding: 0 8px 0 0; border-left: 4px solid transparent; font-size: 13px; line-height: 1.7; }
+.lv-code li > span { flex: none; width: calc(2.2em + 4px); padding-right: 6px; color: #5d5373; text-align: right; font: 12px/1.85 var(--mono); }
+.lv-code li code { min-width: 0; text-indent: -16px; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.lv-code li.label code { font-weight: 700; color: #4b3b74; }
+.lv-code li.structured { border-left-color: #7a5bc0; }
+.lv-code li.objects { border-left-color: #1f7a6b; }
+.lv-code li.machine { border-left-color: #b0661a; }
+.lv-code li.marked { border-left-color: #b0661a; background: #fdf0de; }
+.lv-view .loopopt-table td { vertical-align: top; }
+.lv-view .loopopt-table th { vertical-align: bottom; }
+.lv-view tr.group th { padding-top: 12px; background: #f1edfa; color: #4b3b74; text-align: left; }
+.lv-ops td.none { color: #6b6480; }
+.lv-ops td.forbidden { background: #f6eeee; color: #8f3b3b; }
+.lv-pairs td:first-child { white-space: nowrap; }
+.lv-pairs td code { display: block; }
+.lv-pairs td:last-child { min-width: 17em; white-space: normal; }
+.lv-pairs td:last-child code { padding-left: 16px; text-indent: -16px; overflow-wrap: anywhere; }
+.lv-view .lv-pairs td, .lv-view .lv-ops td { padding-top: 5px; padding-bottom: 5px; }
+.lv-pairs td code.label { font-weight: 700; color: #4b3b74; }
+.lv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 16px; }
+.lv-two > div { min-width: 0; }
+.lv-ladder { margin: 0; padding: 0; list-style: none; }
+.lv-notes { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.lv-notes li { padding: 6px 10px; border: 1px solid #d3cae6; border-left: 5px solid #b9b0c9; border-radius: 5px; font-size: 13.5px; }
+.lv-notes li.done { border-left-color: #1f7a6b; background: #eef8f5; }
+.lv-compare thead th { min-width: 4.2em; }
+.lv-compare td:first-child { white-space: normal; }
+.lv-view .lv-compare td { padding-top: 7px; padding-bottom: 7px; }
+.lv-sizes th { min-width: 3em; }
+.lv-prints { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-prints code { padding: 1px 8px; border: 1px solid #d3cae6; border-radius: 4px; background: #fbfaff; }
+@media (max-width: 760px) { .lv-pairs td:last-child { min-width: 13em; } .lv-view .lv-compare td, .lv-view .lv-compare th, .lv-view .lv-sizes td, .lv-view .lv-sizes th { padding-left: 7px; padding-right: 7px; } }
