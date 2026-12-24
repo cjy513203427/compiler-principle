@@ -56,6 +56,7 @@ import { macroLesson } from './macro';
 import { shapesLesson } from './shapes';
 import { lazyLesson } from './lazy';
 import { ignitionLesson } from './ignition';
+import { dispatchLesson } from './dispatch';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -119,6 +120,11 @@ export const chapters = [
     number: '21',
     title: T('JavaScript编译器（二）：V8的解释器和优化编译器'),
     file: '21 JavaScript编译器（二）：V8的解释器和优化编译器.md',
+  },
+  {
+    number: '22',
+    title: T('Julia编译器（一）：如何让动态语言性能很高？'),
+    file: '22 Julia编译器（一）：如何让动态语言性能很高？.md',
   },
   {
     number: '32',
@@ -1060,6 +1066,7 @@ export const lessons: Lesson[] = [
   shapesLesson,
   lazyLesson,
   ignitionLesson,
+  dispatchLesson,
 ];
 export const flowPresets = [
   {

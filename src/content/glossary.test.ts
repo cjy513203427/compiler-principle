@@ -34,6 +34,7 @@ import { analyzeMacros } from '../compiler/macro';
 import { analyzeShapes } from '../compiler/shapes';
 import { analyzeLazy } from '../compiler/lazy';
 import { analyzeIgnition } from '../compiler/ignition';
+import { analyzeDispatch } from '../compiler/dispatch';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -74,6 +75,7 @@ import { macroPresets } from './macro';
 import { shapesPresets } from './shapes';
 import { lazyPresets } from './lazy';
 import { ignitionPresets } from './ignition';
+import { dispatchPresets } from './dispatch';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -170,6 +172,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['shapes', shapesPresets, analyzeShapes],
   ['lazy', lazyPresets, analyzeLazy],
   ['ignition', ignitionPresets, analyzeIgnition],
+  ['dispatch', dispatchPresets, analyzeDispatch],
 ];
 
 /**
@@ -270,6 +273,7 @@ const panelFiles: Record<string, string> = {
   'ShapesView.tsx': 'shapes',
   'LazyView.tsx': 'lazy',
   'IgnitionView.tsx': 'ignition',
+  'DispatchView.tsx': 'dispatch',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -364,6 +368,8 @@ describe('glossary', () => {
     'desugar 宏': 'the step on names contrasts C macros in passing and says what they do in the same sentence; lab 62 explains them',
     'generics 元编程': 'the note lists how the book classifies C++ templates; lab 62 explains the word',
     'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
+    'generics 重载': 'the note names a consequence of erasure in Java; lab 66 explains the word',
+    'variance 最具体的方法': 'the note tells how Julia uses subtyping, as the book does; lab 66 is about it',
     'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense

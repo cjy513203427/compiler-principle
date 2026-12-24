@@ -206,6 +206,7 @@ import { MA_LIMITS } from './compiler/macrolang';
 import { analyzeShapes, SH_LIMITS } from './compiler/shapes';
 import { analyzeLazy, LZ_LIMITS } from './compiler/lazy';
 import { analyzeIgnition, IG_LIMITS } from './compiler/ignition';
+import { analyzeDispatch, JL_LIMITS } from './compiler/dispatch';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -252,9 +253,17 @@ import {
   V8_OPTIMIZER_SOURCE,
   V8_SPARKPLUG_REFERENCE,
 } from './content/ignition';
+import {
+  dispatchPresets,
+  JULIA_DISPATCH_SOURCE,
+  JULIA_FUNCTIONS_REFERENCE,
+  JULIA_METHODS_REFERENCE,
+  JULIA_SUBTYPE_SOURCE,
+} from './content/dispatch';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
+import { DispatchView } from './components/DispatchView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -370,13 +379,14 @@ const stageNames: Record<Stage, string> = {
   shapes: T('隐藏类'),
   lazy: T('懒解析'),
   ignition: T('累加器字节码'),
+  dispatch: T('多重分派'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -537,6 +547,11 @@ const inputCopy = {
     title: T('JavaScript 程序'), format: 'function f(a, b) { … } / print(f(1, 2));', custom: T('自定义 JavaScript 程序'), file: 'ignition.js',
     field: T('JavaScript 程序代码'), run: T('编译成五种代码并执行'), dirty: T('程序已修改。编译并执行后更新右侧结果。'),
     presets: ignitionPresets,
+  },
+  dispatch: {
+    title: T('Julia 程序'), format: 'f(x::Int64) = … / println(f(1))', custom: T('自定义 Julia 程序'), file: 'dispatch.jl',
+    field: T('Julia 程序代码'), run: T('按五种规则执行'), dirty: T('程序已修改。按五种规则执行后更新右侧结果。'),
+    presets: dispatchPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -846,7 +861,11 @@ export default function App() {
     () => (inputKind === 'ignition' ? analyzeIgnition(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult;
+  const dispatchResult = useMemo(
+    () => (inputKind === 'dispatch' ? analyzeDispatch(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -902,6 +921,7 @@ export default function App() {
     shapes: { source: shapesPresets[0].code, draft: shapesPresets[0].code },
     lazy: { source: lazyPresets[0].code, draft: lazyPresets[0].code },
     ignition: { source: ignitionPresets[0].code, draft: ignitionPresets[0].code },
+    dispatch: { source: dispatchPresets[0].code, draft: dispatchPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1727,6 +1747,13 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'dispatch' ? (
+                        <details className="language-help">
+                          <summary>{T('可以写哪些 Julia？')}</summary>
+                          <p>{T('类型写成 abstract type A end，或者 struct S <: A … end，字段一行一个，可以带类型 x::Float64。函数写成 f(x::S, y) = …，或者 function f(x::S, y) … end；同名的定义合成一个函数的几个方法。给运算符加方法写成 Base.:+(a::S, b::S) = …。')}</p>
+                          <p>{T('函数里有赋值、if / elseif / else、while 和 return，最后一句的值就是返回值。值有整数、浮点数、字符串、true、false、nothing 和结构体；式子有 + - * / %、比较、&& || !、c ? a : b、x.字段，还有 println、string、typeof、isa、div、abs、sqrt 和 Float64。函数里不能用外面的变量。')}</p>
+                          <p>{T('最多 {#0} 个类型、{#1} 个方法，一个函数最多 {#2} 个参数、{#3} 个变量；最多执行 {#4} 步，最多套 {#5} 层调用。', JL_LIMITS.types, JL_LIMITS.methods, JL_LIMITS.params, JL_LIMITS.variables, JL_LIMITS.steps, JL_LIMITS.calls)}</p>
+                        </details>
                       ) : inputKind === 'ignition' ? (
                         <details className="language-help">
                           <summary>{T('可以写哪些 JavaScript？')}</summary>
@@ -1968,7 +1995,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'ignition' ? (
+                        {inputKind === 'dispatch' ? (
+                          dispatchResult?.ok && <DispatchView key={source} analysis={dispatchResult.analysis} step={currentStep} />
+                        ) : inputKind === 'ignition' ? (
                           ignitionResult?.ok && <IgnitionView key={source} analysis={ignitionResult.analysis} step={currentStep} />
                         ) : inputKind === 'lazy' ? (
                           lazyResult?.ok && <LazyView key={source} analysis={lazyResult.analysis} step={currentStep} />
@@ -2719,6 +2748,11 @@ export default function App() {
                   <a href={V8_MAGLEV_REFERENCE} target="_blank" rel="noreferrer">V8 · Maglev ↗</a>
                   <a href={V8_BYTECODES_SOURCE} target="_blank" rel="noreferrer">V8 · bytecodes.h ↗</a>
                   <a href={V8_OPTIMIZER_SOURCE} target="_blank" rel="noreferrer">V8 · bytecode-register-optimizer.cc ↗</a>
+                  <p>{T('第 66 个实验于 2026-12-24 编写，来自第 22 讲关于函数分派的部分：单一分派、多重分派和同名函数的多个方法。另核对 Julia 手册的 Methods 一章、开发者文档的 Functions 一章，以及 Julia 1.13.5 的源码 gf.c 和 subtype.c，并用官方的 Julia 1.13.5 逐段对照输出。另外四种规则、它们的对照和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={JULIA_METHODS_REFERENCE} target="_blank" rel="noreferrer">Julia · Methods ↗</a>
+                  <a href={JULIA_FUNCTIONS_REFERENCE} target="_blank" rel="noreferrer">Julia · Functions (devdocs) ↗</a>
+                  <a href={JULIA_DISPATCH_SOURCE} target="_blank" rel="noreferrer">Julia · gf.c ↗</a>
+                  <a href={JULIA_SUBTYPE_SOURCE} target="_blank" rel="noreferrer">Julia · subtype.c ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2988,6 +3022,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'dispatch'
+                              ? T('重载 / 单一分派 / 多重分派 / 最具体的方法 / 分派缓存')
                               : item.id === 'ignition'
                               ? T('累加器 / 栈帧里的寄存器 / 等价集 / 反馈向量 / 基线编译器')
                               : item.id === 'lazy'
@@ -3207,7 +3243,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3456,6 +3492,15 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'dispatch' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 22 讲，这一页讲其中的函数分派：静态分派和动态分派、单一分派和多重分派、foo 的两个方法、+ 的一百多个方法，以及新加一种数据类型时的做法。同一天核对的是 Julia 手册的 Methods 一章、开发者文档的 Functions 一章，以及 Julia 1.13.5 的源码 gf.c 和 subtype.c。用来对照的是官方的 Julia 1.13.5。另外四种规则、它们的对照和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={JULIA_METHODS_REFERENCE} target="_blank" rel="noreferrer">Julia · Methods ↗</a>
+            <a href={JULIA_FUNCTIONS_REFERENCE} target="_blank" rel="noreferrer">Julia · Functions (devdocs) ↗</a>
+            <a href={JULIA_DISPATCH_SOURCE} target="_blank" rel="noreferrer">Julia · gf.c ↗</a>
+            <a href={JULIA_SUBTYPE_SOURCE} target="_blank" rel="noreferrer">Julia · subtype.c ↗</a>
           </>
         )}
         {lesson.id === 'ignition' && (

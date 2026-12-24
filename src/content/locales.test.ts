@@ -123,6 +123,7 @@ async function labs() {
     shapes: (await import('../compiler/shapes')).analyzeShapes,
     lazy: (await import('../compiler/lazy')).analyzeLazy,
     ignition: (await import('../compiler/ignition')).analyzeIgnition,
+    dispatch: (await import('../compiler/dispatch')).analyzeDispatch,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -187,6 +188,7 @@ async function labs() {
     ['shapes', (await import('./shapes')).shapesPresets, own.shapes],
     ['lazy', (await import('./lazy')).lazyPresets, own.lazy],
     ['ignition', (await import('./ignition')).ignitionPresets, own.ignition],
+    ['dispatch', (await import('./dispatch')).dispatchPresets, own.dispatch],
   ];
   return lists;
 }
@@ -249,6 +251,7 @@ const CONTENT = {
   shapes: () => import('./shapes'),
   lazy: () => import('./lazy'),
   ignition: () => import('./ignition'),
+  dispatch: () => import('./dispatch'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

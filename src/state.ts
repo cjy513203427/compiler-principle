@@ -60,6 +60,7 @@ import { macroPresets } from './content/macro';
 import { shapesPresets } from './content/shapes';
 import { lazyPresets } from './content/lazy';
 import { ignitionPresets } from './content/ignition';
+import { dispatchPresets } from './content/dispatch';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -154,6 +155,8 @@ export function readUrl(search: string) {
         ? lazyPresets[0].code
         : route === 'ignition'
         ? ignitionPresets[0].code
+        : route === 'dispatch'
+        ? dispatchPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

@@ -52,6 +52,7 @@ import { macroPresets } from './content/macro';
 import { shapesPresets } from './content/shapes';
 import { lazyPresets } from './content/lazy';
 import { ignitionPresets } from './content/ignition';
+import { dispatchPresets } from './content/dispatch';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -549,4 +550,14 @@ it('opens the accumulator bytecode lab with its preset and a bounded program', (
   expect(readUrl('?lab=ignition&code=' + 'a'.repeat(2001)).source).toBe(ignitionPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { ignition: '累加器字节码' }, completed: ['ignition'] }))
     .toEqual({ version: 1, notes: { ignition: '累加器字节码' }, completed: ['ignition'] });
+});
+
+it('opens the multiple dispatch lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=dispatch')).toMatchObject({ route: 'dispatch', source: dispatchPresets[0].code });
+  for (const preset of dispatchPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'dispatch', dispatchPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'dispatch', source: dispatchPresets[2].code, step: 3 });
+  expect(readUrl('?lab=dispatch&code=' + 'a'.repeat(2001)).source).toBe(dispatchPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { dispatch: '多重分派' }, completed: ['dispatch'] }))
+    .toEqual({ version: 1, notes: { dispatch: '多重分派' }, completed: ['dispatch'] });
 });

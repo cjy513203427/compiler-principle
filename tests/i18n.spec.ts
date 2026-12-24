@@ -67,6 +67,7 @@ const LABS = [
   'shapes',
   'lazy',
   'ignition',
+  'dispatch',
 ];
 const NAMES = {
   en: {

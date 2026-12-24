@@ -475,4 +475,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'ignition', step: 6, term: T('等价集'), english: 'Equivalence set', definition: T('Ignition 生成字节码时记下的、此刻存着同一个值的一组寄存器；要用其中一个，就挑一个真正写过这个值的。') },
   { lab: 'ignition', step: 7, term: T('反馈向量'), english: 'Feedback vector', definition: T('V8 给每个函数配的一张表，解释执行时在里面记下每一处运算和调用碰到过什么，优化编译器照着它编译。') },
   { lab: 'ignition', step: 8, term: T('基线编译器'), english: 'Baseline compiler', definition: T('不做优化、编译得很快的编译器，例如 V8 的 Sparkplug：每条字节码换成一小段固定的机器码。') },
+  { lab: 'dispatch', step: 1, term: T('函数的方法'), english: 'Method', definition: T('Julia 里同一个函数的一份定义，写明各个参数接受什么类型；一个函数可以有许多方法。') },
+  { lab: 'dispatch', step: 2, term: T('抽象类型'), english: 'Abstract type', definition: T('只用来给别的类型归类的类型，没有哪个值直接属于它；Julia 里只有它可以有下级。') },
+  { lab: 'dispatch', step: 3, term: T('重载'), english: 'Overloading', definition: T('几个函数同名、参数类型不同，编译器在编译时按声明的类型选好用哪一个。') },
+  { lab: 'dispatch', step: 4, term: T('单一分派'), english: 'Single dispatch', definition: T('运行时只看一个参数的实际类型来选方法，通常是点号前面的那个对象。') },
+  { lab: 'dispatch', step: 5, term: T('多重分派'), english: 'Multiple dispatch', definition: T('运行时看所有实参的实际类型来选方法。') },
+  { lab: 'dispatch', step: 6, term: T('最具体的方法'), english: 'Most specific method', definition: T('合适的方法里，每个参数都不比别的方法宽的那一个；没有这样的方法，调用就有歧义。') },
+  { lab: 'dispatch', step: 7, term: T('表达式问题'), english: 'Expression problem', definition: T('怎样既能加新的数据类型，又能加新的运算，而且都不用改动已有的代码。') },
+  { lab: 'dispatch', step: 8, term: T('分派缓存'), english: 'Dispatch cache', definition: T('记下每种实参类型选中了哪个方法，下次直接用；加了新方法以后，受影响的记录要作废。') },
 ];

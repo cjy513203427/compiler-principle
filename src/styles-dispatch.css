@@ -1,0 +1,40 @@
+/* Lab 66 reuses the cards of lab 25 and the compare table of lab 52. */
+.jd-status { background: #eaf1fb; border-color: #b9cfee; }
+.jd-status span { color: #24508a; }
+.jd-tree, .jd-tree ul { list-style: none; margin: 0; padding: 0; }
+.jd-tree ul { margin: 4px 0 0 10px; padding-left: 14px; border-left: 2px solid #c9d6ea; }
+.jd-tree li { margin-top: 6px; }
+.jd-tree small { margin-left: 8px; color: #4d535c; }
+.jd-type { display: inline-block; padding: 1px 8px; border: 1px solid #8fa9cf; border-radius: 5px; background: #fff; font: 600 13px/1.7 var(--mono); }
+.jd-abstract { border-style: dashed; color: #4d535c; }
+.jd-own { background: #e6f3ea; border-color: #6fae84; color: #14532b; }
+.jd-methods td, .jd-call td, .jd-places td { white-space: normal; vertical-align: top; }
+.jd-methods td:nth-child(2) { min-width: 14em; }
+.jd-methods code, .jd-call code, .jd-places code { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
+.jd-methods .jd-tied { color: #8f2d2d; font-weight: 700; }
+.jd-call th code { display: block; }
+.jd-call th small { font-weight: 400; }
+.jd-call td:first-child { min-width: 12em; }
+.jd-call td:nth-child(n + 2) { min-width: 8em; }
+.jd-call td small { display: block; margin-top: 2px; color: #4d535c; }
+.jd-call .jd-chosen small { color: #14532b; font-weight: 700; }
+.jd-call .jd-tie small { color: #8f2d2d; font-weight: 700; }
+.jd-call .jd-fit > span { color: #1f6b3b; font-weight: 700; }
+.jd-call .jd-unfit > span { color: #8f2d2d; font-weight: 700; }
+.jd-call .jd-chosen td { background: #e6f3ea; }
+.jd-call .jd-chosen td:first-child { box-shadow: inset 4px 0 0 #2f8a4e; }
+.jd-call .jd-tie td { background: #fbe9e6; }
+.jd-places td:nth-child(2) { min-width: 9em; }
+.jd-places td:last-child { min-width: 13em; }
+.jd-ran { display: block; }
+.jd-code .code-row > span { min-width: 2.4em; flex-shrink: 0; }
+.jd-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jd-code mark { background: #24508a; color: #eef5ff; padding: 2px 0; border-radius: 3px; }
+@media (max-width: 600px) {
+  .jd-call th, .jd-call td, .jd-methods th, .jd-methods td, .jd-places th, .jd-places td { padding-left: 6px; padding-right: 6px; }
+  .jd-call td:first-child, .jd-methods td:nth-child(2) { min-width: 9em; }
+  .jd-call td:nth-child(n + 2) { min-width: 6.5em; }
+  .jd-places td:nth-child(2) { min-width: 6em; }
+  .jd-places td:last-child { min-width: 9em; }
+  .jd-call code, .jd-methods code, .jd-places code { font-size: 11px; }
+}
