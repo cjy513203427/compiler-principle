@@ -50,15 +50,20 @@ export function perfectHash(words: string[]): LzHash {
   const keys = words.map((word) => ({ word, letters: [`1${word[0]}`, `2${word[1]}`] }));
   const count = (letter: string) => keys.filter(({ letters }) => letters.includes(letter)).length;
   const letters = [...new Set(keys.flatMap((key) => key.letters))].sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1));
+  // The words that get their cell when a letter is settled: both their letters are known then, and not before.
+  const placed = letters.map((letter, index) => keys.filter((key) => key.letters.includes(letter) && key.letters.every((item) => letters.indexOf(item) <= index)));
   const values = new Map<string, number>();
+  const taken = new Set<number>();
   const settle = (index: number, limit: number): boolean => {
     if (index === letters.length) return true;
     const letter = letters[index];
     for (let value = 0; value <= limit; value++) {
       values.set(letter, value);
-      const sums = keys.filter((key) => key.letters.every((item) => values.has(item)))
-        .map((key) => key.word.length + key.letters.reduce((sum, item) => sum + values.get(item)!, 0));
-      if (new Set(sums).size === sums.length && sums.every((sum) => sum <= limit) && settle(index + 1, limit)) return true;
+      const cells = placed[index].map((key) => key.word.length + key.letters.reduce((sum, item) => sum + values.get(item)!, 0));
+      if (new Set(cells).size < cells.length || cells.some((cell) => cell > limit || taken.has(cell))) continue;
+      for (const cell of cells) taken.add(cell);
+      if (settle(index + 1, limit)) return true;
+      for (const cell of cells) taken.delete(cell);
     }
     values.delete(letter);
     return false;
@@ -70,7 +75,9 @@ export function perfectHash(words: string[]): LzHash {
   for (const word of words) cells[word.length + first[word[0]] + second[word[1]]] = word;
   return { first, second, cells: Array.from(cells) };
 }
-export const LZ_HASH = perfectHash(JS_KEYWORDS);
+let found: LzHash | undefined;
+/** The hash for the keywords. The search takes a moment, so it waits until lab 64 needs it: every page loads this module. */
+export const lzHash = (): LzHash => (found ??= perfectHash(JS_KEYWORDS));
 
 /** How the scanner decides whether a name is a keyword. */
 export interface LzWord {
@@ -90,9 +97,10 @@ export function lzWord(text: string, count = 1): LzWord {
   const odd = [...text].find((char) => !LZ_CHARS[char.charCodeAt(0)].keyword);
   if (odd || text.length < 2) return { text, count, odd, keyword, listed };
   // A letter that starts no keyword has no value; any will do, since the word is compared afterwards.
-  const sum = { length: text.length, first: LZ_HASH.first[text[0]] ?? 0, second: LZ_HASH.second[text[1]] ?? 0 };
+  const hash = lzHash();
+  const sum = { length: text.length, first: hash.first[text[0]] ?? 0, second: hash.second[text[1]] ?? 0 };
   const cell = sum.length + sum.first + sum.second;
-  return { text, count, sum: { ...sum, cell }, candidate: LZ_HASH.cells[cell], keyword, listed };
+  return { text, count, sum: { ...sum, cell }, candidate: hash.cells[cell], keyword, listed };
 }
 /** The decision itself: at most one comparison, and only if the lengths agree. */
 export const lzIsKeyword = ({ text, candidate }: LzWord) => candidate !== undefined && candidate.length === text.length && candidate === text;

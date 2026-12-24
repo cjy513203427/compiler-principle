@@ -3,7 +3,7 @@ import { lazyLesson, lazyPresets } from '../content/lazy';
 import { JS_KEYWORDS, LZ_LIMITS } from './lazylang';
 import { randomLazyProgram } from './lazy.random';
 import {
-  analyzeLazy, LZ_CHARS, LZ_HASH, lzComparisons, lzIsKeyword, lzLineReads, lzPieces, lzVerdict, lzWord, type LzAnalysis, type LzVersionId,
+  analyzeLazy, LZ_CHARS, lzComparisons, lzHash, lzIsKeyword, lzLineReads, lzPieces, lzVerdict, lzWord, type LzAnalysis, type LzVersionId,
 } from './lazy';
 import v8 from './lazy.v8.json';
 
@@ -37,8 +37,9 @@ describe('scanning', () => {
   it('gives every keyword a cell of its own', () => {
     expect(JS_KEYWORDS).toHaveLength(51);
     expect(new Set(JS_KEYWORDS).size).toBe(51);
-    expect(LZ_HASH.cells.filter(Boolean).sort()).toEqual([...JS_KEYWORDS].sort());
-    expect(LZ_HASH.cells.length).toBeLessThanOrEqual(128);
+    expect(lzHash().cells.filter(Boolean).sort()).toEqual([...JS_KEYWORDS].sort());
+    expect(lzHash().cells.length).toBeLessThanOrEqual(128);
+    expect(lzHash()).toBe(lzHash());
   });
 
   it('finds exactly the keywords with at most one comparison', () => {

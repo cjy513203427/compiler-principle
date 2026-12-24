@@ -82,8 +82,9 @@ test('readable font sizes hold at narrow widths and new notes coexist with old n
 test('home computes the example and all labs render with no external requests', async ({
   page,
 }) => {
-  // Visits every lab in one test; the budget grows with the number of labs.
-  test.setTimeout(10_000 + lessons.length * 4_000);
+  // Visits every lab in one test; the budget grows with the number of labs. Opening one takes about half a second, so
+  // a run that needs more than this means that some module does too much work while the page loads.
+  test.setTimeout(10_000 + lessons.length * 2_500);
   const failures: string[] = [];
   const external: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
