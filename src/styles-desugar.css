@@ -1,0 +1,25 @@
+/* Lab 61 reuses the cards of lab 25, the compare table of lab 52 and the marked source of lab 60. */
+.su-status { background: #f8f1e4; border-color: #dfcba4; }
+.su-status span { color: #6b4a12; }
+.su-made .va-marked { background: #4a3d22; }
+.su-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr)); gap: 12px; }
+.su-pair h4 { margin: 0 0 4px; font-size: 13px; color: #6b4a12; }
+.su-pair pre { margin: 0; padding: 10px 12px; border: 1px solid #dfcba4; border-radius: 6px; background: #fdfaf3; }
+.su-view .su-pair pre, .su-view .su-versions pre, .su-view .su-small pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.su-versions pre, .su-small pre { margin: 0; }
+.su-versions th[scope='row'] { text-align: left; white-space: normal; min-width: 8em; }
+.su-versions th[scope='row'] div + div { margin-top: 4px; }
+.su-versions td { min-width: 14em; white-space: normal; }
+.su-temps td, .su-small td { white-space: normal; }
+.su-temps td:last-child { min-width: 11em; }
+.su-temps td:nth-child(2) { white-space: nowrap; }
+.su-temps td:nth-child(2) code { overflow-wrap: normal; word-break: normal; }
+.su-small td:nth-child(2) { min-width: 6em; }
+.su-small td:nth-child(3), .su-small td:nth-child(4) { min-width: 11em; }
+.su-code { max-height: 460px; overflow: auto; }
+.su-code td:nth-child(2) { white-space: normal; min-width: 14em; overflow-wrap: anywhere; }
+.su-code td:last-child { white-space: normal; min-width: 14em; }
+.su-code thead th { position: sticky; top: 0; background: white; }
+.su-slots code { display: inline-block; margin: 0 6px 4px 0; padding: 1px 6px; border: 1px solid #c9c9c9; border-radius: 4px; background: #f7f7f7; }
+.su-slots .su-own { border-color: #dfcba4; background: #fbf3e1; }
+.su-code th { min-width: 3.2em; }

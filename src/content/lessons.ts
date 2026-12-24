@@ -51,6 +51,7 @@ import { memssaLesson } from './memssa';
 import { coroutineLesson } from './coroutine';
 import { genericsLesson } from './generics';
 import { varianceLesson } from './variance';
+import { desugarLesson } from './desugar';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -94,6 +95,11 @@ export const chapters = [
     number: '08',
     title: T('代码生成：如何实现机器相关的优化？'),
     file: '08 代码生成：如何实现机器相关的优化？.md',
+  },
+  {
+    number: '12',
+    title: T('Java编译器（四）：去除语法糖和生成字节码'),
+    file: '12 Java编译器（四）：去除语法糖和生成字节码.md',
   },
   {
     number: '15',
@@ -1030,6 +1036,7 @@ export const lessons: Lesson[] = [
   coroutineLesson,
   genericsLesson,
   varianceLesson,
+  desugarLesson,
 ];
 export const flowPresets = [
   {

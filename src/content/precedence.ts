@@ -13,7 +13,7 @@ export const precedenceLesson: Lesson = {
   id: 'precedence', number: '57', title: T('运算符优先级解析'), english: 'Operator-precedence parsing',
   question: T('C 的运算符有十几级，解析表达式真的要写十几个函数吗？'),
   intro: T('实验 02 把优先级写进文法，加减一层、乘除一层，一层一个函数。级数一多，这样写又长又慢，所以 javac、Go、Clang、GCC 解析表达式都不这样做：优先级放在一张表里，一个函数或者两个栈就够了。这一页让你自己写运算符表，再用同一张表驱动四种做法：一级一个函数、绑定力、两个栈，以及带优先级声明的 SLR(1) 表，外加一种故意写错的。每棵树都按优先级和结合性的定义单独核对。'),
-  chapter: '03', minutes: 30, icon: '≻', color: 'violet',
+  chapter: '03', minutes: 30, icon: '≻', color: 'purple',
   walkthrough: [
     { title: T('同一串 Token，好几种读法'),
       body: T('1 + 2 * 3 - 4 有 5 种加括号的办法，每一种都是一棵不同的语法树。选哪一棵，由两条约定决定。优先级（Precedence）：不同级的运算符抢同一个运算数，紧的那个拿走，所以 2 归 *。结合性（Associativity）：同级的运算符抢同一个运算数，左结合的归左边，右结合的归右边。输入框里的表一行写一级，越往下越紧，left 是左结合，right 是右结合。按默认的表，5 种读法里只有 1 种符合。'),

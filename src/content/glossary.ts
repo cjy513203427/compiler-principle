@@ -439,4 +439,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'variance', step: 4, term: T('型变'), english: 'Variance', definition: T('类型实参换成子类型或父类型以后，整个类型往哪个方向变：协变、逆变或者不变。') },
   { lab: 'variance', step: 6, term: T('型变推断'), english: 'Variance inference', definition: T('编译器看类型参数出现在哪些位置，自己算出它是协变、逆变还是不变。') },
   { lab: 'variance', step: 7, term: T('写入核对'), english: 'Store check', definition: T('往协变的数组或列表里放东西时，运行时先看它真正装的是什么类型，放不进去就报错。') },
+  { lab: 'desugar', step: 1, term: T('语法糖'), english: 'Syntactic sugar', definition: T('只为了写起来方便的语法，用别的更基本的语法也能做到同样的事。') },
+  { lab: 'desugar', step: 2, term: T('去除语法糖'), english: 'Desugaring', definition: T('编译器把语法树里方便的写法换成一组基本的写法，意思不变。') },
+  { lab: 'desugar', step: 2, term: T('代码降低'), english: 'Lowering', definition: T('把程序改写成离机器更近的样子；去除语法糖是其中一种。') },
+  { lab: 'desugar', step: 4, term: T('名字卫生'), english: 'Hygiene', definition: T('改写时保证编译器加的名字和程序员的名字互不相干，谁也不会指到对方的变量上。') },
+  { lab: 'desugar', step: 5, term: T('拆箱'), english: 'Unboxing', definition: T('从对象里把数取出来，Java 里是调用 intValue()；对象是 null 时会出错。') },
+  { lab: 'desugar', step: 6, term: T('断言'), english: 'Assertion', definition: T('写明走到这里时一定成立的条件，不成立就停下；Java 运行时可以选择要不要检查。') },
 ];

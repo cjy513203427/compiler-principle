@@ -29,6 +29,7 @@ import { analyzePrecedence } from '../compiler/precedence';
 import { analyzeCoroutines } from '../compiler/coroutine';
 import { analyzeGenerics } from '../compiler/generics';
 import { analyzeVariance } from '../compiler/variance';
+import { analyzeSugar } from '../compiler/desugar';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -64,6 +65,7 @@ import { precedencePresets } from './precedence';
 import { coroutinePresets } from './coroutine';
 import { genericsPresets } from './generics';
 import { variancePresets } from './variance';
+import { desugarPresets } from './desugar';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -155,6 +157,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['coroutine', coroutinePresets, analyzeCoroutines],
   ['generics', genericsPresets, analyzeGenerics],
   ['variance', variancePresets, analyzeVariance],
+  ['desugar', desugarPresets, analyzeSugar],
 ];
 
 /**
@@ -250,6 +253,7 @@ const panelFiles: Record<string, string> = {
   'CoroutineView.tsx': 'coroutine',
   'GenericsView.tsx': 'generics',
   'VarianceView.tsx': 'variance',
+  'DesugarView.tsx': 'desugar',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -340,6 +344,7 @@ describe('glossary', () => {
     'grammar 结合性': 'the pitfall spells it out in the same sentence; 左结合 is known from lab 02',
     'lr 结合性': 'the hint on conflicts names the remedy and points to lab 57',
     'lalr 结合性': 'the note on ambiguous grammars names the same remedy and points to lab 57',
+    'generics 拆箱': 'the opposite of 装箱, named and explained in the same line; lab 61 shows where the compiler adds it',
     'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense

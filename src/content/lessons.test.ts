@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compile } from '../compiler';
 import { instructionText } from '../compiler/ir';
 import { bytecodeText } from '../compiler/vm';
-import { defaultOptions, lessons, presets } from './lessons';
+import { chapters, chapterUrl, defaultOptions, lessons, presets } from './lessons';
 
 describe('lesson readings', () => {
   it('give every lab a step-by-step walkthrough before the summary', () => {
@@ -12,6 +13,15 @@ describe('lesson readings', () => {
       // Titles double as React keys on the reading page.
       expect(new Set(titles).size, lesson.id).toBe(titles.length);
       for (const step of lesson.walkthrough!) expect(step.body.trim(), `${lesson.id}: ${step.title}`).not.toBe('');
+    }
+  });
+
+  it('name a lecture of the book that the notes page can link to, and a colour that exists', () => {
+    const styles = readFileSync('src/styles.css', 'utf8');
+    for (const lesson of lessons) {
+      expect(chapters.some((item) => item.number === lesson.chapter), lesson.id).toBe(true);
+      expect(decodeURIComponent(chapterUrl(lesson.chapter)), lesson.id).toMatch(new RegExp(`/${lesson.chapter} [^/]+\\.md$`));
+      expect(styles, lesson.id).toContain(`\n.${lesson.color} {`);
     }
   });
 

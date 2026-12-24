@@ -10,7 +10,7 @@ export const recoveryLesson: Lesson = {
   id: 'recovery', number: '54', title: T('语法错误恢复'), english: 'Syntax error recovery',
   question: T('解析器碰到第一个错误以后，怎样接着检查后面的输入？'),
   intro: T('实验 11 和 12 的解析器碰到第一个错误就停下，后面的输入一眼都不看。编译器要一次报出尽量多的真错误，就得在报错以后想办法接着解析。这一页用同一套文法和同一段输入比较五种做法：首错即停；LL(1) 的恐慌模式，按 FOLLOW 集合跳过 Token；先试着删掉或补上一个 Token、再按栈里还要认的东西同步；LR 里 yacc 和 Bison 用的 error 记号；还有一个故意做错、把恢复时碰到的错误也全报出来的版本。每种做法都真的解析一遍，对照报了几条错、跳过和补上了哪些 Token。'),
-  chapter: '03', minutes: 30, icon: '⚠', color: 'violet',
+  chapter: '03', minutes: 30, icon: '⚠', color: 'purple',
   walkthrough: [
     { title: T('只报第一处错误不够用'),
       body: T('实验 11 的表驱动解析碰到查不到的格子就停下。“首错即停 · 两处错误”里，a = 1 + ; 少了一个运算数，print ( a * 2 ; 少了右括号；解析在第 5 个 Token ; 停下，后面 10 个 Token 都没有检查，第二处错误要改完第一处、重新编译才看得到。Bison 的手册说，碰到语法错误就结束程序通常不能接受，编译器应当恢复到足以把后面的输入也解析一遍、检查其中的错误。报错以后想办法接着解析，叫错误恢复（Error recovery）。'),

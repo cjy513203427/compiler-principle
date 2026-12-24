@@ -15,7 +15,7 @@ export const genericsLesson: Lesson = {
   id: 'generics', number: '59', title: T('泛型的实现'), english: 'How generics are compiled',
   question: T('同一个函数要处理大小不同的类型，编译器该生成几份代码？'),
   intro: T('larger<T> 只写了一遍，却既能比较两个整数，也能比较两个结构体。机器代码不认识 T：搬一个值，要知道它占几格；比较大小，要知道调用哪个函数。这一页把同一段程序用五种做法编译并真实执行：每种类型一份，布局相同的合用一份，只编译一份再传字典，一律换成引用，最后还有一种故意写错的，看不管大小会怎样。'),
-  chapter: '37', minutes: 35, icon: '⧉', color: 'violet',
+  chapter: '37', minutes: 35, icon: '⧉', color: 'purple',
   walkthrough: [
     { title: T('写一遍，用在许多类型上'),
       body: T('挑出两个值里较大的一个，整数要写一个函数，Point 又要写一个，除了类型，代码一模一样。泛型（Generics）让这段代码只写一遍：T 是类型参数（Type parameter），代表一个调用时才定下来的类型。调用时不用写 T 是什么，编译器拿实参的类型去对形参的类型，就能得出来，和实验 42 解类型方程是一个道理。得出来的类型叫类型实参（Type argument）。'),

@@ -55,6 +55,7 @@ import { precedencePresets } from './content/precedence';
 import { coroutinePresets } from './content/coroutine';
 import { genericsPresets } from './content/generics';
 import { variancePresets } from './content/variance';
+import { desugarPresets } from './content/desugar';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -139,6 +140,8 @@ export function readUrl(search: string) {
         ? genericsPresets[0].code
         : route === 'variance'
         ? variancePresets[0].code
+        : route === 'desugar'
+        ? desugarPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

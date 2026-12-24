@@ -200,6 +200,20 @@ import {
   variancePresets,
 } from './content/variance';
 import { VarianceView } from './components/VarianceView';
+import { analyzeSugar } from './compiler/desugar';
+import { SU_LIMITS } from './compiler/sugarlang';
+import {
+  desugarPresets,
+  JAVAC_GEN_REFERENCE,
+  JAVAC_ITEMS_REFERENCE,
+  JAVAC_LOWER_REFERENCE,
+  JAVAC_STATES_REFERENCE,
+  JAVAC_TWICE_REFERENCE,
+  ROSLYN_COMPOUND_REFERENCE,
+  ROSLYN_FOREACH_REFERENCE,
+  RUST_LOWERING_REFERENCE,
+} from './content/desugar';
+import { DesugarView } from './components/DesugarView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -310,13 +324,14 @@ const stageNames: Record<Stage, string> = {
   coroutine: T('协程与状态机'),
   generics: T('泛型的实现'),
   variance: T('子类型与型变'),
+  desugar: T('去除语法糖'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -452,6 +467,11 @@ const inputCopy = {
     title: T('带子类型的程序'), format: T('class / extends / List<out T> / fn(A): B'), custom: T('自定义子类型程序'), file: 'variance.c',
     field: T('子类型程序代码'), run: T('用五种规则检查'), dirty: T('程序已修改。用五种规则检查后更新右侧结果。'),
     presets: variancePresets,
+  },
+  desugar: {
+    title: T('带语法糖的程序'), format: T('for (int x : a) / += / ++ / Integer / int... / assert'), custom: T('自定义带语法糖的程序'), file: 'Sugar.java',
+    field: T('带语法糖的程序代码'), run: T('改写并生成字节码'), dirty: T('程序已修改。改写并生成字节码后更新右侧结果。'),
+    presets: desugarPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -741,7 +761,11 @@ export default function App() {
     () => (inputKind === 'variance' ? analyzeVariance(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult;
+  const sugarResult = useMemo(
+    () => (inputKind === 'desugar' ? analyzeSugar(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -792,6 +816,7 @@ export default function App() {
     coroutine: { source: coroutinePresets[0].code, draft: coroutinePresets[0].code },
     generics: { source: genericsPresets[0].code, draft: genericsPresets[0].code },
     variance: { source: variancePresets[0].code, draft: variancePresets[0].code },
+    desugar: { source: desugarPresets[0].code, draft: desugarPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1617,6 +1642,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'desugar' ? (
+                        <details className="language-help">
+                          <summary>{T('带语法糖的程序怎么写？')}</summary>
+                          <p>{T('写法是 Java 的一小部分。类型有 int、boolean、Integer、int[]、Integer[] 和 List<Integer>；变量声明时要写初值，可以加 final。数组写成 {1, 2, 3}、new int[]{1, 2, 3} 或者 new int[4]，长度是 a.length；列表写成 List.of(1, 2, 3)，用 list.get(0) 和 list.size() 读。')}</p>
+                          <p>{T('可以用的语法糖：for (int x : a)、+= -= *= /= %=、写在前面或后面的 ++ 和 --、最后一个形参写成 int... xs、int 和 Integer 互相代替、assert 条件;。还有 if / else、while、普通的 for、break、continue、return、&& || ! 和 ? :。')}</p>
+                          <p>{T('函数写在最外层，例如 int sum(int... xs) { … }；写在函数外面的语句是主程序。print(x) 输出一个数或者一个真假。Integer 和 null 用 == 比较时看是不是同一个对象。执行不到的语句和 Java 一样算错误。')}</p>
+                          <p>{T('最多 {#0} 个函数；每个函数最多 {#1} 个形参、{#2} 个变量；一次最多直接写 {#3} 个元素或实参，一个数组最多 {#4} 格。', SU_LIMITS.functions, SU_LIMITS.params, SU_LIMITS.locals, SU_LIMITS.items, SU_LIMITS.cells)}</p>
+                        </details>
                       ) : inputKind === 'variance' ? (
                         <details className="language-help">
                           <summary>{T('子类型程序怎么写？')}</summary>
@@ -1821,7 +1854,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'variance' ? (
+                        {inputKind === 'desugar' ? (
+                          sugarResult?.ok && <DesugarView key={source} analysis={sugarResult.analysis} step={currentStep} />
+                        ) : inputKind === 'variance' ? (
                           varianceResult?.ok && <VarianceView key={source} analysis={varianceResult.analysis} step={currentStep} />
                         ) : inputKind === 'generics' ? (
                           genericsResult?.ok && <GenericsView key={source} analysis={genericsResult.analysis} step={currentStep} />
@@ -2529,6 +2564,15 @@ export default function App() {
                   <a href={DART_SPEC_REFERENCE} target="_blank" rel="noreferrer">Dart · dartLangSpec.tex ↗</a>
                   <a href={TYPESCRIPT_COMPAT_REFERENCE} target="_blank" rel="noreferrer">TypeScript · Type Compatibility.md ↗</a>
                   <a href={JULIA_TYPES_REFERENCE} target="_blank" rel="noreferrer">Julia · types.md ↗</a>
+                  <p>{T('第 61 个实验于 2026-12-24 编写，来自同一天单页读取的原书第 12 讲：去除语法糖的四个阶段，foreach 循环怎样改写，字节码怎样从语法树生成，常数的大小怎样影响指令，以及 Java 编译器顺手做的几种优化。另核对源码：OpenJDK 的 Lower.java（遍历数组、遍历列表、装箱后的复合赋值和加一、断言怎样改写，哪些部分要先存进临时变量）、Gen.java 与 Items.java（一边走树一边写字节码，常数按大小挑指令，跳转先记下来等位置定了再填）、CompileStates.java（各阶段的次序）、缺陷 JDK-8204322、Rust 的 rustc_ast_lowering/expr.rs（for 改写成 loop 加 match），以及 C# 编译器的 LocalRewriter_ForEachStatement.cs 与 LocalRewriter_CompoundAssignmentOperator.cs。程序格式与 (let … in …) 的显示方式是本页的约定。')}</p>
+                  <a href={JAVAC_LOWER_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Lower.java ↗</a>
+                  <a href={JAVAC_GEN_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Gen.java ↗</a>
+                  <a href={JAVAC_ITEMS_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Items.java ↗</a>
+                  <a href={JAVAC_STATES_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · CompileStates.java ↗</a>
+                  <a href={JAVAC_TWICE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · JDK-8204322 ↗</a>
+                  <a href={RUST_LOWERING_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_ast_lowering/expr.rs ↗</a>
+                  <a href={ROSLYN_FOREACH_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_ForEachStatement.cs ↗</a>
+                  <a href={ROSLYN_COMPOUND_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_CompoundAssignmentOperator.cs ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2798,6 +2842,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'desugar'
+                              ? T('foreach / 复合赋值 / 装箱与拆箱 / 断言 / 字节码')
                               : item.id === 'variance'
                               ? T('子类型 / 不变 / 协变 / 逆变 / 写入核对')
                               : item.id === 'generics'
@@ -3007,7 +3053,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3256,6 +3302,19 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'desugar' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 12 讲（去除语法糖的四个阶段、foreach 循环怎样改写、从语法树生成字节码、常数的大小怎样影响指令，以及 Java 编译器顺手做的几种优化）。同一天核对的源码：OpenJDK 的 Lower.java（遍历数组、遍历列表、装箱后的复合赋值和加一、断言怎样改写，哪些部分要先存进临时变量）、Gen.java 与 Items.java（一边走树一边写字节码，常数按大小挑指令，跳转先记下来等位置定了再填）、CompileStates.java（各阶段的次序）、缺陷 JDK-8204322、Rust 的 rustc_ast_lowering/expr.rs（for 改写成 loop 加 match），以及 C# 编译器的 LocalRewriter_ForEachStatement.cs 与 LocalRewriter_CompoundAssignmentOperator.cs。程序格式与 (let … in …) 的显示方式是本页的约定。')}</small>
+            <a href={JAVAC_LOWER_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Lower.java ↗</a>
+            <a href={JAVAC_GEN_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Gen.java ↗</a>
+            <a href={JAVAC_ITEMS_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Items.java ↗</a>
+            <a href={JAVAC_STATES_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · CompileStates.java ↗</a>
+            <a href={JAVAC_TWICE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · JDK-8204322 ↗</a>
+            <a href={RUST_LOWERING_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_ast_lowering/expr.rs ↗</a>
+            <a href={ROSLYN_FOREACH_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_ForEachStatement.cs ↗</a>
+            <a href={ROSLYN_COMPOUND_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_CompoundAssignmentOperator.cs ↗</a>
           </>
         )}
         {lesson.id === 'variance' && (

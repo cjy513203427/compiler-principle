@@ -1,0 +1,34 @@
+{
+ "de-assert": {
+  "check": "0: iload_0 | 1: invokestatic print:(I)V | 4: iload_0 | 5: ifle 12 | 8: iconst_1 | 9: goto 13 | 12: iconst_0 | 13: ireturn",
+  "run": "0: iconst_5 | 1: istore_0 | 2: bipush 32 | 4: invokestatic print:(I)V | 7: getstatic $assertionsDisabled:Z | 10: ifne 33 | 13: iload_0 | 14: iconst_3 | 15: if_icmple 25 | 18: iload_0 | 19: invokestatic check:(I)Z | 22: ifne 33 | 25: new java/lang/AssertionError | 28: dup | 29: invokespecial java/lang/AssertionError.\"<init>\":()V | 32: athrow | 33: getstatic $assertionsDisabled:Z | 36: ifne 53 | 39: iload_0 | 40: bipush 9 | 42: if_icmpgt 53 | 45: new java/lang/AssertionError | 48: dup | 49: invokespecial java/lang/AssertionError.\"<init>\":()V | 52: athrow | 53: iload_0 | 54: invokestatic print:(I)V | 57: return"
+ },
+ "de-box": {
+  "run": "0: bipush 127 | 2: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 5: astore_0 | 6: bipush 127 | 8: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 11: astore_1 | 12: aload_0 | 13: aload_1 | 14: if_acmpne 21 | 17: iconst_1 | 18: goto 22 | 21: iconst_0 | 22: invokestatic print:(Z)V | 25: sipush 128 | 28: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 31: astore_2 | 32: sipush 128 | 35: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 38: astore_3 | 39: aload_2 | 40: aload_3 | 41: if_acmpne 48 | 44: iconst_1 | 45: goto 49 | 48: iconst_0 | 49: invokestatic print:(Z)V | 52: aload_2 | 53: invokevirtual java/lang/Integer.intValue:()I | 56: iconst_1 | 57: iadd | 58: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 61: astore_2 | 62: aload_2 | 63: invokevirtual java/lang/Integer.intValue:()I | 66: sipush 129 | 69: if_icmpne 76 | 72: iconst_1 | 73: goto 77 | 76: iconst_0 | 77: invokestatic print:(Z)V | 80: aload_3 | 81: astore 5 | 83: aload_3 | 84: invokevirtual java/lang/Integer.intValue:()I | 87: iconst_1 | 88: iadd | 89: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 92: astore_3 | 93: aload 5 | 95: astore 4 | 97: aload 4 | 99: invokevirtual java/lang/Integer.intValue:()I | 102: aload_3 | 103: invokevirtual java/lang/Integer.intValue:()I | 106: if_icmpge 113 | 109: iconst_1 | 110: goto 114 | 113: iconst_0 | 114: invokestatic print:(Z)V | 117: return"
+ },
+ "de-list": {
+  "run": "0: iconst_3 | 1: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 4: iconst_4 | 5: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 8: iconst_5 | 9: invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; | 12: invokestatic java/util/List.of:(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List; | 15: astore_0 | 16: iconst_0 | 17: istore_1 | 18: aload_0 | 19: invokeinterface java/util/List.iterator:()Ljava/util/Iterator; | 24: astore_2 | 25: aload_2 | 26: invokeinterface java/util/Iterator.hasNext:()Z | 31: ifeq 57 | 34: aload_2 | 35: invokeinterface java/util/Iterator.next:()Ljava/lang/Object; | 40: checkcast java/lang/Integer | 43: invokevirtual java/lang/Integer.intValue:()I | 46: istore_3 | 47: iload_3 | 48: invokestatic print:(I)V | 51: iinc 1, 1 | 54: goto 25 | 57: iload_1 | 58: invokestatic print:(I)V | 61: return"
+ },
+ "de-load": {
+  "load": "0: iload_0 | 1: invokestatic print:(I)V | 4: iload_0 | 5: newarray int | 7: areturn",
+  "run": "0: iconst_0 | 1: istore_0 | 2: iconst_3 | 3: invokestatic load:(I)[I | 6: astore_1 | 7: aload_1 | 8: arraylength | 9: istore_2 | 10: iconst_0 | 11: istore_3 | 12: iload_3 | 13: iload_2 | 14: if_icmpge 31 | 17: aload_1 | 18: iload_3 | 19: iaload | 20: istore 4 | 22: iinc 0, 1 | 25: iinc 3, 1 | 28: goto 12 | 31: iload_0 | 32: invokestatic print:(I)V | 35: return"
+ },
+ "de-loop": {
+  "run": "0: bipush 100 | 2: istore_0 | 3: iconst_3 | 4: newarray int | 6: dup | 7: iconst_0 | 8: iconst_4 | 9: iastore | 10: dup | 11: iconst_1 | 12: iconst_5 | 13: iastore | 14: dup | 15: iconst_2 | 16: bipush 6 | 18: iastore | 19: astore_1 | 20: aload_1 | 21: arraylength | 22: istore_2 | 23: iconst_0 | 24: istore_3 | 25: iload_3 | 26: iload_2 | 27: if_icmpge 46 | 30: aload_1 | 31: iload_3 | 32: iaload | 33: istore 4 | 35: iload_0 | 36: iload 4 | 38: iadd | 39: istore_0 | 40: iinc 3, 1 | 43: goto 25 | 46: iload_0 | 47: invokestatic print:(I)V | 50: return"
+ },
+ "de-target": {
+  "next": "0: aload_0 | 1: iconst_0 | 2: dup2 | 3: iaload | 4: iconst_1 | 5: iadd | 6: iastore | 7: aload_0 | 8: iconst_0 | 9: iaload | 10: ireturn",
+  "run": "0: iconst_1 | 1: newarray int | 3: dup | 4: iconst_0 | 5: iconst_0 | 6: iastore | 7: astore_0 | 8: iconst_3 | 9: newarray int | 11: dup | 12: iconst_0 | 13: bipush 10 | 15: iastore | 16: dup | 17: iconst_1 | 18: bipush 20 | 20: iastore | 21: dup | 22: iconst_2 | 23: bipush 30 | 25: iastore | 26: astore_1 | 27: aload_1 | 28: aload_0 | 29: invokestatic next:([I)I | 32: dup2 | 33: iaload | 34: iconst_5 | 35: iadd | 36: iastore | 37: aload_1 | 38: iconst_1 | 39: iaload | 40: invokestatic print:(I)V | 43: aload_1 | 44: iconst_2 | 45: iaload | 46: invokestatic print:(I)V | 49: aload_1 | 50: iconst_0 | 51: dup2 | 52: iaload | 53: dup_x2 | 54: iconst_1 | 55: iadd | 56: iastore | 57: istore_2 | 58: iload_2 | 59: invokestatic print:(I)V | 62: return"
+ },
+ "de-varargs": {
+  "sum": "0: iload_0 | 1: istore_2 | 2: aload_1 | 3: astore_3 | 4: aload_3 | 5: arraylength | 6: istore 4 | 8: iconst_0 | 9: istore 5 | 11: iload 5 | 13: iload 4 | 15: if_icmpge 35 | 18: aload_3 | 19: iload 5 | 21: iaload | 22: istore 6 | 24: iload_2 | 25: iload 6 | 27: iadd | 28: istore_2 | 29: iinc 5, 1 | 32: goto 11 | 35: iload_2 | 36: ireturn",
+  "run": "0: iconst_1 | 1: iconst_2 | 2: newarray int | 4: dup | 5: iconst_0 | 6: iconst_2 | 7: iastore | 8: dup | 9: iconst_1 | 10: iconst_3 | 11: iastore | 12: invokestatic sum:(I[I)I | 15: invokestatic print:(I)V | 18: bipush 7 | 20: iconst_0 | 21: newarray int | 23: invokestatic sum:(I[I)I | 26: invokestatic print:(I)V | 29: iconst_3 | 30: newarray int | 32: dup | 33: iconst_0 | 34: iconst_4 | 35: iastore | 36: dup | 37: iconst_1 | 38: iconst_5 | 39: iastore | 40: dup | 41: iconst_2 | 42: bipush 6 | 44: iastore | 45: astore_0 | 46: iconst_1 | 47: aload_0 | 48: invokestatic sum:(I[I)I | 51: invokestatic print:(I)V | 54: return"
+ },
+ "de-width": {
+  "foo": "0: iload_0 | 1: iconst_3 | 2: iadd | 3: ireturn",
+  "bar": "0: iload_0 | 1: bipush 7 | 3: iadd | 4: ireturn",
+  "baz": "0: iload_0 | 1: sipush 128 | 4: iadd | 5: ireturn",
+  "big": "0: iload_0 | 1: ldc int 32768 | 3: iadd | 4: ireturn",
+  "run": "0: iconst_1 | 1: istore_0 | 2: iinc 0, 100 | 5: iinc_w 0, -200 | 11: iload_0 | 12: iconst_2 | 13: imul | 14: istore_0 | 15: iload_0 | 16: ifeq 31 | 19: iload_0 | 20: invokestatic foo:(I)I | 23: iload_0 | 24: invokestatic bar:(I)I | 27: iadd | 28: invokestatic print:(I)V | 31: iload_0 | 32: invokestatic baz:(I)I | 35: iload_0 | 36: invokestatic big:(I)I | 39: iadd | 40: invokestatic print:(I)V | 43: return"
+ }
+}
