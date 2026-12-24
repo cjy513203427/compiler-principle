@@ -463,4 +463,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'shapes', step: 6, term: T('超多态'), english: 'Megamorphic', definition: T('一处代码碰到的隐藏类太多，不再自己记，改用所有地方合用的一张表；V8 的界线是 4 种。') },
   { lab: 'shapes', step: 7, term: T('类型反馈'), english: 'Type feedback', definition: T('解释执行时每一处记下的情况，例如碰到过哪些隐藏类；优化编译器照着它写代码。') },
   { lab: 'shapes', step: 8, term: T('标记值'), english: 'Tagged value', definition: T('用最低的一位说明一格里放的是整数还是地址；V8 里 0 是小整数，1 是地址。') },
+  { lab: 'lazy', step: 3, term: T('完美哈希'), english: 'Perfect hashing', definition: T('事先为一组固定的词挑好的算法，每个词算出的格号都不同；查一个词最多只和一格里的词比较。') },
+  { lab: 'lazy', step: 4, term: T('预解析器'), english: 'Pre-parser', definition: T('按同样的语法规则读一遍、但不建语法树的解析器：检查语法，找出函数的末尾，记下用到了外面的哪些名字。') },
+  { lab: 'lazy', step: 4, term: T('懒解析'), english: 'Lazy parsing', definition: T('碰到函数先只看一遍，等第一次调用时再完整地解析并生成字节码；没有调用的函数就省下了这些工作。') },
+  { lab: 'lazy', step: 5, term: T('先期错误'), english: 'Early error', definition: T('JavaScript 规定必须在程序执行以前报出来的错误，例如括号不配对、同一个作用域里把一个名字声明两次。') },
+  { lab: 'lazy', step: 6, term: T('上下文对象'), english: 'Context', definition: T('V8 放在堆上的一块内存，装着被里面的函数用到的局部变量；函数返回以后它还在。') },
+  { lab: 'lazy', step: 8, term: T('立即调用函数表达式'), english: 'Immediately invoked function expression (IIFE)', definition: T('写完马上就调用的函数，例如 (function () { … })()；V8 看到前面的左括号或 !，就直接完整地解析。') },
 ];

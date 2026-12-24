@@ -61,7 +61,8 @@ export type Stage =
   | 'variance'
   | 'desugar'
   | 'macro'
-  | 'shapes';
+  | 'shapes'
+  | 'lazy';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

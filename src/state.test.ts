@@ -50,6 +50,7 @@ import { variancePresets } from './content/variance';
 import { desugarPresets } from './content/desugar';
 import { macroPresets } from './content/macro';
 import { shapesPresets } from './content/shapes';
+import { lazyPresets } from './content/lazy';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -527,4 +528,14 @@ it('opens the hidden class lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=shapes&code=' + 'a'.repeat(2001)).source).toBe(shapesPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { shapes: '内联缓存' }, completed: ['shapes'] }))
     .toEqual({ version: 1, notes: { shapes: '内联缓存' }, completed: ['shapes'] });
+});
+
+it('opens the lazy parsing lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=lazy')).toMatchObject({ route: 'lazy', source: lazyPresets[0].code });
+  for (const preset of lazyPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'lazy', lazyPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'lazy', source: lazyPresets[2].code, step: 3 });
+  expect(readUrl('?lab=lazy&code=' + 'a'.repeat(2001)).source).toBe(lazyPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { lazy: '懒解析' }, completed: ['lazy'] }))
+    .toEqual({ version: 1, notes: { lazy: '懒解析' }, completed: ['lazy'] });
 });

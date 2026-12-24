@@ -65,6 +65,7 @@ const LABS = [
   'desugar',
   'macro',
   'shapes',
+  'lazy',
 ];
 const NAMES = {
   en: {

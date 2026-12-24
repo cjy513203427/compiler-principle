@@ -58,6 +58,7 @@ import { variancePresets } from './content/variance';
 import { desugarPresets } from './content/desugar';
 import { macroPresets } from './content/macro';
 import { shapesPresets } from './content/shapes';
+import { lazyPresets } from './content/lazy';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -148,6 +149,8 @@ export function readUrl(search: string) {
         ? macroPresets[0].code
         : route === 'shapes'
         ? shapesPresets[0].code
+        : route === 'lazy'
+        ? lazyPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

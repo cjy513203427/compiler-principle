@@ -54,6 +54,7 @@ import { varianceLesson } from './variance';
 import { desugarLesson } from './desugar';
 import { macroLesson } from './macro';
 import { shapesLesson } from './shapes';
+import { lazyLesson } from './lazy';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -107,6 +108,11 @@ export const chapters = [
     number: '15',
     title: T('Java JIT编译器（三）：探究内联和逃逸分析的算法原理'),
     file: '15 Java JIT编译器（三）：探究内联和逃逸分析的算法原理.md',
+  },
+  {
+    number: '20',
+    title: T('JavaScript编译器（一）：V8的解析和编译过程'),
+    file: '20 JavaScript编译器（一）：V8的解析和编译过程.md',
   },
   {
     number: '21',
@@ -1051,6 +1057,7 @@ export const lessons: Lesson[] = [
   desugarLesson,
   macroLesson,
   shapesLesson,
+  lazyLesson,
 ];
 export const flowPresets = [
   {

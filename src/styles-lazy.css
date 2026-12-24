@@ -1,0 +1,32 @@
+/* Lab 64 reuses the cards of lab 25, the compare table of lab 52 and the marked source of lab 60. */
+.lz-status { background: #eaf1fb; border-color: #bcd0ec; }
+.lz-status span { color: #2b4a78; }
+.lz-chars { width: auto; border-collapse: separate; border-spacing: 2px; font: 13px/1 var(--mono); }
+.lz-chars th { width: 2.6em; min-width: 0; padding: 0 8px 0 0; background: none; border: 0; font-weight: 400; color: var(--muted); text-align: right; }
+.lz-chars td { width: 26px; min-width: 26px; height: 26px; padding: 0; text-align: center; border-radius: 4px; }
+.lz-key { background: #bcd6f7; color: #12305c; }
+.lz-start { background: #dcebfd; color: #12305c; box-shadow: inset 0 0 0 1px #7ea6da; }
+.lz-part { background: #fdeccb; color: #5a3b06; }
+.lz-none { background: #f1f2f4; color: #5d636d; }
+.lz-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.lz-legend li { display: flex; align-items: center; gap: 6px; }
+.lz-legend i { width: 16px; height: 16px; border-radius: 4px; }
+.lz-words td { white-space: normal; }
+.lz-words td code { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.lz-words td:nth-child(2) { min-width: 9.5em; }
+.lz-words td:nth-child(4) { min-width: 9em; }
+.lz-yes { color: #1f5fae; font-weight: 700; }
+.lz-code .code-row > span { min-width: 2em; flex-shrink: 0; }
+.lz-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lz-code code span { padding: 2px 0; }
+.lz-tree { background: #2f6b46; color: #e9fbef; }
+.lz-look { background: #7a5a1c; color: #fff4dc; }
+.lz-skip, .lz-unread { background: #44484f; color: #d9dce1; }
+.lz-now { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.va-code.lz-counted .code-row { flex-wrap: nowrap; }
+.va-code.lz-counted .code-row > code { flex: 1 1 0; }
+.lz-times { flex: 0 0 4.2em; font: 12px/1.9 var(--mono); font-style: normal; text-align: center; border-radius: 4px; margin-right: 8px; }
+.lz-times-1 { background: #33435a; color: #dbe8fa; }
+.lz-times-2 { background: #6b5320; color: #fff0cf; }
+.lz-times-3 { background: #7d3b2c; color: #ffe3dc; }
+@media (max-width: 600px) { .lz-times { flex-basis: 3.2em; font-size: 11px; margin-right: 6px; } }

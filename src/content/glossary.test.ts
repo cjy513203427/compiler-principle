@@ -32,6 +32,7 @@ import { analyzeVariance } from '../compiler/variance';
 import { analyzeSugar } from '../compiler/desugar';
 import { analyzeMacros } from '../compiler/macro';
 import { analyzeShapes } from '../compiler/shapes';
+import { analyzeLazy } from '../compiler/lazy';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -70,6 +71,7 @@ import { variancePresets } from './variance';
 import { desugarPresets } from './desugar';
 import { macroPresets } from './macro';
 import { shapesPresets } from './shapes';
+import { lazyPresets } from './lazy';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -164,6 +166,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['desugar', desugarPresets, analyzeSugar],
   ['macro', macroPresets, analyzeMacros],
   ['shapes', shapesPresets, analyzeShapes],
+  ['lazy', lazyPresets, analyzeLazy],
 ];
 
 /**
@@ -262,6 +265,7 @@ const panelFiles: Record<string, string> = {
   'DesugarView.tsx': 'desugar',
   'MacroView.tsx': 'macro',
   'ShapesView.tsx': 'shapes',
+  'LazyView.tsx': 'lazy',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

@@ -204,6 +204,7 @@ import { analyzeSugar } from './compiler/desugar';
 import { analyzeMacros } from './compiler/macro';
 import { MA_LIMITS } from './compiler/macrolang';
 import { analyzeShapes, SH_LIMITS } from './compiler/shapes';
+import { analyzeLazy, LZ_LIMITS } from './compiler/lazy';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -234,7 +235,16 @@ import {
 } from './content/shapes';
 import { DesugarView } from './components/DesugarView';
 import { MacroView } from './components/MacroView';
+import {
+  lazyPresets,
+  V8_HINTS_REFERENCE,
+  V8_KEYWORDS_SOURCE,
+  V8_PREPARSER_REFERENCE,
+  V8_PREPARSER_SOURCE,
+  V8_SCANNER_REFERENCE,
+} from './content/lazy';
 import { ShapesView } from './components/ShapesView';
+import { LazyView } from './components/LazyView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -348,13 +358,14 @@ const stageNames: Record<Stage, string> = {
   desugar: T('去除语法糖'),
   macro: T('宏展开'),
   shapes: T('隐藏类'),
+  lazy: T('懒解析'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -505,6 +516,11 @@ const inputCopy = {
     title: T('JavaScript 程序'), format: 'const p = {x: 1} / p.y = 2 / delete p.x', custom: T('自定义 JavaScript 程序'), file: 'shapes.js',
     field: T('JavaScript 程序代码'), run: T('用五种做法执行'), dirty: T('程序已修改。用五种做法执行后更新右侧结果。'),
     presets: shapesPresets,
+  },
+  lazy: {
+    title: T('JavaScript 程序'), format: 'function f(a) { … } / (function () { … })()', custom: T('自定义 JavaScript 程序'), file: 'lazy.js',
+    field: T('JavaScript 程序代码'), run: T('用五种做法加载'), dirty: T('程序已修改。用五种做法加载后更新右侧结果。'),
+    presets: lazyPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -806,7 +822,11 @@ export default function App() {
     () => (inputKind === 'shapes' ? analyzeShapes(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult;
+  const lazyResult = useMemo(
+    () => (inputKind === 'lazy' ? analyzeLazy(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -860,6 +880,7 @@ export default function App() {
     desugar: { source: desugarPresets[0].code, draft: desugarPresets[0].code },
     macro: { source: macroPresets[0].code, draft: macroPresets[0].code },
     shapes: { source: shapesPresets[0].code, draft: shapesPresets[0].code },
+    lazy: { source: lazyPresets[0].code, draft: lazyPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1685,6 +1706,13 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'lazy' ? (
+                        <details className="language-help">
+                          <summary>{T('可以写哪些 JavaScript？')}</summary>
+                          <p>{T('变量用 let 或 const 声明。函数写成 function f(a) { … }，可以写在另一个函数里，但不能写在 if 和 while 里；也可以当值用：const f = function (a) { … };。语句还有赋值、if / else、while、return 和 print(x);，每句以分号结尾。print 是本页加的，放到浏览器里试时换成 console.log。')}</p>
+                          <p>{T('值有整数、true、false、undefined 和函数；式子有 + - *、比较、=== !==、&& || ! 和负号。没有字符串、对象、数组和箭头函数。加减乘和比大小只收整数，这一点比真正的 JavaScript 严格。')}</p>
+                          <p>{T('最多 {#0} 个函数，最多套 {#1} 层，一个函数最多 {#2} 个参数，整数不超过正负 {#3}；最多执行 {#4} 步。', LZ_LIMITS.functions, LZ_LIMITS.depth, LZ_LIMITS.params, LZ_LIMITS.integer, LZ_LIMITS.steps)}</p>
+                        </details>
                       ) : inputKind === 'shapes' ? (
                         <details className="language-help">
                           <summary>{T('可以写哪些 JavaScript？')}</summary>
@@ -1912,7 +1940,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'shapes' ? (
+                        {inputKind === 'lazy' ? (
+                          lazyResult?.ok && <LazyView key={source} analysis={lazyResult.analysis} step={currentStep} />
+                        ) : inputKind === 'shapes' ? (
                           shapesResult?.ok && <ShapesView key={source} analysis={shapesResult.analysis} step={currentStep} />
                         ) : inputKind === 'macro' ? (
                           macroResult?.ok && <MacroView key={source} analysis={macroResult.analysis} step={currentStep} />
@@ -2647,6 +2677,12 @@ export default function App() {
                   <a href={V8_PROPERTIES_REFERENCE} target="_blank" rel="noreferrer">V8 · Fast properties ↗</a>
                   <a href={V8_POINTER_REFERENCE} target="_blank" rel="noreferrer">V8 · Pointer compression ↗</a>
                   <a href={PYTHON_ADAPTIVE_REFERENCE} target="_blank" rel="noreferrer">Python · PEP 659 ↗</a>
+                  <p>{T('第 64 个实验于 2026-12-24 编写，来自同一天单页读取的原书第 20 讲：查表认标识符、用完美哈希挑关键字、懒解析与预解析器。另核对原书推荐的两篇 V8 文章和 Node 22 所带的 V8 源码 preparser.cc、parser.cc、parser-base.h、scanner-inl.h、keywords.txt，并用 Node 22 的 --log-function-events 逐次对照。五种做法的对照、本页的哈希表和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={V8_SCANNER_REFERENCE} target="_blank" rel="noreferrer">V8 · Optimizing the scanner ↗</a>
+                  <a href={V8_PREPARSER_REFERENCE} target="_blank" rel="noreferrer">V8 · Lazy parsing ↗</a>
+                  <a href={V8_HINTS_REFERENCE} target="_blank" rel="noreferrer">V8 · Explicit compile hints ↗</a>
+                  <a href={V8_PREPARSER_SOURCE} target="_blank" rel="noreferrer">V8 · preparser.cc ↗</a>
+                  <a href={V8_KEYWORDS_SOURCE} target="_blank" rel="noreferrer">V8 · keywords.txt ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2916,6 +2952,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'lazy'
+                              ? T('查表 / 完美哈希 / 预解析 / 先期错误 / 立即调用')
                               : item.id === 'shapes'
                               ? T('隐藏类 / 转换树 / 内联缓存 / 类型反馈 / 标记值')
                               : item.id === 'macro'
@@ -3131,7 +3169,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3380,6 +3418,16 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'lazy' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 20 讲（流式解析、查表认标识符、用完美哈希挑关键字、懒解析与预解析器、二元表达式的解析、Ignition 的字节码，以及 TurboFan 初步）。这一页讲其中的查表、完美哈希和懒解析。同一天核对的是原书推荐的两篇 V8 文章（扫描器、预解析器）、2025 年讲编译提示的一篇，以及 Node 22 所带的 V8 源码 preparser.cc、parser.cc、parser-base.h、scanner-inl.h 和 keywords.txt。用来对照的是 Node 22 的 --log-function-events 与 --print-bytecode。五种做法的对照、本页的哈希表和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={V8_SCANNER_REFERENCE} target="_blank" rel="noreferrer">V8 · Optimizing the scanner ↗</a>
+            <a href={V8_PREPARSER_REFERENCE} target="_blank" rel="noreferrer">V8 · Lazy parsing ↗</a>
+            <a href={V8_HINTS_REFERENCE} target="_blank" rel="noreferrer">V8 · Explicit compile hints ↗</a>
+            <a href={V8_PREPARSER_SOURCE} target="_blank" rel="noreferrer">V8 · preparser.cc ↗</a>
+            <a href={V8_KEYWORDS_SOURCE} target="_blank" rel="noreferrer">V8 · keywords.txt ↗</a>
           </>
         )}
         {lesson.id === 'shapes' && (

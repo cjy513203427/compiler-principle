@@ -18,8 +18,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'frontend',
     title: T('词法与文法进阶'),
-    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，看真实的编译器怎样用一张运算符表解析表达式，再看解析器碰到语法错误以后怎样跳过或补上 Token、接着检查后面的输入，然后回头给文法本身分类、看推导与歧义，最后在解析树上按属性文法计算类型和值。'),
-    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'precedence', 'lalr', 'recovery', 'contextfree', 'attribute'],
+    description: T('熟悉词法和语法分析后，再看规则如何生成自动机与预测表，挨个试写法的回溯为什么浪费、提取左公因子以后怎样只看一个 Token，接着看移进规约表，看真实的编译器怎样用一张运算符表解析表达式，再看解析器碰到语法错误以后怎样跳过或补上 Token、接着检查后面的输入，然后回头给文法本身分类、看推导与歧义，然后在解析树上按属性文法计算类型和值，最后看 JavaScript 引擎怎样扫描得更快，又把用不到的函数先放一放。'),
+    stages: ['automata', 'minimize', 'grammar', 'backtrack', 'lr', 'precedence', 'lalr', 'recovery', 'contextfree', 'attribute', 'lazy'],
   },
   {
     id: 'middle',
@@ -92,6 +92,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   refcount: { before: ['gc', 'escape', 'dataflow'], after: ['gengc', 'interproc', 'speculate'] },
   safepoint: { before: ['gengc', 'gc', 'dataflow'], after: ['concurrent', 'speculate', 'regalloc'] },
   devirt: { before: ['interproc', 'speculate', 'escape'], after: ['shapes', 'tailcall', 'codegen', 'bounds'] },
+  lazy: { before: ['lex', 'parse', 'closure'], after: ['recovery', 'machines', 'shapes'] },
   shapes: { before: ['devirt', 'speculate', 'gc'], after: ['typeinfer', 'escape', 'codegen'] },
   alias: { before: ['dataflow', 'cse', 'vectorize'], after: ['memssa', 'escape', 'interproc', 'codegen'] },
   burs: { before: ['codegen', 'grammar', 'irforms'], after: ['tailcall', 'regalloc', 'schedule'] },
