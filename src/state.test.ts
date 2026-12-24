@@ -53,6 +53,7 @@ import { shapesPresets } from './content/shapes';
 import { lazyPresets } from './content/lazy';
 import { ignitionPresets } from './content/ignition';
 import { dispatchPresets } from './content/dispatch';
+import { specializePresets } from './content/specialize';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -560,4 +561,14 @@ it('opens the multiple dispatch lab with its preset and a bounded program', () =
   expect(readUrl('?lab=dispatch&code=' + 'a'.repeat(2001)).source).toBe(dispatchPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { dispatch: '多重分派' }, completed: ['dispatch'] }))
     .toEqual({ version: 1, notes: { dispatch: '多重分派' }, completed: ['dispatch'] });
+});
+
+it('opens the method specialization lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=specialize')).toMatchObject({ route: 'specialize', source: specializePresets[0].code });
+  for (const preset of specializePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'specialize', specializePresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'specialize', source: specializePresets[2].code, step: 3 });
+  expect(readUrl('?lab=specialize&code=' + 'a'.repeat(2001)).source).toBe(specializePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { specialize: '方法特化' }, completed: ['specialize'] }))
+    .toEqual({ version: 1, notes: { specialize: '方法特化' }, completed: ['specialize'] });
 });

@@ -1,0 +1,38 @@
+/* Lab 67 reuses the cards of lab 25 and the compare table of lab 52. */
+.sp-status { background: #f4eefb; border-color: #d3c1ea; }
+.sp-status span { color: #5a3a86; }
+.sp-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sp-blocks li { display: flex; gap: 10px; padding: 6px 8px; border: 1px solid #d8cfe5; border-radius: 6px; background: #fff; }
+.sp-blocks b { min-width: 2em; color: #5a3a86; font: 700 13px/1.7 var(--mono); }
+.sp-blocks div { flex: 1 1 0; min-width: 0; }
+.sp-blocks code { display: block; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-blocks code > span { display: inline-block; min-width: 3em; color: #626872; }
+.sp-blocks .sp-jump { color: #5a3a86; }
+.sp-types td, .sp-lines td, .sp-made td { white-space: normal; vertical-align: top; }
+.sp-types code, .sp-lines code, .sp-made code { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
+.sp-types small { display: block; color: #7a3d00; font-weight: 700; }
+.sp-types .sp-changed td { background: #fff3e0; }
+.sp-types td:nth-child(n + 2) { min-width: 8em; }
+.sp-lines td:nth-child(2) { min-width: 9em; }
+.sp-lines td:nth-child(3) { min-width: 8em; }
+.sp-made td:nth-child(2) { min-width: 11em; }
+.sp-made td:nth-child(3) { min-width: 6em; }
+.sp-made td:nth-child(4) { min-width: 11em; }
+.sp-made td code > span { color: #626872; }
+.sp-made .sp-split td { background: #fff3e0; }
+.sp-made .sp-split td:first-child { box-shadow: inset 4px 0 0 #c98a1b; }
+.sp-made .sp-dynamic td { background: #fbe9e6; }
+.sp-made .sp-dynamic td:first-child { box-shadow: inset 4px 0 0 #b3473d; }
+.sp-sure { color: #14532b; }
+.sp-unsure { color: #7a3d00; font-weight: 700; }
+.sp-never { color: #626872; }
+.sp-code .code-row > span { min-width: 2.4em; flex-shrink: 0; }
+.sp-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-code mark { background: #5a3a86; color: #f7f1ff; padding: 2px 0; border-radius: 3px; }
+@media (max-width: 600px) {
+  .sp-types th, .sp-types td, .sp-lines th, .sp-lines td, .sp-made th, .sp-made td { padding-left: 6px; padding-right: 6px; }
+  .sp-made td:nth-child(2) { min-width: 6.5em; }
+  .sp-made td:nth-child(3) code { overflow-wrap: normal; }
+  .sp-made td:nth-child(4) { min-width: 6.5em; }
+  .sp-types code, .sp-lines code, .sp-made code { font-size: 11px; }
+}

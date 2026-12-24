@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  specialize: ['Basic block', 'Fixed point', 'Inlining', 'Type inference', 'Monomorphization', 'Lowering', 'Type feedback', 'Multiple dispatch'],
   dispatch: ['Dispatch', 'Virtual dispatch', 'Inline cache'],
   ignition: ['Bytecode', 'Stack frame', 'Register', 'Stack machine', 'Frame pointer', 'Dispatch', 'Inline cache'],
   lazy: ['Token', 'Keyword', 'Scope', 'Bytecode', 'Stack frame', 'Heap'],

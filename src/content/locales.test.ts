@@ -124,6 +124,7 @@ async function labs() {
     lazy: (await import('../compiler/lazy')).analyzeLazy,
     ignition: (await import('../compiler/ignition')).analyzeIgnition,
     dispatch: (await import('../compiler/dispatch')).analyzeDispatch,
+    specialize: (await import('../compiler/specialize')).analyzeSpecialize,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -189,6 +190,7 @@ async function labs() {
     ['lazy', (await import('./lazy')).lazyPresets, own.lazy],
     ['ignition', (await import('./ignition')).ignitionPresets, own.ignition],
     ['dispatch', (await import('./dispatch')).dispatchPresets, own.dispatch],
+    ['specialize', (await import('./specialize')).specializePresets, own.specialize],
   ];
   return lists;
 }
@@ -252,6 +254,7 @@ const CONTENT = {
   lazy: () => import('./lazy'),
   ignition: () => import('./ignition'),
   dispatch: () => import('./dispatch'),
+  specialize: () => import('./specialize'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

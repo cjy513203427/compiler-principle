@@ -68,6 +68,7 @@ const LABS = [
   'lazy',
   'ignition',
   'dispatch',
+  'specialize',
 ];
 const NAMES = {
   en: {

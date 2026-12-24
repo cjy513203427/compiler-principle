@@ -64,7 +64,8 @@ export type Stage =
   | 'shapes'
   | 'lazy'
   | 'ignition'
-  | 'dispatch';
+  | 'dispatch'
+  | 'specialize';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

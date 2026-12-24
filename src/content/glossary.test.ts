@@ -35,6 +35,7 @@ import { analyzeShapes } from '../compiler/shapes';
 import { analyzeLazy } from '../compiler/lazy';
 import { analyzeIgnition } from '../compiler/ignition';
 import { analyzeDispatch } from '../compiler/dispatch';
+import { analyzeSpecialize } from '../compiler/specialize';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -76,6 +77,7 @@ import { shapesPresets } from './shapes';
 import { lazyPresets } from './lazy';
 import { ignitionPresets } from './ignition';
 import { dispatchPresets } from './dispatch';
+import { specializePresets } from './specialize';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -173,6 +175,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['lazy', lazyPresets, analyzeLazy],
   ['ignition', ignitionPresets, analyzeIgnition],
   ['dispatch', dispatchPresets, analyzeDispatch],
+  ['specialize', specializePresets, analyzeSpecialize],
 ];
 
 /**
@@ -274,6 +277,7 @@ const panelFiles: Record<string, string> = {
   'LazyView.tsx': 'lazy',
   'IgnitionView.tsx': 'ignition',
   'DispatchView.tsx': 'dispatch',
+  'SpecializeView.tsx': 'specialize',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

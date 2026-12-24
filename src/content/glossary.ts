@@ -483,4 +483,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'dispatch', step: 6, term: T('最具体的方法'), english: 'Most specific method', definition: T('合适的方法里，每个参数都不比别的方法宽的那一个；没有这样的方法，调用就有歧义。') },
   { lab: 'dispatch', step: 7, term: T('表达式问题'), english: 'Expression problem', definition: T('怎样既能加新的数据类型，又能加新的运算，而且都不用改动已有的代码。') },
   { lab: 'dispatch', step: 8, term: T('分派缓存'), english: 'Dispatch cache', definition: T('记下每种实参类型选中了哪个方法，下次直接用；加了新方法以后，受影响的记录要作废。') },
+  { lab: 'specialize', step: 1, term: T('方法特化'), english: 'Method specialization', definition: T('第一次用某一组实参类型调用一个方法时，专门为这组类型编译一份代码，以后同样的类型直接用它。') },
+  { lab: 'specialize', step: 3, term: T('抽象解释'), english: 'Abstract interpretation', definition: T('不用真正的值，而是拿值的某种性质（例如类型）把程序执行一遍，得到对所有情况都成立的结论。') },
+  { lab: 'specialize', step: 4, term: T('联合类型'), english: 'Union type', definition: T('列出一个值可能属于的几种类型，例如 Union{Float64, Int64}。') },
+  { lab: 'specialize', step: 5, term: T('内建函数'), english: 'Intrinsic function', definition: T('编译器自己认识的基本操作，只接受固定的类型，几乎直接对应一条机器指令；和可以有许多方法的内置函数不同。') },
+  { lab: 'specialize', step: 6, term: T('联合拆分'), english: 'Union splitting', definition: T('值只可能是少数几种类型时，给每种各生成一段代码，运行时看一眼类型再选。') },
+  { lab: 'specialize', step: 7, term: T('类型稳定'), english: 'Type stability', definition: T('只由实参的类型就能定下返回值的具体类型，和实参的值无关。') },
 ];

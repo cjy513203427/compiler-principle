@@ -207,6 +207,7 @@ import { analyzeShapes, SH_LIMITS } from './compiler/shapes';
 import { analyzeLazy, LZ_LIMITS } from './compiler/lazy';
 import { analyzeIgnition, IG_LIMITS } from './compiler/ignition';
 import { analyzeDispatch, JL_LIMITS } from './compiler/dispatch';
+import { analyzeSpecialize } from './compiler/specialize';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -260,10 +261,18 @@ import {
   JULIA_METHODS_REFERENCE,
   JULIA_SUBTYPE_SOURCE,
 } from './content/dispatch';
+import {
+  JULIA_INFERENCE_REFERENCE,
+  JULIA_INFERENCE_SOURCE,
+  JULIA_INLINING_SOURCE,
+  JULIA_PERFORMANCE_REFERENCE,
+  specializePresets,
+} from './content/specialize';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
 import { DispatchView } from './components/DispatchView';
+import { SpecializeView } from './components/SpecializeView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -380,13 +389,14 @@ const stageNames: Record<Stage, string> = {
   lazy: T('懒解析'),
   ignition: T('累加器字节码'),
   dispatch: T('多重分派'),
+  specialize: T('方法特化'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -552,6 +562,11 @@ const inputCopy = {
     title: T('Julia 程序'), format: 'f(x::Int64) = … / println(f(1))', custom: T('自定义 Julia 程序'), file: 'dispatch.jl',
     field: T('Julia 程序代码'), run: T('按五种规则执行'), dirty: T('程序已修改。按五种规则执行后更新右侧结果。'),
     presets: dispatchPresets,
+  },
+  specialize: {
+    title: T('Julia 程序'), format: 'f(x) = … / println(f(1))', custom: T('自定义 Julia 程序'), file: 'specialize.jl',
+    field: T('Julia 程序代码'), run: T('按五种做法执行'), dirty: T('程序已修改。按五种做法执行后更新右侧结果。'),
+    presets: specializePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -865,7 +880,11 @@ export default function App() {
     () => (inputKind === 'dispatch' ? analyzeDispatch(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult;
+  const specializeResult = useMemo(
+    () => (inputKind === 'specialize' ? analyzeSpecialize(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -922,6 +941,7 @@ export default function App() {
     lazy: { source: lazyPresets[0].code, draft: lazyPresets[0].code },
     ignition: { source: ignitionPresets[0].code, draft: ignitionPresets[0].code },
     dispatch: { source: dispatchPresets[0].code, draft: dispatchPresets[0].code },
+    specialize: { source: specializePresets[0].code, draft: specializePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1747,7 +1767,7 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
-                      ) : inputKind === 'dispatch' ? (
+                      ) : inputKind === 'dispatch' || inputKind === 'specialize' ? (
                         <details className="language-help">
                           <summary>{T('可以写哪些 Julia？')}</summary>
                           <p>{T('类型写成 abstract type A end，或者 struct S <: A … end，字段一行一个，可以带类型 x::Float64。函数写成 f(x::S, y) = …，或者 function f(x::S, y) … end；同名的定义合成一个函数的几个方法。给运算符加方法写成 Base.:+(a::S, b::S) = …。')}</p>
@@ -1995,7 +2015,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'dispatch' ? (
+                        {inputKind === 'specialize' ? (
+                          specializeResult?.ok && <SpecializeView key={source} analysis={specializeResult.analysis} step={currentStep} />
+                        ) : inputKind === 'dispatch' ? (
                           dispatchResult?.ok && <DispatchView key={source} analysis={dispatchResult.analysis} step={currentStep} />
                         ) : inputKind === 'ignition' ? (
                           ignitionResult?.ok && <IgnitionView key={source} analysis={ignitionResult.analysis} step={currentStep} />
@@ -2753,6 +2775,11 @@ export default function App() {
                   <a href={JULIA_FUNCTIONS_REFERENCE} target="_blank" rel="noreferrer">Julia · Functions (devdocs) ↗</a>
                   <a href={JULIA_DISPATCH_SOURCE} target="_blank" rel="noreferrer">Julia · gf.c ↗</a>
                   <a href={JULIA_SUBTYPE_SOURCE} target="_blank" rel="noreferrer">Julia · subtype.c ↗</a>
+                  <p>{T('第 67 个实验于 2026-12-24 编写，来自第 22、23 讲关于按类型生成多个版本、类型推断、内联和内建函数的部分。另核对 Julia 开发者文档的 Inference 一章、手册的 Performance Tips，以及 Julia 1.13.5 的源码 abstractinterpretation.jl 和 inlining.jl，并用官方的 Julia 1.13.5 逐段对照输出和推断出的类型。另外几种做法、它们的对照和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={JULIA_INFERENCE_REFERENCE} target="_blank" rel="noreferrer">Julia · Inference (devdocs) ↗</a>
+                  <a href={JULIA_PERFORMANCE_REFERENCE} target="_blank" rel="noreferrer">Julia · Performance Tips ↗</a>
+                  <a href={JULIA_INFERENCE_SOURCE} target="_blank" rel="noreferrer">Julia · abstractinterpretation.jl ↗</a>
+                  <a href={JULIA_INLINING_SOURCE} target="_blank" rel="noreferrer">Julia · inlining.jl ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3022,6 +3049,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'specialize'
+                              ? T('方法特化 / 抽象解释 / 联合类型 / 内建函数 / 类型稳定')
                               : item.id === 'dispatch'
                               ? T('重载 / 单一分派 / 多重分派 / 最具体的方法 / 分派缓存')
                               : item.id === 'ignition'
@@ -3243,7 +3272,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3492,6 +3521,15 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'specialize' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 22、23 讲，这一页讲其中的：按参数类型生成多个版本的代码、@code_lowered 和 @code_typed、类型推断、内联、内建函数，以及“为什么 JavaScript 引擎一般只留一份”这道思考题。同一天核对的是 Julia 开发者文档的 Inference 一章、手册的 Performance Tips，以及 Julia 1.13.5 的源码 abstractinterpretation.jl 和 inlining.jl。用来对照的是官方的 Julia 1.13.5。另外几种做法、它们的对照和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={JULIA_INFERENCE_REFERENCE} target="_blank" rel="noreferrer">Julia · Inference (devdocs) ↗</a>
+            <a href={JULIA_PERFORMANCE_REFERENCE} target="_blank" rel="noreferrer">Julia · Performance Tips ↗</a>
+            <a href={JULIA_INFERENCE_SOURCE} target="_blank" rel="noreferrer">Julia · abstractinterpretation.jl ↗</a>
+            <a href={JULIA_INLINING_SOURCE} target="_blank" rel="noreferrer">Julia · inlining.jl ↗</a>
           </>
         )}
         {lesson.id === 'dispatch' && (

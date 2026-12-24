@@ -57,6 +57,7 @@ import { shapesLesson } from './shapes';
 import { lazyLesson } from './lazy';
 import { ignitionLesson } from './ignition';
 import { dispatchLesson } from './dispatch';
+import { specializeLesson } from './specialize';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -125,6 +126,11 @@ export const chapters = [
     number: '22',
     title: T('Julia编译器（一）：如何让动态语言性能很高？'),
     file: '22 Julia编译器（一）：如何让动态语言性能很高？.md',
+  },
+  {
+    number: '23',
+    title: T('Julia编译器（二）：如何利用LLVM的优化和后端功能？'),
+    file: '23 Julia编译器（二）：如何利用LLVM的优化和后端功能？.md',
   },
   {
     number: '32',
@@ -1067,6 +1073,7 @@ export const lessons: Lesson[] = [
   lazyLesson,
   ignitionLesson,
   dispatchLesson,
+  specializeLesson,
 ];
 export const flowPresets = [
   {
