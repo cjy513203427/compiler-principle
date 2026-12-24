@@ -66,6 +66,7 @@ const LABS = [
   'macro',
   'shapes',
   'lazy',
+  'ignition',
 ];
 const NAMES = {
   en: {

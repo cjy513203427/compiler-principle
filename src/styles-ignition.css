@@ -1,0 +1,51 @@
+/* Lab 65 reuses the cards of lab 25 and the compare table of lab 52. */
+.ig-status { background: #fdf0e3; border-color: #f0cfa8; }
+.ig-status span { color: #7a4510; }
+.ig-frame td:first-child { text-align: right; font-family: var(--mono); }
+.ig-frame td:nth-child(2) { white-space: normal; }
+.ig-param td { background: #fdf0e3; }
+.ig-fixed td { background: #f4f5f7; color: #4d535c; }
+.ig-local td { background: #e6f3ea; }
+.ig-temporary td { background: #eaf1fb; }
+.ig-listing td:first-child { text-align: right; font-family: var(--mono); }
+.ig-listing td:nth-child(2) code { color: #4d535c; }
+.ig-listing th, .ig-listing td { min-width: 0; padding-left: 8px; padding-right: 8px; }
+.ig-listing td { white-space: normal; }
+.ig-listing td:nth-child(2) code { white-space: nowrap; }
+.ig-listing td code { overflow-wrap: normal; word-break: normal; }
+.ig-listing td:nth-child(3) { min-width: 11em; }
+.ig-listing td:last-child { min-width: 13em; }
+.ig-now td { background: #fdeccb; }
+.ig-now td:first-child { box-shadow: inset 4px 0 0 #c9701a; }
+.ig-beside td { vertical-align: bottom; }
+.ig-beside code { display: block; width: max-content; padding: 2px 6px; border-radius: 4px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.ig-beside .ig-gone { background: #fdeccb; color: #5a3b06; }
+.ig-code .code-row > span { min-width: 2.4em; flex-shrink: 0; }
+.ig-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ig-code .code-row > i { flex: 0 0 1.6em; font: 12px/1.9 var(--mono); font-style: normal; color: #c8ccd3; text-align: right; }
+.ig-code mark { background: #7a5a1c; color: #fff4dc; padding: 2px 0; border-radius: 3px; }
+.ig-cells { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ig-cells li { min-width: 74px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.ig-cells span { display: block; font-size: 12px; color: #4d535c; }
+.ig-cells em { margin-left: 6px; font-style: normal; font-weight: 700; color: #1f6b3b; }
+.ig-cells b { font: 700 15px/1.5 var(--mono); overflow-wrap: anywhere; }
+.ig-cells .ig-acc { background: #fdf0e3; border-color: #f0cfa8; }
+.ig-cells .ig-changed { box-shadow: 0 0 0 2px #c9701a; }
+.ig-plains { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; align-items: start; }
+.ig-plain { min-width: 0; }
+.ig-plain h4 { margin: 0 0 6px; font-size: 14px; }
+/* On a phone the explanation goes below the instruction, and both kinds of bytecode share the width. */
+@media (max-width: 600px) {
+  .ig-listing thead { display: none; }
+  .ig-listing tr { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) minmax(0, 1.6fr); border-bottom: 1px solid var(--line); }
+  .ig-listing td { border: 0; padding: 4px 6px; }
+  .ig-listing td:nth-child(n) { min-width: 0; }
+  .ig-listing td:nth-child(2) code { white-space: normal; }
+  .ig-listing td:nth-child(3) code { overflow-wrap: anywhere; }
+  .ig-listing td:last-child { grid-column: 2 / -1; padding-top: 0; }
+  .ig-now td:first-child { grid-row: 1 / 3; }
+  .ig-beside { table-layout: fixed; }
+  .ig-beside th, .ig-beside td { min-width: 0; padding-left: 4px; padding-right: 4px; }
+  .ig-beside th { white-space: normal; }
+  .ig-beside code { width: auto; padding: 2px 3px; font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
+}

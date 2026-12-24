@@ -469,4 +469,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lazy', step: 5, term: T('先期错误'), english: 'Early error', definition: T('JavaScript 规定必须在程序执行以前报出来的错误，例如括号不配对、同一个作用域里把一个名字声明两次。') },
   { lab: 'lazy', step: 6, term: T('上下文对象'), english: 'Context', definition: T('V8 放在堆上的一块内存，装着被里面的函数用到的局部变量；函数返回以后它还在。') },
   { lab: 'lazy', step: 8, term: T('立即调用函数表达式'), english: 'Immediately invoked function expression (IIFE)', definition: T('写完马上就调用的函数，例如 (function () { … })()；V8 看到前面的左括号或 !，就直接完整地解析。') },
+  { lab: 'ignition', step: 1, term: T('隐含操作数'), english: 'Implicit operand', definition: T('位置由指令集约定好、不写在指令里的操作数，例如栈机的栈顶；指令因此更短。') },
+  { lab: 'ignition', step: 2, term: T('累加器'), english: 'Accumulator', definition: T('约定用来放一个操作数和运算结果的寄存器；指令里只要写另一个操作数。') },
+  { lab: 'ignition', step: 4, term: T('代码密度'), english: 'Code density', definition: T('同样的程序编译以后占多少字节；占得越少，密度越高，缓存里放得下的代码也越多。') },
+  { lab: 'ignition', step: 6, term: T('等价集'), english: 'Equivalence set', definition: T('Ignition 生成字节码时记下的、此刻存着同一个值的一组寄存器；要用其中一个，就挑一个真正写过这个值的。') },
+  { lab: 'ignition', step: 7, term: T('反馈向量'), english: 'Feedback vector', definition: T('V8 给每个函数配的一张表，解释执行时在里面记下每一处运算和调用碰到过什么，优化编译器照着它编译。') },
+  { lab: 'ignition', step: 8, term: T('基线编译器'), english: 'Baseline compiler', definition: T('不做优化、编译得很快的编译器，例如 V8 的 Sparkplug：每条字节码换成一小段固定的机器码。') },
 ];

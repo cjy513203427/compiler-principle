@@ -205,6 +205,7 @@ import { analyzeMacros } from './compiler/macro';
 import { MA_LIMITS } from './compiler/macrolang';
 import { analyzeShapes, SH_LIMITS } from './compiler/shapes';
 import { analyzeLazy, LZ_LIMITS } from './compiler/lazy';
+import { analyzeIgnition, IG_LIMITS } from './compiler/ignition';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -243,8 +244,17 @@ import {
   V8_PREPARSER_SOURCE,
   V8_SCANNER_REFERENCE,
 } from './content/lazy';
+import {
+  ignitionPresets,
+  V8_BYTECODES_SOURCE,
+  V8_IGNITION_REFERENCE,
+  V8_MAGLEV_REFERENCE,
+  V8_OPTIMIZER_SOURCE,
+  V8_SPARKPLUG_REFERENCE,
+} from './content/ignition';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
+import { IgnitionView } from './components/IgnitionView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -359,13 +369,14 @@ const stageNames: Record<Stage, string> = {
   macro: T('宏展开'),
   shapes: T('隐藏类'),
   lazy: T('懒解析'),
+  ignition: T('累加器字节码'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -521,6 +532,11 @@ const inputCopy = {
     title: T('JavaScript 程序'), format: 'function f(a) { … } / (function () { … })()', custom: T('自定义 JavaScript 程序'), file: 'lazy.js',
     field: T('JavaScript 程序代码'), run: T('用五种做法加载'), dirty: T('程序已修改。用五种做法加载后更新右侧结果。'),
     presets: lazyPresets,
+  },
+  ignition: {
+    title: T('JavaScript 程序'), format: 'function f(a, b) { … } / print(f(1, 2));', custom: T('自定义 JavaScript 程序'), file: 'ignition.js',
+    field: T('JavaScript 程序代码'), run: T('编译成五种代码并执行'), dirty: T('程序已修改。编译并执行后更新右侧结果。'),
+    presets: ignitionPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -826,7 +842,11 @@ export default function App() {
     () => (inputKind === 'lazy' ? analyzeLazy(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult;
+  const ignitionResult = useMemo(
+    () => (inputKind === 'ignition' ? analyzeIgnition(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -881,6 +901,7 @@ export default function App() {
     macro: { source: macroPresets[0].code, draft: macroPresets[0].code },
     shapes: { source: shapesPresets[0].code, draft: shapesPresets[0].code },
     lazy: { source: lazyPresets[0].code, draft: lazyPresets[0].code },
+    ignition: { source: ignitionPresets[0].code, draft: ignitionPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1706,6 +1727,13 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'ignition' ? (
+                        <details className="language-help">
+                          <summary>{T('可以写哪些 JavaScript？')}</summary>
+                          <p>{T('函数写成 function f(a, b) { … }，只能写在最外层，里面只能用自己的参数和变量，以及调用别的函数。变量用 let 或 const 声明。语句还有赋值、if / else、while、return 和 print(x);，每句以分号结尾；赋值加上括号也可以写在式子里：a - (a = b)。')}</p>
+                          <p>{T('值有整数、true、false 和 undefined；式子有 + - *、比较、=== !==、&& || !、负号和函数调用。加减乘和比大小只收整数，实参的个数要和参数一样，这两点比真正的 JavaScript 严格。')}</p>
+                          <p>{T('最多 {#0} 个函数，一个函数最多 {#1} 个参数、{#2} 个变量，整数不超过正负 {#3}；最多执行 {#4} 条指令，最多套 {#5} 层调用。', IG_LIMITS.functions, IG_LIMITS.params, IG_LIMITS.variables, IG_LIMITS.integer, IG_LIMITS.steps, IG_LIMITS.calls)}</p>
+                        </details>
                       ) : inputKind === 'lazy' ? (
                         <details className="language-help">
                           <summary>{T('可以写哪些 JavaScript？')}</summary>
@@ -1940,7 +1968,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'lazy' ? (
+                        {inputKind === 'ignition' ? (
+                          ignitionResult?.ok && <IgnitionView key={source} analysis={ignitionResult.analysis} step={currentStep} />
+                        ) : inputKind === 'lazy' ? (
                           lazyResult?.ok && <LazyView key={source} analysis={lazyResult.analysis} step={currentStep} />
                         ) : inputKind === 'shapes' ? (
                           shapesResult?.ok && <ShapesView key={source} analysis={shapesResult.analysis} step={currentStep} />
@@ -2683,6 +2713,12 @@ export default function App() {
                   <a href={V8_HINTS_REFERENCE} target="_blank" rel="noreferrer">V8 · Explicit compile hints ↗</a>
                   <a href={V8_PREPARSER_SOURCE} target="_blank" rel="noreferrer">V8 · preparser.cc ↗</a>
                   <a href={V8_KEYWORDS_SOURCE} target="_blank" rel="noreferrer">V8 · keywords.txt ↗</a>
+                  <p>{T('第 65 个实验于 2026-12-24 编写，来自同一讲关于 Ignition 的部分：累加器、栈帧里的寄存器和 add 的字节码。另核对 V8 讲 Ignition、Sparkplug 和 Maglev 的三篇文章，以及 Node 22 所带的 V8 源码 bytecode-generator.cc、bytecode-register-optimizer.cc、bytecode-array-writer.cc、bytecodes.h、frame-constants.h，并用 Node 22 的 --print-bytecode 逐字节对照。另外两种机器、五种代码的对照和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={V8_IGNITION_REFERENCE} target="_blank" rel="noreferrer">V8 · Ignition ↗</a>
+                  <a href={V8_SPARKPLUG_REFERENCE} target="_blank" rel="noreferrer">V8 · Sparkplug ↗</a>
+                  <a href={V8_MAGLEV_REFERENCE} target="_blank" rel="noreferrer">V8 · Maglev ↗</a>
+                  <a href={V8_BYTECODES_SOURCE} target="_blank" rel="noreferrer">V8 · bytecodes.h ↗</a>
+                  <a href={V8_OPTIMIZER_SOURCE} target="_blank" rel="noreferrer">V8 · bytecode-register-optimizer.cc ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2952,6 +2988,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'ignition'
+                              ? T('累加器 / 栈帧里的寄存器 / 等价集 / 反馈向量 / 基线编译器')
                               : item.id === 'lazy'
                               ? T('查表 / 完美哈希 / 预解析 / 先期错误 / 立即调用')
                               : item.id === 'shapes'
@@ -3169,7 +3207,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3418,6 +3456,16 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'ignition' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 20 讲，这一页讲其中的 Ignition：add 的三条字节码、累加器、栈帧里的寄存器、为什么不分配处理器的寄存器，以及课后把它和 Java、Python 的字节码作比较的问题。同一天核对的是 V8 讲 Ignition、Sparkplug 和 Maglev 的三篇文章，以及 Node 22 所带的 V8 源码 bytecode-generator.cc、bytecode-register-optimizer.cc、bytecode-array-builder.cc、bytecode-array-writer.cc、bytecodes.h 和 frame-constants.h。用来对照的是 Node 22 的 --print-bytecode。另外两种机器、五种代码的对照和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={V8_IGNITION_REFERENCE} target="_blank" rel="noreferrer">V8 · Ignition ↗</a>
+            <a href={V8_SPARKPLUG_REFERENCE} target="_blank" rel="noreferrer">V8 · Sparkplug ↗</a>
+            <a href={V8_MAGLEV_REFERENCE} target="_blank" rel="noreferrer">V8 · Maglev ↗</a>
+            <a href={V8_BYTECODES_SOURCE} target="_blank" rel="noreferrer">V8 · bytecodes.h ↗</a>
+            <a href={V8_OPTIMIZER_SOURCE} target="_blank" rel="noreferrer">V8 · bytecode-register-optimizer.cc ↗</a>
           </>
         )}
         {lesson.id === 'lazy' && (

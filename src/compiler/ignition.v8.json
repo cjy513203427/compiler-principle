@@ -1,0 +1,248 @@
+{
+  "ig-add": {
+    "output": "5",
+    "functions": {
+      "main": { "v8": { "registers": 4, "bytes": "210000 c9 210102 c8 0d02 c7 0d03 c6 66f8f7f604 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [2] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" }, "plain": { "registers": 4, "bytes": "210000 c9 210102 c8 0d02 c7 0d03 c6 66f8f7f604 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [2] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" } },
+      "add": { "v8": { "registers": 0, "bytes": "0b04 3b0300 ae", "text": "Ldar a1 | Add a0, [0] | Return" }, "plain": { "registers": 1, "bytes": "0b03 c9 0b04 3bf900 ae", "text": "Ldar a0 | Star0 | Ldar a1 | Add r0, [0] | Return" } }
+    }
+  },
+  "ig-chain": {
+    "output": "2 -3",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 0d03 c5 0d04 c4 63f8f70404 c8 65f9f806 210000 c9 210208 c8 0d05 c7 0d06 c6 66f8f7f60a c8 65f9f80c 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | LdaSmi [3] | Star4 | LdaSmi [4] | Star5 | CallUndefinedReceiver r1, r2-r5, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [2], [8] | Star1 | LdaSmi [5] | Star2 | LdaSmi [6] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [10] | Star1 | CallUndefinedReceiver1 r0, r1, [12] | LdaUndefined | Return" }, "plain": { "registers": 6, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 0d03 c5 0d04 c4 63f8f70404 c8 65f9f806 210000 c9 210208 c8 0d05 c7 0d06 c6 66f8f7f60a c8 65f9f80c 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | LdaSmi [3] | Star4 | LdaSmi [4] | Star5 | CallUndefinedReceiver r1, r2-r5, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [2], [8] | Star1 | LdaSmi [5] | Star2 | LdaSmi [6] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [10] | Star1 | CallUndefinedReceiver1 r0, r1, [12] | LdaUndefined | Return" } },
+      "poly": { "v8": { "registers": 1, "bytes": "0b03 470102 490201 c9 0b04 480104 490303 3cf900 ae", "text": "Ldar a0 | AddSmi [1], [2] | MulSmi [2], [1] | Star0 | Ldar a1 | SubSmi [1], [4] | MulSmi [3], [3] | Sub r0, [0] | Return" }, "plain": { "registers": 1, "bytes": "0b03 470102 490201 c9 0b04 480104 490303 3cf900 ae", "text": "Ldar a0 | AddSmi [1], [2] | MulSmi [2], [1] | Star0 | Ldar a1 | SubSmi [1], [4] | MulSmi [3], [3] | Sub r0, [0] | Return" } },
+      "mix": { "v8": { "registers": 1, "bytes": "0b04 3b0301 c9 0b05 3bf902 c9 0b06 3cf900 ae", "text": "Ldar a1 | Add a0, [1] | Star0 | Ldar a2 | Add r0, [2] | Star0 | Ldar a3 | Sub r0, [0] | Return" }, "plain": { "registers": 1, "bytes": "0b03 c9 0b04 3bf901 c9 0b05 3bf902 c9 0b06 3cf900 ae", "text": "Ldar a0 | Star0 | Ldar a1 | Add r0, [1] | Star0 | Ldar a2 | Add r0, [2] | Star0 | Ldar a3 | Sub r0, [0] | Return" } }
+    }
+  },
+  "ig-change": {
+    "output": "4 4",
+    "functions": {
+      "main": { "v8": { "registers": 4, "bytes": "210000 c9 210102 c8 0d07 c7 0d03 c6 66f8f7f604 c8 65f9f806 210000 c9 210208 c8 0d07 c7 0d03 c6 66f8f7f60a c8 65f9f80c 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [7] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [2], [8] | Star1 | LdaSmi [7] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [10] | Star1 | CallUndefinedReceiver1 r0, r1, [12] | LdaUndefined | Return" }, "plain": { "registers": 4, "bytes": "210000 c9 210102 c8 0d07 c7 0d03 c6 66f8f7f604 c8 65f9f806 210000 c9 210208 c8 0d07 c7 0d03 c6 66f8f7f60a c8 65f9f80c 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [7] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [2], [8] | Star1 | LdaSmi [7] | Star2 | LdaSmi [3] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [10] | Star1 | CallUndefinedReceiver1 r0, r1, [12] | LdaUndefined | Return" } },
+      "keep": { "v8": { "registers": 0, "bytes": "0b04 3c0300 ae", "text": "Ldar a1 | Sub a0, [0] | Return" }, "plain": { "registers": 1, "bytes": "0b03 c9 0b04 3cf900 ae", "text": "Ldar a0 | Star0 | Ldar a1 | Sub r0, [0] | Return" } },
+      "change": { "v8": { "registers": 1, "bytes": "1903f9 190403 0b03 3cf900 ae", "text": "Mov a0, r0 | Mov a1, a0 | Ldar a0 | Sub r0, [0] | Return" }, "plain": { "registers": 1, "bytes": "0b03 c9 0b04 1803 3cf900 ae", "text": "Ldar a0 | Star0 | Ldar a1 | Star a0 | Sub r0, [0] | Return" } }
+    }
+  },
+  "ig-loop": {
+    "output": "55",
+    "functions": {
+      "main": { "v8": { "registers": 3, "bytes": "210000 c9 210102 c8 0d0a c7 65f8f704 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [10] | Star2 | CallUndefinedReceiver1 r1, r2, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" }, "plain": { "registers": 3, "bytes": "210000 c9 210102 c8 0d0a c7 65f8f704 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [10] | Star2 | CallUndefinedReceiver1 r1, r2, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" } },
+      "sum": { "v8": { "registers": 2, "bytes": "0c c9 0d01 c8 0b03 73f800 9e12 0bf8 3bf901 c9 0bf8 470102 c8 8e130003 0bf9 ae", "text": "LdaZero | Star0 | LdaSmi [1] | Star1 | Ldar a0 | TestLessThanOrEqual r1, [0] | JumpIfFalse [18] | Ldar r1 | Add r0, [1] | Star0 | Ldar r1 | AddSmi [1], [2] | Star1 | JumpLoop [19], [0], [3] | Ldar r0 | Return" }, "plain": { "registers": 3, "bytes": "0c c9 0d01 c8 0bf8 c7 0b03 73f700 9e15 0bf9 c7 0bf8 3bf701 c9 0bf8 470102 c8 8e190003 0bf9 ae", "text": "LdaZero | Star0 | LdaSmi [1] | Star1 | Ldar r1 | Star2 | Ldar a0 | TestLessThanOrEqual r2, [0] | JumpIfFalse [21] | Ldar r0 | Star2 | Ldar r1 | Add r2, [1] | Star0 | Ldar r1 | AddSmi [1], [2] | Star1 | JumpLoop [25], [0], [3] | Ldar r0 | Return" } }
+    }
+  },
+  "ig-swap": {
+    "output": "21",
+    "functions": {
+      "main": { "v8": { "registers": 4, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 66f8f7f604 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" }, "plain": { "registers": 4, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 66f8f7f604 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | CallUndefinedReceiver2 r1, r2, r3, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" } },
+      "swap": { "v8": { "registers": 2, "bytes": "1903f9 190403 19f904 0b03 490a01 c8 0bf9 3bf800 ae", "text": "Mov a0, r0 | Mov a1, a0 | Mov r0, a1 | Ldar a0 | MulSmi [10], [1] | Star1 | Ldar r0 | Add r1, [0] | Return" }, "plain": { "registers": 2, "bytes": "0b03 c9 0b04 1803 0bf9 1804 0b03 490a01 c8 0b04 3bf800 ae", "text": "Ldar a0 | Star0 | Ldar a1 | Star a0 | Ldar r0 | Star a1 | Ldar a0 | MulSmi [10], [1] | Star1 | Ldar a1 | Add r1, [0] | Return" } }
+    }
+  },
+  "ig-logic": {
+    "output": "1 0",
+    "functions": {
+      "main": { "v8": { "registers": 5, "bytes": "210000 c9 210102 c8 0d05 c7 0d01 c6 0d09 c5 63f8f70304 c8 65f9f806 210000 c9 210102 c8 0d0c c7 0d01 c6 0d09 c5 63f8f70308 c8 65f9f80a 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [5] | Star2 | LdaSmi [1] | Star3 | LdaSmi [9] | Star4 | CallUndefinedReceiver r1, r2-r4, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [12] | Star2 | LdaSmi [1] | Star3 | LdaSmi [9] | Star4 | CallUndefinedReceiver r1, r2-r4, [8] | Star1 | CallUndefinedReceiver1 r0, r1, [10] | LdaUndefined | Return" }, "plain": { "registers": 5, "bytes": "210000 c9 210102 c8 0d05 c7 0d01 c6 0d09 c5 63f8f70304 c8 65f9f806 210000 c9 210102 c8 0d0c c7 0d01 c6 0d09 c5 63f8f70308 c8 65f9f80a 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [5] | Star2 | LdaSmi [1] | Star3 | LdaSmi [9] | Star4 | CallUndefinedReceiver r1, r2-r4, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [12] | Star2 | LdaSmi [1] | Star3 | LdaSmi [9] | Star4 | CallUndefinedReceiver r1, r2-r4, [8] | Star1 | CallUndefinedReceiver1 r0, r1, [10] | LdaUndefined | Return" } },
+      "inside": { "v8": { "registers": 0, "bytes": "0b04 740300 9e0c 0b05 720301 9d05 0d01 ae 0c ae", "text": "Ldar a1 | TestGreaterThanOrEqual a0, [0] | JumpIfFalse [12] | Ldar a2 | TestGreaterThan a0, [1] | JumpIfTrue [5] | LdaSmi [1] | Return | LdaZero | Return" }, "plain": { "registers": 1, "bytes": "0b03 c9 0b04 74f900 9e0f 0b03 c9 0b05 72f901 9d05 0d01 ae 0c ae", "text": "Ldar a0 | Star0 | Ldar a1 | TestGreaterThanOrEqual r0, [0] | JumpIfFalse [15] | Ldar a0 | Star0 | Ldar a2 | TestGreaterThan r0, [1] | JumpIfTrue [5] | LdaSmi [1] | Return | LdaZero | Return" } }
+    }
+  },
+  "ig-fib": {
+    "output": "13",
+    "functions": {
+      "main": { "v8": { "registers": 3, "bytes": "210000 c9 210102 c8 0d07 c7 65f8f704 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [7] | Star2 | CallUndefinedReceiver1 r1, r2, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" }, "plain": { "registers": 3, "bytes": "210000 c9 210102 c8 0d07 c7 65f8f704 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [7] | Star2 | CallUndefinedReceiver1 r1, r2, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" } },
+      "fib": { "v8": { "registers": 3, "bytes": "0d02 710300 9e05 0b03 ae 210002 c9 0b03 480104 c8 65f9f805 c9 210002 c8 0b03 480207 c7 65f8f708 3bf901 ae", "text": "LdaSmi [2] | TestLessThan a0, [0] | JumpIfFalse [5] | Ldar a0 | Return | LdaGlobal [0], [2] | Star0 | Ldar a0 | SubSmi [1], [4] | Star1 | CallUndefinedReceiver1 r0, r1, [5] | Star0 | LdaGlobal [0], [2] | Star1 | Ldar a0 | SubSmi [2], [7] | Star2 | CallUndefinedReceiver1 r1, r2, [8] | Add r0, [1] | Return" }, "plain": { "registers": 3, "bytes": "0b03 c9 0d02 71f900 9e05 0b03 ae 210002 c9 0b03 480104 c8 65f9f805 c9 210002 c8 0b03 480207 c7 65f8f708 3bf901 ae", "text": "Ldar a0 | Star0 | LdaSmi [2] | TestLessThan r0, [0] | JumpIfFalse [5] | Ldar a0 | Return | LdaGlobal [0], [2] | Star0 | Ldar a0 | SubSmi [1], [4] | Star1 | CallUndefinedReceiver1 r0, r1, [5] | Star0 | LdaGlobal [0], [2] | Star1 | Ldar a0 | SubSmi [2], [7] | Star2 | CallUndefinedReceiver1 r1, r2, [8] | Add r0, [1] | Return" } }
+    }
+  },
+  "ig-wide": {
+    "output": "41110",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 0d03 c5 0d04 c4 63f8f70404 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | LdaSmi [3] | Star4 | LdaSmi [4] | Star5 | CallUndefinedReceiver r1, r2-r5, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" }, "plain": { "registers": 6, "bytes": "210000 c9 210102 c8 0d01 c7 0d02 c6 0d03 c5 0d04 c4 63f8f70404 c8 65f9f806 0e ae", "text": "LdaGlobal [0], [0] | Star0 | LdaGlobal [1], [2] | Star1 | LdaSmi [1] | Star2 | LdaSmi [2] | Star3 | LdaSmi [3] | Star4 | LdaSmi [4] | Star5 | CallUndefinedReceiver r1, r2-r5, [4] | Star1 | CallUndefinedReceiver1 r0, r1, [6] | LdaUndefined | Return" } },
+      "four": { "v8": { "registers": 1, "bytes": "210000 c9 65f90302 c9 0b04 3bf904 c9 0b05 3bf905 c9 0b06 3bf906 ae", "text": "LdaGlobal [0], [0] | Star0 | CallUndefinedReceiver1 r0, a0, [2] | Star0 | Ldar a1 | Add r0, [4] | Star0 | Ldar a2 | Add r0, [5] | Star0 | Ldar a3 | Add r0, [6] | Return" }, "plain": { "registers": 2, "bytes": "210000 c9 0b03 c8 65f9f802 c9 0b04 3bf904 c9 0b05 3bf905 c9 0b06 3bf906 ae", "text": "LdaGlobal [0], [0] | Star0 | Ldar a0 | Star1 | CallUndefinedReceiver1 r0, r1, [2] | Star0 | Ldar a1 | Add r0, [4] | Star0 | Ldar a2 | Add r0, [5] | Star0 | Ldar a3 | Add r0, [6] | Return" } },
+      "bytes": { "v8": { "registers": 5, "bytes": "0c c9 0d64 c8 000de803 c7 010d409c0000 c6 0bf9 3b0300 c5 0bf8 3bf501 c5 0bf7 3bf502 c5 0bf6 3bf503 ae", "text": "LdaZero | Star0 | LdaSmi [100] | Star1 | LdaSmi.Wide [1000] | Star2 | LdaSmi.ExtraWide [40000] | Star3 | Ldar r0 | Add a0, [0] | Star4 | Ldar r1 | Add r4, [1] | Star4 | Ldar r2 | Add r4, [2] | Star4 | Ldar r3 | Add r4, [3] | Return" }, "plain": { "registers": 5, "bytes": "0c c9 0d64 c8 000de803 c7 010d409c0000 c6 0b03 c5 0bf9 3bf500 c5 0bf8 3bf501 c5 0bf7 3bf502 c5 0bf6 3bf503 ae", "text": "LdaZero | Star0 | LdaSmi [100] | Star1 | LdaSmi.Wide [1000] | Star2 | LdaSmi.ExtraWide [40000] | Star3 | Ldar a0 | Star4 | Ldar r0 | Add r4, [0] | Star4 | Ldar r1 | Add r4, [1] | Star4 | Ldar r2 | Add r4, [2] | Star4 | Ldar r3 | Add r4, [3] | Return" } }
+    }
+  },
+  "random-2": {
+    "output": "40305",
+    "functions": {
+      "main": { "v8": { "registers": 3, "bytes": "000dd4fe c8 210000 c7 64f702 70f804 9d10 000d7fff c8 0d02 74f805 9d04 0c c9 210106 c8 210000 c7 64f708 c7 65f8f70a 0e ae" }, "plain": { "registers": 3, "bytes": "000dd4fe c8 210000 c7 64f702 70f804 9d10 000d7fff c8 0d02 74f805 9d04 0c c9 210106 c8 210000 c7 64f708 c7 65f8f70a 0e ae" } },
+      "f0": { "v8": { "registers": 4, "bytes": "0d0a c7 010d409c0000 72f700 9e6e 000d8000 c7 0d7f 74f701 9e62 0d0a c7 0d0a 73f702 9e58 12 9e55 0c 9c52 010d80380100 c7 0d02 73f703 9e1a 210004 c7 0d81 c6 0d9c 70f606 c6 65f7f607 010ded790700 c8 0d62 c7 0df6 71f709 9d10 0d89 c7 010dc063ffff 71f70a 9e12 210004 c7 000d18fc c6 65f7f60b 0d05 c9 8f02 010d719d0000 ae" }, "plain": { "registers": 4, "bytes": "0d0a c7 010d409c0000 72f700 9e6e 000d8000 c7 0d7f 74f701 9e62 0d0a c7 0d0a 73f702 9e58 12 9e55 0c 9c52 010d80380100 c7 0d02 73f703 9e1a 210004 c7 0d81 c6 0d9c 70f606 c6 65f7f607 010ded790700 c8 0d62 c7 0df6 71f709 9d10 0d89 c7 010dc063ffff 71f70a 9e12 210004 c7 000d18fc c6 65f7f60b 0d05 c9 8f02 010d719d0000 ae" } }
+    }
+  },
+  "random-3": {
+    "output": "3 1118 3",
+    "functions": {
+      "main": { "v8": { "registers": 8, "bytes": "210000 c8 010d409c0000 c7 0d7f c6 0d07 c5 63f8f70302 c8 010d409c0000 74f804 9d13 0c 9b10 000d2c01 c8 000de803 72f805 9d38 210106 c8 210208 c7 210208 c6 0d03 c5 0dfb c4 66f6f5f40a c6 210000 c5 0c c4 0d01 c3 0d80 c2 63f5f4030c c5 66f7f6f50e c7 65f8f710 8f12 210208 c8 0d80 c7 0d11 c6 66f8f7f612 c9 210106 c8 210000 c7 0dfd c6 0c c5 0c c4 63f7f60314 c7 65f8f716 210106 c8 210208 c7 0dff c6 0d02 c5 66f7f6f518 c7 65f8f71a 0e ae" }, "plain": { "registers": 8, "bytes": "210000 c8 010d409c0000 c7 0d7f c6 0d07 c5 63f8f70302 c8 010d409c0000 74f804 9d13 0c 9b10 000d2c01 c8 000de803 72f805 9d38 210106 c8 210208 c7 210208 c6 0d03 c5 0dfb c4 66f6f5f40a c6 210000 c5 0c c4 0d01 c3 0d80 c2 63f5f4030c c5 66f7f6f50e c7 65f8f710 8f12 210208 c8 0d80 c7 0d11 c6 66f8f7f612 c9 210106 c8 210000 c7 0dfd c6 0c c5 0c c4 63f7f60314 c7 65f8f716 210106 c8 210208 c7 0dff c6 0d02 c5 66f7f6f518 c7 65f8f71a 0e ae" } },
+      "f1": { "v8": { "registers": 3, "bytes": "0c c9 0bf9 470100 c9 0d02 72f901 9e08 19f903 0b03 ae 010d107a0700 1803 c8 0bf9 004780000200 c7 8e250003" }, "plain": { "registers": 4, "bytes": "0c c9 0bf9 470100 c9 0bf9 c6 0d02 72f601 9e07 0bf9 1803 ae 010d107a0700 1803 c8 0bf9 004780000200 c7 8e270003" } },
+      "f0": { "v8": { "registers": 1, "bytes": "0b03 3b0500 c9 0b04 0048e8030100 3bf902 1804 000d5e04 ae" }, "plain": { "registers": 1, "bytes": "0b05 c9 0b03 3bf900 c9 0b04 0048e8030100 3bf902 1804 000d5e04 ae" } }
+    }
+  },
+  "random-5": {
+    "output": "undefined 20967973",
+    "functions": {
+      "main": { "v8": { "registers": 5, "bytes": "0d81 c9 0dfe 72f900 9e30 210001 c9 210103 c8 000dac00 c7 010d00204e00 c6 0d9c c5 63f8f70305 c8 65f9f807 210001 c9 000d8403 c8 65f9f809 210001 c9 210103 c8 0dfd c7 0dfe c6 0dff c5 63f8f7030b c8 65f9f80d 210001 c9 21020f c8 0dff c7 0d06 c6 0d01 c5 63f8f70311 c8 65f9f813 0e ae" }, "plain": { "registers": 5, "bytes": "0d81 c9 0dfe 72f900 9e30 210001 c9 210103 c8 000dac00 c7 010d00204e00 c6 0d9c c5 63f8f70305 c8 65f9f807 210001 c9 000d8403 c8 65f9f809 210001 c9 210103 c8 0dfd c7 0dfe c6 0dff c5 63f8f7030b c8 65f9f80d 210001 c9 21020f c8 0dff c7 0d06 c6 0d01 c5 63f8f70311 c8 65f9f813 0e ae" } },
+      "f1": { "v8": { "registers": 4, "bytes": "190503 1903f9 0bf9 3bf900 c6 0b05 0048e8030100 3bf602 c8 0b05 9c17 010d90eefeff 1805 1804 1803 487f03 1804 1805 8f0f 0b03 3bf904 1803 c7 19f904 0b04 0b05 00492c010600 3c0405 ae" }, "plain": { "registers": 4, "bytes": "0b05 1803 c9 0bf9 c6 0b05 3bf600 c6 0b03 0048e8030100 3bf602 c8 0b03 9c19 010d90eefeff 1805 1804 1803 0b04 487f03 1804 1805 8f11 0bf9 c6 0b03 3bf604 1803 c7 0bf9 1804 0b04 c6 0b05 00492c010600 3cf605 ae" } },
+      "f0": { "v8": { "registers": 5, "bytes": "0c c9 0d01 71f900 9e40 0bf9 470101 c9 0b05 70f902 58 9e11 0b03 74f903 9e0a 0dff c5 0d7f 73f504 57 c8 9b1b 0bf9 730505 c7 9c0d 000d8200 c5 0b04 3bf506 c6 0b05 5507 1804 8e410008 010d97eefeff 1803 0e ae" }, "plain": { "registers": 5, "bytes": "0c c9 0bf9 c5 0d01 71f500 9e51 0bf9 470101 c9 0bf9 c5 0b05 70f502 58 9e14 0bf9 c5 0b03 74f503 9e0a 0dff c5 0d7f 73f504 57 c8 0bf8 9b24 0b05 c5 0bf9 73f505 c7 0bf7 9c11 0b03 1803 000d8200 c5 0b04 3bf506 c6 0b05 5507 1804 8e550008 010d97eefeff 1803 0e ae" } }
+    }
+  },
+  "random-6": {
+    "output": "-129 -128 2",
+    "functions": {
+      "main": { "v8": { "registers": 9, "bytes": "0d80 c9 0c 73f900 9e47 210001 c9 000d7fff c8 65f9f803 210001 c9 210105 c8 0d02 c7 010d149b0000 c6 210105 c5 000de803 c4 0d7f c3 0d80 c2 0c c1 63f5f40407 c5 000dd4fe c4 63f8f70409 c8 65f9f80b 210001 c9 210105 c8 0d06 c7 0d04 c6 0d02 c5 0d08 c4 63f8f7040d c8 65f9f80f 0e ae" }, "plain": { "registers": 9, "bytes": "0d80 c9 0c 73f900 9e47 210001 c9 000d7fff c8 65f9f803 210001 c9 210105 c8 0d02 c7 010d149b0000 c6 210105 c5 000de803 c4 0d7f c3 0d80 c2 0c c1 63f5f40407 c5 000dd4fe c4 63f8f70409 c8 65f9f80b 210001 c9 210105 c8 0d06 c7 0d04 c6 0d02 c5 0d08 c4 63f8f7040d c8 65f9f80f 0e ae" } },
+      "f0": { "v8": { "registers": 6, "bytes": "0c c9 0d04 71f900 9e39 0c c8 0d03 71f801 9e17 1905f6 0b06 47fb02 5503 c5 0bf8 470104 c8 8e180105 0b03 3d0407 c4 0b06 3c0508 3bf406 c7 0bf9 470109 c9 8e3a000a 0b05 ae" }, "plain": { "registers": 7, "bytes": "0c c9 0bf9 c4 0d04 71f400 9e42 0c c8 0bf8 c4 0d03 71f401 9e17 0b05 c6 0b06 47fb02 5503 c5 0bf8 470104 c8 8e1b0105 0b04 c4 0b03 3df407 c4 0b05 c3 0b06 3cf308 3bf406 c7 0bf9 470109 c9 8e46000a 0b05 ae" } }
+    }
+  },
+  "random-7": {
+    "output": "-40824995 -40824995 -40950738 -11",
+    "functions": {
+      "main": { "v8": { "registers": 8, "bytes": "210000 c7 000d7fff c6 000d2c01 c5 0d06 c4 0d02 c3 63f7f60402 c9 0c c8 0d02 71f804 9e1d 210105 c7 0bf9 00478b000700 c6 65f7f608 0bf8 47010a c8 8e1e000b 210105 c7 210000 c6 0d01 c5 0d05 c4 0d03 c3 0d07 c2 63f6f5040c c6 65f7f60e 210105 c7 210210 c6 0d03 c5 0d02 c4 66f6f5f412 c6 65f7f614 0e ae" }, "plain": { "registers": 8, "bytes": "210000 c7 000d7fff c6 000d2c01 c5 0d06 c4 0d02 c3 63f7f60402 c9 0c c8 0bf8 c7 0d02 71f704 9e1d 210105 c7 0bf9 00478b000700 c6 65f7f608 0bf8 47010a c8 8e21000b 210105 c7 210000 c6 0d01 c5 0d05 c4 0d03 c3 0d07 c2 63f6f5040c c6 65f7f60e 210105 c7 210210 c6 0d03 c5 0d02 c4 66f6f5f412 c6 65f7f614 0e ae" } },
+      "f1": { "v8": { "registers": 9, "bytes": "0df5 1803 210000 c9 0b04 480a02 c8 0b04 3d0303 c7 210000 c5 0d0a c2 1904f4 1903f3 19f3f1 63f5f40404 c5 1904f6 63f9f80406 1804 0b03 ae" }, "plain": { "registers": 9, "bytes": "0df5 1803 210000 c9 0b04 480a02 c8 0b03 c7 0b04 3df703 c7 0b04 1804 c6 210000 c5 0b04 c4 0b03 c3 0d0a c2 0b03 c1 63f5f40404 c5 63f9f80406 1804 0b03 ae" } },
+      "f0": { "v8": { "registers": 6, "bytes": "0c c9 0d04 71f900 9e31 0bf9 470101 c9 0c c8 0d02 71f802 9e1e 1904f7 19f703 0d0a c4 0b05 3bf404 3c0303 c6 0bf8 470105 c8 8e1f0106 8e320007 0b05 0048e8030800 0148409c000009000000 1803 0dfb 1804 0147409c00000a000000 1806 0d80 c5 0b03 3cf50c c5 0b03 3b060d 3df50b ae" }, "plain": { "registers": 6, "bytes": "0c c9 0bf9 c5 0d04 71f500 9e36 0bf9 470101 c9 0c c8 0bf8 c5 0d02 71f502 9e20 0b04 c7 0bf7 1803 c5 0d0a c4 0b05 3bf404 3cf503 c6 0bf8 470105 c8 8e240106 8e3a0007 0b05 0048e8030800 0148409c000009000000 1803 0dfb 1804 0147409c00000a000000 1806 0d80 c5 0b03 3cf50c c5 0b06 c4 0b03 3bf40d 3df50b ae" } }
+    }
+  },
+  "random-8": {
+    "output": "-29",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "0c c9 0d02 71f900 9e23 000de500 c6 0d0a 74f601 9e17 0bf9 470102 c9 010d409c0000 c8 0c c7 9b02 8e240003 210004 c6 210106 c5 0d06 c4 65f5f408 c5 65f6f50a 0e ae" }, "plain": { "registers": 6, "bytes": "0c c9 0bf9 c6 0d02 71f600 9e25 000de500 c6 0d0a 74f601 9e19 0bf9 470102 c9 010d409c0000 c8 0c c7 0bf7 9b02 8e290003 210004 c6 210106 c5 0d06 c4 65f5f408 c5 65f6f50a 0e ae" } },
+      "f0": { "v8": { "registers": 7, "bytes": "0d02 1803 010d409c0000 1903f3 1803 73f300 c9 9b3e 0c c6 0d03 71f601 9e1c 0b03 3cf603 01477011010002000000 c4 0bf6 470104 c6 8e1d0005 0b03 0149409c000007000000 0149000cfeff06000000 c5 1803 0e c8 000d2c01 c8 1903f7 0de3 ae" }, "plain": { "registers": 7, "bytes": "0d02 1803 c3 010d409c0000 1803 73f300 c9 0bf9 9b46 0c c6 0bf6 c3 0d03 71f301 9e1f 0bf6 c3 0b03 3cf303 01477011010002000000 c4 0bf6 470104 c6 8e230005 0b03 0149409c000007000000 0149000cfeff06000000 c5 0bf5 1803 0e c8 000d2c01 c8 0b03 c7 0de3 ae" } }
+    }
+  },
+  "random-9": {
+    "output": "0 -127 -127 -127 -127 -127 undefined",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "210000 c9 0c c8 65f9f802 210000 c9 210104 c8 0d04 c7 0d08 c6 0d03 c5 63f8f70306 c8 65f9f808 210000 c9 21020a c8 0dfd c7 0d04 c6 0d08 c5 0d02 c4 63f8f7040c c8 65f9f80e 0e ae" }, "plain": { "registers": 6, "bytes": "210000 c9 0c c8 65f9f802 210000 c9 210104 c8 0d04 c7 0d08 c6 0d03 c5 63f8f70306 c8 65f9f808 210000 c9 21020a c8 0dfd c7 0d04 c6 0d08 c5 0d02 c4 63f8f7040c c8 65f9f80e 0e ae" } },
+      "f1": { "v8": { "registers": 9, "bytes": "0c c9 0d01 71f900 9e89 0d02 c6 0b06 74f601 9e7f 19f904 190405 0c c8 0d04 71f802 9e35 210003 c6 0b04 3c0406 c5 210107 c4 000de803 c1 1904f3 1905f2 63f4f30309 3bf505 c5 65f6f50b 190504 0bf8 47010d c8 8e36010e 0b06 47030f 72f910 9d18 0d03 1805 0c 710511 9d0e 000d8000 c6 0d7f 74f612 9d13 000d7fff 1804 0b06 480214 3b0413 c7 8f02 0bf9 470115 c9 8e8a0016 0e ae" }, "plain": { "registers": 9, "bytes": "0c c9 0bf9 c6 0d01 71f600 9e97 0d02 c6 0b06 74f601 9e8d 0bf9 1804 1804 1805 0c c8 0bf8 c6 0d04 71f602 9e39 210003 c6 0b04 c5 0b04 3cf506 c5 210107 c4 0b04 c3 0b05 c2 000de803 c1 63f4f30309 3bf505 c5 65f6f50b 0b05 1804 0bf8 47010d c8 8e3d010e 0bf9 c6 0b06 47030f 72f610 9d19 0d03 1805 c6 0c 71f611 9d0e 000d8000 c6 0d7f 74f612 9d14 000d7fff 1804 c6 0b06 480214 3bf613 c7 8f02 0bf9 470115 c9 8e9b0016 0e ae" } },
+      "f0": { "v8": { "registers": 3, "bytes": "0c c9 0d04 71f900 9e20 0bf9 470101 c9 010d409c0000 c7 0b05 3bf703 490502 c8 0d80 1805 8e210004 190504 0b04 470105 ae" }, "plain": { "registers": 3, "bytes": "0c c9 0bf9 c7 0d04 71f700 9e20 0bf9 470101 c9 010d409c0000 c7 0b05 3bf703 490502 c8 0d80 1805 8e240004 0b05 1804 470105 ae" } }
+    }
+  },
+  "random-10": {
+    "output": "-1007",
+    "functions": {
+      "main": { "v8": { "registers": 7, "bytes": "0df9 c7 010dc063ffff 71f700 9d20 0dff c7 0d0a 71f701 9d16 0d80 c7 0d64 70f702 9e0c 0d0a c7 0dff 72f703 9e10 010d3e9c0000 c9 000d7fff c8 8f02 210004 c7 210106 c6 0d05 c5 0d04 c4 0d07 c3 63f6f50308 c6 65f7f60a 0e ae" }, "plain": { "registers": 7, "bytes": "0df9 c7 010dc063ffff 71f700 9d20 0dff c7 0d0a 71f701 9d16 0d80 c7 0d64 70f702 9e0c 0d0a c7 0dff 72f703 9e10 010d3e9c0000 c9 000d7fff c8 8f02 210004 c7 210106 c6 0d05 c5 0d04 c4 0d07 c3 63f6f50308 c6 65f7f60a 0e ae" } },
+      "f0": { "v8": { "registers": 4, "bytes": "0b03 3b0500 c6 0b04 3c0501 74f602 9e0d 0b05 0047e8030300 5504 ae 0df9 c6 0b04 5506 3cf605 ae" }, "plain": { "registers": 5, "bytes": "0b05 c6 0b03 3bf600 c6 0b05 c5 0b04 3cf501 74f602 9e0d 0b05 0047e8030300 5504 ae 0df9 c6 0b04 5506 3cf605 ae" } }
+    }
+  },
+  "random-11": {
+    "output": "0",
+    "functions": {
+      "main": { "v8": { "registers": 7, "bytes": "0d64 c8 0d0a 70f800 9d11 11 9e0e 000de803 c8 0dfb 70f801 9e0e 010d7365ffff c9 000de803 c9 210002 c8 210104 c7 0d03 c6 0d03 c5 0dff c4 0c c3 63f7f60406 c7 65f8f708 0e ae" }, "plain": { "registers": 7, "bytes": "0d64 c8 0d0a 70f800 9d11 11 9e0e 000de803 c8 0dfb 70f801 9e0e 010d7365ffff c9 000de803 c9 210002 c8 210104 c7 0d03 c6 0d03 c5 0dff c4 0c c3 63f7f60406 c7 65f8f708 0e ae" } },
+      "f0": { "v8": { "registers": 5, "bytes": "0c c9 0d01 71f900 9e31 0bf9 470101 c9 0d62 c8 0b05 47ff03 490502 c7 0c c6 0d01 71f604 9e12 0bf6 470105 c6 0d04 1805 1803 8e130106 8e320007 0b06 490309 c5 0b06 3cf508 ae" }, "plain": { "registers": 5, "bytes": "0c c9 0bf9 c5 0d01 71f500 9e34 0bf9 470101 c9 0d62 c8 0b05 47ff03 490502 c7 0c c6 0bf6 c5 0d01 71f504 9e12 0bf6 470105 c6 0d04 1805 1803 8e160106 8e380007 0b06 490309 c5 0b06 1806 3cf508 ae" } }
+    }
+  },
+  "random-12": {
+    "output": "-3 -250 undefined",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "210000 c8 210102 c7 0d02 c6 0dfd c5 0dfd c4 63f7f60304 c7 65f8f706 210000 c8 210208 c7 0d02 c6 0d02 c5 66f7f6f50a c7 65f8f70c 210000 c8 21030e c7 0d02 c6 0d08 c5 0d02 c4 63f7f60310 c7 65f8f712 0e ae" }, "plain": { "registers": 6, "bytes": "210000 c8 210102 c7 0d02 c6 0dfd c5 0dfd c4 63f7f60304 c7 65f8f706 210000 c8 210208 c7 0d02 c6 0d02 c5 66f7f6f50a c7 65f8f70c 210000 c8 21030e c7 0d02 c6 0d08 c5 0d02 c4 63f7f60310 c7 65f8f712 0e ae" } },
+      "f2": { "v8": { "registers": 1, "bytes": "0d64 c9 0b03 3c0401 3cf900 1803 0e ae" }, "plain": { "registers": 2, "bytes": "0d64 c9 0b04 c8 0b03 3cf801 3cf900 1803 0e ae" } },
+      "f1": { "v8": { "registers": 7, "bytes": "210000 c6 010d409c0000 c5 1904f4 19f4f3 63f6f50302 1803 c9 0c c8 0d03 71f804 9e29 000d8000 c6 000d7fff 70f605 9e1b 0bf8 470106 c8 1903f7 010d409c0000 c6 0b03 3cf607 480308 ae 000d06ff ae" }, "plain": { "registers": 7, "bytes": "210000 c6 010d409c0000 c5 0b04 c4 0b04 c3 63f6f50302 1803 c9 0c c8 0bf8 c6 0d03 71f604 9e29 000d8000 c6 000d7fff 70f605 9e1b 0bf8 470106 c8 0b03 c7 010d409c0000 c6 0bf7 3cf607 480308 ae 000d06ff ae" } },
+      "f0": { "v8": { "registers": 2, "bytes": "0b04 5501 004981000000 c9 000d7fff 720302 9e16 000ded03 c8 0bf9 3b0404 3bf803 1805 19f905 0b05 0b04 ae" }, "plain": { "registers": 3, "bytes": "0b04 5501 004981000000 c9 0b03 c8 000d7fff 72f802 9e18 000ded03 c8 0b04 c7 0bf9 3bf704 3bf803 1805 0bf9 1805 0b04 ae" } }
+    }
+  },
+  "random-13": {
+    "output": "true 133 100",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "0d81 c8 000de803 70f800 9d0f 210001 c8 11 c7 65f8f703 0d80 c9 210001 c8 210105 c7 0c c6 0d02 c5 0d05 c4 63f7f60307 c7 65f8f709 210001 c8 21020b c7 64f70d c7 65f8f70f 0e ae" }, "plain": { "registers": 6, "bytes": "0d81 c8 000de803 70f800 9d0f 210001 c8 11 c7 65f8f703 0d80 c9 210001 c8 210105 c7 0c c6 0d02 c5 0d05 c4 63f7f60307 c7 65f8f709 210001 c8 21020b c7 64f70d c7 65f8f70f 0e ae" } },
+      "f1": { "v8": { "registers": 2, "bytes": "010d409c0000 c9 0d9f 70f900 9d0c 0d08 c9 0dff 72f901 9e05 0d64 ae 0d02 c9 000d7cff 70f902 9e11 210003 c9 010de00f0100 c8 65f9f805 000d8000 ae" }, "plain": { "registers": 2, "bytes": "010d409c0000 c9 0d9f 70f900 9d0c 0d08 c9 0dff 72f901 9e05 0d64 ae 0d02 c9 000d7cff 70f902 9e11 210003 c9 010de00f0100 c8 65f9f805 000d8000 ae" } },
+      "f0": { "v8": { "registers": 2, "bytes": "0b04 49f900 1803 0dfb c9 000de803 c8 190504 0b04 004780000100 ae" }, "plain": { "registers": 2, "bytes": "0b04 49f900 1803 0dfb c9 000de803 c8 0b05 1804 004780000100 ae" } }
+    }
+  },
+  "random-14": {
+    "output": "undefined",
+    "functions": {
+      "main": { "v8": { "registers": 5, "bytes": "210000 c9 0d64 c8 0d80 c7 0d81 c6 63f9f80302 210104 c9 210000 c8 0dfe c7 0d07 c6 0d06 c5 63f8f70306 c8 65f9f808 0e ae" }, "plain": { "registers": 5, "bytes": "210000 c9 0d64 c8 0d80 c7 0d81 c6 63f9f80302 210104 c9 210000 c8 0dfe c7 0d07 c6 0d06 c5 63f8f70306 c8 65f9f808 0e ae" } },
+      "f0": { "v8": { "registers": 0, "bytes": "190504 0e ae" }, "plain": { "registers": 0, "bytes": "0b05 1804 0e ae" } }
+    }
+  },
+  "random-15": {
+    "output": "undefined -129 -603",
+    "functions": {
+      "main": { "v8": { "registers": 8, "bytes": "0d0a c8 000d7fff 70f800 9d0c 0d64 c8 0dfb 70f801 9e2b 210002 c8 010d0feffeff c7 210105 c6 0dfb c5 0d03 c4 000d8000 c3 63f6f50307 3bf704 c7 65f8f709 8f2e 210105 c8 0d03 c7 21020b c6 000de803 c5 010d409c0000 c4 0d01 c3 0d64 c2 63f6f5040d c6 0d80 c5 63f8f7030f c9 210002 c8 210311 c7 0d07 c6 0dff c5 0d08 c4 63f7f60313 c7 65f8f715 210002 c8 21020b c7 0d01 c6 0d02 c5 0d07 c4 0dfd c3 63f7f60417 c7 65f8f719 210002 c8 210105 c7 0d03 c6 0dfd c5 0d06 c4 63f7f6031b c7 65f8f71d 0e ae" }, "plain": { "registers": 8, "bytes": "0d0a c8 000d7fff 70f800 9d0c 0d64 c8 0dfb 70f801 9e2b 210002 c8 010d0feffeff c7 210105 c6 0dfb c5 0d03 c4 000d8000 c3 63f6f50307 3bf704 c7 65f8f709 8f2e 210105 c8 0d03 c7 21020b c6 000de803 c5 010d409c0000 c4 0d01 c3 0d64 c2 63f6f5040d c6 0d80 c5 63f8f7030f c9 210002 c8 210311 c7 0d07 c6 0dff c5 0d08 c4 63f7f60313 c7 65f8f715 210002 c8 21020b c7 0d01 c6 0d02 c5 0d07 c4 0dfd c3 63f7f60417 c7 65f8f719 210002 c8 210105 c7 0d03 c6 0dfd c5 0d06 c4 63f7f6031b c7 65f8f71d 0e ae" } },
+      "f2": { "v8": { "registers": 7, "bytes": "0df9 c7 0d80 74f700 9d25 0b05 700301 9d09 0dfb 720502 9d17 0d80 c7 0b05 71f703 9e23 0d01 9c1f 0b05 700304 9e18 000dd4fe c8 0b03 5506 c7 0bf8 3bf807 3bf705 1803 8f46 0dfb c7 0dff 72f708 9e09 0b04 740509 9d22 21000a c7 21010d c6 0d7f c5 1903f4 19f4f3 63f6f5030f 48070c c6 65f7f611 0b05 0c c9 0d02 71f913 9e0c 0bf9 470114 c9 8e0d0015 0b03 ae" }, "plain": { "registers": 7, "bytes": "0df9 c7 0d80 74f700 9d2e 0b03 c7 0b05 70f701 9d0c 0b05 c7 0dfb 72f702 9d1a 0d80 c7 0b05 71f703 9e29 0d01 9c25 0b03 c7 0b05 70f704 9e1b 000dd4fe c8 0b03 5506 c7 0bf8 c6 0bf8 3bf607 3bf705 1803 8f4c 0dfb c7 0dff 72f708 9e0c 0b05 c7 0b04 74f709 9d22 21000a c7 21010d c6 0d7f c5 0b03 c4 0b03 c3 63f6f5030f 48070c c6 65f7f611 0b05 0c c9 0bf9 c7 0d02 71f713 9e0c 0bf9 470114 c9 8e100015 0b03 ae" } },
+      "f1": { "v8": { "registers": 2, "bytes": "0b03 00487fff0000 c8 0b05 476401 70f802 c9 9b28 190506 190406 0b06 5503 1806 010d90eefeff c8 0b05 3cf805 c8 0b04 00482c010600 3bf804 1804 000d7fff 1805 ae" }, "plain": { "registers": 2, "bytes": "0b03 00487fff0000 c8 0b05 476401 70f802 c9 0bf9 9b28 0b05 1806 0b04 1806 5503 1806 010d90eefeff c8 0b05 3cf805 c8 0b04 00482c010600 3bf804 1804 000d7fff 1805 ae" } },
+      "f0": { "v8": { "registers": 0, "bytes": "190305 0e ae" }, "plain": { "registers": 0, "bytes": "0b03 1805 0e ae" } }
+    }
+  },
+  "random-16": {
+    "output": "3 -130 -200",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "0d80 c8 000d18fc 71f800 9e11 000d7fff c9 0147409c000001000000 210002 c8 210104 c7 0d03 c6 65f7f606 c7 65f8f708 210002 c8 21020a c7 0d06 c6 0d04 c5 0dfe c4 63f7f6030c c7 65f8f70e 210002 c8 210310 c7 0dfe c6 0d08 c5 0d04 c4 63f7f60312 c7 65f8f714 0e ae" }, "plain": { "registers": 6, "bytes": "0d80 c8 000d18fc 71f800 9e13 000d7fff c9 0bf9 0147409c000001000000 210002 c8 210104 c7 0d03 c6 65f7f606 c7 65f8f708 210002 c8 21020a c7 0d06 c6 0d04 c5 0dfe c4 63f7f6030c c7 65f8f70e 210002 c8 210310 c7 0dfe c6 0d08 c5 0d04 c4 63f7f60312 c7 65f8f714 0e ae" } },
+      "f2": { "v8": { "registers": 1, "bytes": "0b03 490100 1804 1803 c9 496401 ae" }, "plain": { "registers": 1, "bytes": "0b03 1803 490100 1804 0b04 1803 0b04 c9 0b04 496401 ae" } },
+      "f1": { "v8": { "registers": 1, "bytes": "0b03 470a00 1804 c9 000d7eff ae" }, "plain": { "registers": 1, "bytes": "0b03 470a00 1804 c9 000d7eff ae" } },
+      "f0": { "v8": { "registers": 3, "bytes": "0d01 c7 0b03 3c0300 70f701 58 c9 9c1d 0c c8 0bf8 470102 c8 0d03 72f803 9e05 0b03 ae 19f803 0b03 8e150004 000de803 ae" }, "plain": { "registers": 4, "bytes": "0d01 c7 0b03 c6 0b03 3cf600 70f701 58 c9 0bf9 9c1f 0c c8 0bf8 470102 c8 0bf8 c7 0d03 72f703 9e05 0b03 ae 0bf8 1803 8e170004 000de803 ae" } }
+    }
+  },
+  "random-18": {
+    "output": "304 127",
+    "functions": {
+      "main": { "v8": { "registers": 7, "bytes": "0c c9 0d04 71f900 9e1e 0bf9 470101 c9 210002 c6 0dfd c5 0bf9 5504 c4 66f6f5f405 c7 8e1f0007 0e c8 000d8000 c8 210108 c6 210002 c5 0dfd c4 0d04 c3 66f5f4f30a c5 65f6f50c 210108 c6 21020e c5 64f510 c5 65f6f512 0e ae" }, "plain": { "registers": 7, "bytes": "0c c9 0bf9 c6 0d04 71f600 9e1e 0bf9 470101 c9 210002 c6 0dfd c5 0bf9 5504 c4 66f6f5f405 c7 8e220007 0e c8 000d8000 c8 210108 c6 210002 c5 0dfd c4 0d04 c3 66f5f4f30a c5 65f6f50c 210108 c6 21020e c5 64f510 c5 65f6f512 0e ae" } },
+      "f1": { "v8": { "registers": 7, "bytes": "0c c9 0d03 71f900 9e47 0d64 c4 0c 71f401 9d3e 0bf9 470102 c9 000d8000 70f903 c8 9b2a 11 c7 9b26 0bf9 480a04 c4 0bf9 480705 70f406 58 c6 9c14 210007 c4 000d2c01 c3 65f4f309 19f9f5 0bf5 8e48000b 0d7f ae" }, "plain": { "registers": 7, "bytes": "0c c9 0bf9 c4 0d03 71f400 9e4e 0d64 c4 0c 71f401 9d45 0bf9 470102 c9 0bf9 c4 000d8000 70f403 c8 0bf8 9b2c 11 c7 0bf7 9b26 0bf9 480a04 c4 0bf9 480705 70f406 58 c6 0bf6 9c12 210007 c4 000d2c01 c3 65f4f309 0bf9 c5 8e52000b 0d7f ae" } },
+      "f0": { "v8": { "registers": 2, "bytes": "000df401 c9 000d18fc c8 0b04 00472c010000 ae" }, "plain": { "registers": 2, "bytes": "000df401 c9 000d18fc c8 0b04 00472c010000 ae" } }
+    }
+  },
+  "random-21": {
+    "output": "40010 40009 -258 undefined",
+    "functions": {
+      "main": { "v8": { "registers": 3, "bytes": "000d2c01 c8 0d01 71f800 9d0b 010d73effeff c9 8f02 210001 c8 210103 c7 64f705 c7 65f8f707 210001 c8 210209 c7 64f70b c7 65f8f70d 0e ae" }, "plain": { "registers": 3, "bytes": "000d2c01 c8 0d01 71f800 9d0b 010d73effeff c9 8f02 210001 c8 210103 c7 64f705 c7 65f8f707 210001 c8 210209 c7 64f70b c7 65f8f70d 0e ae" } },
+      "f1": { "v8": { "registers": 2, "bytes": "0d01 c9 000dd4fe 73f900 9e5c 0d0e c9 000dff00 71f901 9e50 0d9d c9 010d409c0000 73f902 9e42 000d0201 c9 000d7fff 74f903 9e17 210004 c9 0d80 c8 0dfb 71f806 58 c8 65f9f807 0d02 ae 210004 c9 000d8000 c8 65f9f809 21010b c9 64f90d 21010b c9 64f90f 5511 0e ae" }, "plain": { "registers": 2, "bytes": "0d01 c9 000dd4fe 73f900 9e5c 0d0e c9 000dff00 71f901 9e50 0d9d c9 010d409c0000 73f902 9e42 000d0201 c9 000d7fff 74f903 9e17 210004 c9 0d80 c8 0dfb 71f806 58 c8 65f9f807 0d02 ae 210004 c9 000d8000 c8 65f9f809 21010b c9 64f90d 21010b c9 64f90f 5511 0e ae" } },
+      "f0": { "v8": { "registers": 5, "bytes": "11 9e40 000d7d01 c6 0df9 70f600 9d34 0c c9 0d02 71f901 9e26 0e c7 19f9f7 210002 c6 010d4a9c0000 c5 0bf9 3cf504 c5 65f6f505 0bf7 470107 c9 8e270008 000d8efb c8 000dfefe ae" }, "plain": { "registers": 5, "bytes": "11 9e48 000d7d01 c6 0df9 70f600 9d3c 0c c9 0bf9 c6 0d02 71f601 9e27 0e c7 0bf9 c7 210002 c6 010d4a9c0000 c5 0bf7 c7 3cf504 c5 65f6f505 0bf9 470107 c9 8e2b0008 000d8efb c8 0bf8 c8 c8 000dfefe ae" } }
+    }
+  },
+  "random-22": {
+    "output": "undefined -1 -39872",
+    "functions": {
+      "main": { "v8": { "registers": 9, "bytes": "0c c9 0d01 71f900 9e1c 0bf9 57 c8 9b0c 0bf9 5501 70f902 c7 9b02 0bf9 470103 c9 8e1d0004 210005 c6 210107 c5 0d06 c4 0d06 c3 0d07 c2 0d07 c1 63f5f40409 c5 65f6f50b 210005 c6 21020d c5 0d01 c4 0d07 c3 0dff c2 0dfd c1 63f5f4040f c5 65f6f511 210005 c6 210313 c5 64f515 c5 65f6f517 0e ae" }, "plain": { "registers": 9, "bytes": "0c c9 0bf9 c6 0d01 71f600 9e23 0bf9 57 c8 0bf8 9b11 0bf9 c6 0bf9 5501 70f602 c7 0bf7 9b02 0bf9 470103 c9 8e270004 210005 c6 210107 c5 0d06 c4 0d06 c3 0d07 c2 0d07 c1 63f5f40409 c5 65f6f50b 210005 c6 21020d c5 0d01 c4 0d07 c3 0dff c2 0dfd c1 63f5f4040f c5 65f6f511 210005 c6 210313 c5 64f515 c5 65f6f517 0e ae" } },
+      "f2": { "v8": { "registers": 6, "bytes": "210001 c8 0dfb c7 0dfb c6 0d7f c5 0d02 c4 63f8f70403 0048ab010000 c9 010d4064ffff ae" }, "plain": { "registers": 6, "bytes": "210001 c8 0dfb c7 0dfb c6 0d7f c5 0d02 c4 63f8f70403 0048ab010000 c9 010d4064ffff ae" } },
+      "f1": { "v8": { "registers": 2, "bytes": "0b03 3b0500 c9 0d03 c8 0b05 ae" }, "plain": { "registers": 3, "bytes": "0b05 c7 0b03 1803 3bf700 c9 0d03 c8 0b05 ae" } },
+      "f0": { "v8": { "registers": 1, "bytes": "0c 1806 c9 0e ae" }, "plain": { "registers": 1, "bytes": "0c 1806 c9 0e ae" } }
+    }
+  },
+  "random-23": {
+    "output": "-128 6 200 10 0",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "000d2c01 c9 000d2c01 72f900 9e16 0d0a c9 0dfb 72f901 9e0c 0d80 c9 0d80 70f902 9d0f 210003 c9 0d80 c8 65f9f805 8f02 210003 c9 210107 c8 0c c7 0d08 c6 0d06 c5 0d06 c4 63f8f70409 c8 65f9f80b 210003 c9 21020d c8 0d08 c7 0d05 c6 0c c5 0c c4 63f8f7040f c8 65f9f811 0e ae" }, "plain": { "registers": 6, "bytes": "000d2c01 c9 000d2c01 72f900 9e16 0d0a c9 0dfb 72f901 9e0c 0d80 c9 0d80 70f902 9d0f 210003 c9 0d80 c8 65f9f805 8f02 210003 c9 210107 c8 0c c7 0d08 c6 0d06 c5 0d06 c4 63f8f70409 c8 65f9f80b 210003 c9 21020d c8 0d08 c7 0d05 c6 0c c5 0c c4 63f8f7040f c8 65f9f811 0e ae" } },
+      "f1": { "v8": { "registers": 6, "bytes": "210000 c8 190604 1301 c6 0d0a c5 0b05 3bf502 c5 1904f7 19f7f4 63f8f70403 c9 0b05 ae" }, "plain": { "registers": 6, "bytes": "210000 c8 0b06 1804 c7 1301 c6 0d0a c5 0b05 3bf502 c5 0b06 1804 c4 63f8f70403 c9 0b05 ae" } },
+      "f0": { "v8": { "registers": 5, "bytes": "010d64edfeff c6 0dfb c5 0b04 3cf500 71f601 9e81 0d07 700402 9e16 190605 0b03 3b0503 730504 9e09 0b04 5505 c7 8f64 010d409c0000 c6 0b03 74f606 9e19 0d0a 720307 9e12 010d409c0000 c6 010d409c0000 70f608 9b10 0d03 c6 0b05 004880000900 71f60a c9 9b24 000d7fff c6 0b04 3cf60c c6 010d409c0000 c5 0b03 3bf50d 3bf60b c8 0b05 550f 3c030e 210010 c6 65f60512 8f02 000dc800 1804 ae" }, "plain": { "registers": 5, "bytes": "010d64edfeff c6 0dfb c5 0b04 3cf500 71f601 9e94 0b04 c6 0d07 70f602 9e1b 0b06 1805 c6 0b05 c5 0b03 3bf503 73f604 9e09 0b04 5505 c7 8f6f 010d409c0000 c6 0b03 74f606 9e1c 0b03 c6 0d0a 72f607 9e12 010d409c0000 c6 010d409c0000 70f608 9b10 0d03 c6 0b05 004880000900 71f60a c9 0bf9 9b27 000d7fff c6 0b04 3cf60c c6 010d409c0000 c5 0b03 3bf50d 3bf60b c8 0b03 c6 0b05 550f 3cf60e 210010 c6 0b05 c5 65f6f512 8f02 000dc800 1804 ae" } }
+    }
+  },
+  "random-24": {
+    "output": "true -5 -70000",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "010d86eefeff c9 000d3601 71f900 9e1e 210001 c9 0c c8 0d7f 74f803 58 c8 65f9f804 210001 c9 0dfb c8 65f9f806 210001 c9 210108 c8 0dfe c7 0d04 c6 0d08 c5 0d07 c4 63f8f7040a c8 65f9f80c 0e ae" }, "plain": { "registers": 6, "bytes": "010d86eefeff c9 000d3601 71f900 9e1e 210001 c9 0c c8 0d7f 74f803 58 c8 65f9f804 210001 c9 0dfb c8 65f9f806 210001 c9 210108 c8 0dfe c7 0d04 c6 0d08 c5 0d07 c4 63f8f7040a c8 65f9f80c 0e ae" } },
+      "f0": { "v8": { "registers": 2, "bytes": "0b03 5501 470200 1805 000d85fd 1805 000d2c01 c8 0b06 70f802 9e1f 000d2c01 740503 9d16 0b03 9b12 000d8000 700304 9e12 0b05 700405 9e0b 0b03 480006 1804 8f07 0d03 c9 1805 010d90eefeff ae" }, "plain": { "registers": 2, "bytes": "0b03 5501 470200 1805 000d85fd 1805 000d2c01 c8 0b06 70f802 9e28 0b05 c8 000d2c01 74f803 9d1c 0b03 9b18 0b03 c8 000d8000 70f804 9e15 0b04 c8 0b05 70f805 9e0b 0b03 480006 1804 8f09 0d03 c9 0bf9 1805 010d90eefeff ae" } }
+    }
+  },
+  "random-25": {
+    "output": "-128 -39699493",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "0d80 c8 000de703 71f800 9e10 210001 c8 0d80 c7 65f8f703 0d02 c9 210001 c8 210105 c7 0d06 c6 0d07 c5 0d07 c4 63f7f60307 c7 65f8f709 0e ae" }, "plain": { "registers": 6, "bytes": "0d80 c8 000de703 71f800 9e10 210001 c8 0d80 c7 65f8f703 0d02 c9 210001 c8 210105 c7 0d06 c6 0d07 c5 0d07 c4 63f7f60307 c7 65f8f709 0e ae" } },
+      "f0": { "v8": { "registers": 1, "bytes": "000d2c01 c9 0b04 3cf901 477f00 1805 010dec37a2fd 1805 0b03 0049e8030200 c9 0b04 470103 74f904 9e24 000d18fc c9 0b04 72f905 9e07 190304 0b04 000de803 c9 0b04 3bf906 c9 0b05 3bf907 ae 0d03 ae" }, "plain": { "registers": 1, "bytes": "000d2c01 c9 0b04 3cf901 477f00 1805 010dec37a2fd 1805 0b03 0049e8030200 c9 0b04 470103 74f904 9e27 000d18fc c9 0b04 72f905 9e0a 0b03 1803 1804 1804 000de803 c9 0b04 3bf906 c9 0b05 3bf907 ae 0d03 ae" } }
+    }
+  },
+  "random-26": {
+    "output": "1",
+    "functions": {
+      "main": { "v8": { "registers": 8, "bytes": "0e c9 0d02 c9 0d07 c9 c8 210000 c7 210102 c6 0d03 c5 0d01 c4 0c c3 0dfe c2 63f6f50404 c6 65f7f606 0e ae" }, "plain": { "registers": 8, "bytes": "0e c9 0d02 c9 0d07 c9 c8 210000 c7 210102 c6 0d03 c5 0d01 c4 0c c3 0dfe c2 63f6f50404 c6 65f7f606 0e ae" } },
+      "f0": { "v8": { "registers": 0, "bytes": "0d02 1804 000dd5fe 1803 000d30f8 1804 0d01 ae" }, "plain": { "registers": 0, "bytes": "0d02 1804 000dd5fe 1803 000d30f8 1804 0d01 ae" } }
+    }
+  },
+  "random-27": {
+    "output": "5 40000",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "000d0001 c8 000d2c01 70f800 9e07 000d7fff c9 000d2c01 c8 0d64 73f801 9d1c 0d64 c8 0d02 70f802 9d12 000d8000 c8 000d2c01 70f803 9d04 8f02 210004 c8 210106 c7 0dff c6 0d05 c5 66f7f6f508 c7 65f8f70a 210004 c8 21020c c7 0d02 c6 0d02 c5 0d02 c4 63f7f6030e c7 65f8f710 0e ae" }, "plain": { "registers": 6, "bytes": "000d0001 c8 000d2c01 70f800 9e07 000d7fff c9 000d2c01 c8 0d64 73f801 9d1c 0d64 c8 0d02 70f802 9d12 000d8000 c8 000d2c01 70f803 9d04 8f02 210004 c8 210106 c7 0dff c6 0d05 c5 66f7f6f508 c7 65f8f70a 210004 c8 21020c c7 0d02 c6 0d02 c5 0d02 c4 63f7f6030e c7 65f8f710 0e ae" } },
+      "f1": { "v8": { "registers": 5, "bytes": "0c c9 0d02 71f900 9e37 0bf9 004880000200 c8 0b04 3bf903 3bf801 1805 210005 c7 010d90eefeff c5 66f703f507 3df904 1803 190503 0bf9 470109 c9 8e38000a 010d409c0000 ae" }, "plain": { "registers": 5, "bytes": "0c c9 0bf9 c8 0d02 71f800 9e41 0bf9 004880000200 c8 0bf9 c7 0b04 3bf703 3bf801 1805 0bf9 c8 210005 c7 0b03 c6 010d90eefeff c5 66f7f6f507 3df804 1803 0b05 1803 0bf9 470109 c9 8e45000a 010d409c0000 ae" } },
+      "f0": { "v8": { "registers": 1, "bytes": "0b04 3b0400 c9 0b04 ae" }, "plain": { "registers": 2, "bytes": "0b04 c8 0b04 3bf800 c9 0b04 1804 ae" } }
+    }
+  },
+  "random-28": {
+    "output": "40020 21 10 10",
+    "functions": {
+      "main": { "v8": { "registers": 6, "bytes": "210001 c9 010d409c0000 c8 65f9f803 490700 210105 c9 210207 c8 210207 c7 000de803 c6 0dff c5 0d0a c4 63f7f60309 c7 010dc063ffff c6 0d0a c5 63f8f7030b c8 65f9f80d 210105 c9 210207 c8 0d07 c7 0dff c6 0dff c5 63f8f7030f c8 65f9f811 210105 c9 210313 c8 0d02 c7 0d08 c6 0c c5 63f8f70315 c8 65f9f817 210105 c9 210001 c8 0d04 c7 65f8f719 c8 65f9f81b 0e ae" }, "plain": { "registers": 6, "bytes": "210001 c9 010d409c0000 c8 65f9f803 490700 210105 c9 210207 c8 210207 c7 000de803 c6 0dff c5 0d0a c4 63f7f60309 c7 010dc063ffff c6 0d0a c5 63f8f7030b c8 65f9f80d 210105 c9 210207 c8 0d07 c7 0dff c6 0dff c5 63f8f7030f c8 65f9f811 210105 c9 210313 c8 0d02 c7 0d08 c6 0c c5 63f8f70315 c8 65f9f817 210105 c9 210001 c8 0d04 c7 65f8f719 c8 65f9f81b 0e ae" } },
+      "f2": { "v8": { "registers": 7, "bytes": "000d8000 1803 5501 480300 c9 0c c8 0d02 71f802 9e0f 0bf8 470103 c8 0dfb c7 8e100004 210005 c6 000d8000 1803 0048e8030700 c4 0c c3 1903f5 63f6f50308 ae" }, "plain": { "registers": 7, "bytes": "000d8000 1803 0b03 5501 480300 c9 0c c8 0bf8 c6 0d02 71f602 9e0f 0bf8 470103 c8 0dfb c7 8e130004 210005 c6 000d8000 1803 c5 0b03 0048e8030700 c4 0c c3 63f6f50308 ae" } },
+      "f1": { "v8": { "registers": 4, "bytes": "210000 c9 0d03 c7 0d64 c6 1903f8 63f9f80302 1803 0d02 1805 0d02 c9 0b05 72f904 9e34 0b03 700405 9d2d 000de803 730306 9d24 210000 c9 010d409c0000 c8 0b05 3bf807 c8 010dc163ffff c7 1903f6 63f9f80308 1805 0d0a ae" }, "plain": { "registers": 4, "bytes": "210000 c9 0b03 c8 0d03 c7 0d64 c6 63f9f80302 1803 0d02 1805 0d02 c9 0b05 72f904 9e3c 0b04 c9 0b03 70f905 9d32 0b03 c9 000de803 73f906 9d26 210000 c9 010d409c0000 c8 0b05 3bf807 c8 010dc163ffff c7 0b03 1803 c6 63f9f80308 1805 0d0a ae" } },
+      "f0": { "v8": { "registers": 4, "bytes": "0dfb 700400 58 c9 9b28 0b04 700401 9d21 0b03 3b0503 3c0502 1805 0d64 1804 010d90eefeff 1803 3c0404 1804 476405 c7 0d0a 1805 0d5f c8 0b04 3c0507 c6 0b05 3bf606 ae" }, "plain": { "registers": 5, "bytes": "0b04 c6 0dfb 70f600 58 c9 0bf9 9b36 0b04 c6 0b04 1804 70f601 9d2a 0b05 c6 0b05 c5 0b03 3bf503 3cf602 1805 0d64 1804 c6 010d90eefeff 1803 3cf604 1804 0b04 476405 c7 0d0a 1805 0d5f c8 0b05 c6 0b04 3cf607 c6 0b05 3bf606 ae" } }
+    }
+  },
+  "random-29": {
+    "output": "-500",
+    "functions": {
+      "main": { "v8": { "registers": 5, "bytes": "000daf74 c9 210000 c8 210102 c7 0d01 c6 0d01 c5 66f7f6f504 c7 65f8f706 0e ae" }, "plain": { "registers": 5, "bytes": "000daf74 c9 210000 c8 210102 c7 0d01 c6 0d01 c5 66f7f6f504 c7 65f8f706 0e ae" } },
+      "f0": { "v8": { "registers": 0, "bytes": "0b03 470001 0148419c000000000000 1804 000d0cfe ae" }, "plain": { "registers": 0, "bytes": "0b03 470001 0148419c000000000000 1804 000d0cfe ae" } }
+    }
+  }
+}

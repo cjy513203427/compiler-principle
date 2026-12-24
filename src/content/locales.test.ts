@@ -29,12 +29,13 @@ const chinese = (pairs: [string, string][]) =>
  * Sentences translated one by one and then run together (“…LR(0) state 1.Every item…”):
  * Chinese needs no space between sentences, English and German do, so join them with
  * sentences() from src/i18n. Words that start with a quote, a single letter and a dot, or contain
- * @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter; links are skipped too.
+ * @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter; links are skipped too, and so are
+ * the wide forms of V8's bytecode, LdaSmi.Wide and LdaSmi.ExtraWide.
  */
 const JOINED = /\S*[a-z0-9)\]”’%äöüß][.!?][A-ZÄÖÜ]\S*/g;
 const joined = (pairs: [string, string][]) =>
   pairs.flatMap(([path, text]) =>
-    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\//.test(word)).map(([word]) => `${path}: ${word}`),
+    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\/|^\w+\.(Extra)?Wide$/.test(word)).map(([word]) => `${path}: ${word}`),
   );
 
 /** Numbers and booleans of a result in walk order: everything a translation must not change. */
@@ -121,6 +122,7 @@ async function labs() {
     macro: (await import('../compiler/macro')).analyzeMacros,
     shapes: (await import('../compiler/shapes')).analyzeShapes,
     lazy: (await import('../compiler/lazy')).analyzeLazy,
+    ignition: (await import('../compiler/ignition')).analyzeIgnition,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -184,6 +186,7 @@ async function labs() {
     ['macro', (await import('./macro')).macroPresets, own.macro],
     ['shapes', (await import('./shapes')).shapesPresets, own.shapes],
     ['lazy', (await import('./lazy')).lazyPresets, own.lazy],
+    ['ignition', (await import('./ignition')).ignitionPresets, own.ignition],
   ];
   return lists;
 }
@@ -245,6 +248,7 @@ const CONTENT = {
   macro: () => import('./macro'),
   shapes: () => import('./shapes'),
   lazy: () => import('./lazy'),
+  ignition: () => import('./ignition'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

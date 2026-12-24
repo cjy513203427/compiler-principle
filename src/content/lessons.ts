@@ -55,6 +55,7 @@ import { desugarLesson } from './desugar';
 import { macroLesson } from './macro';
 import { shapesLesson } from './shapes';
 import { lazyLesson } from './lazy';
+import { ignitionLesson } from './ignition';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1058,6 +1059,7 @@ export const lessons: Lesson[] = [
   macroLesson,
   shapesLesson,
   lazyLesson,
+  ignitionLesson,
 ];
 export const flowPresets = [
   {

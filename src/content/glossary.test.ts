@@ -33,6 +33,7 @@ import { analyzeSugar } from '../compiler/desugar';
 import { analyzeMacros } from '../compiler/macro';
 import { analyzeShapes } from '../compiler/shapes';
 import { analyzeLazy } from '../compiler/lazy';
+import { analyzeIgnition } from '../compiler/ignition';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -72,6 +73,7 @@ import { desugarPresets } from './desugar';
 import { macroPresets } from './macro';
 import { shapesPresets } from './shapes';
 import { lazyPresets } from './lazy';
+import { ignitionPresets } from './ignition';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -167,6 +169,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['macro', macroPresets, analyzeMacros],
   ['shapes', shapesPresets, analyzeShapes],
   ['lazy', lazyPresets, analyzeLazy],
+  ['ignition', ignitionPresets, analyzeIgnition],
 ];
 
 /**
@@ -266,6 +269,7 @@ const panelFiles: Record<string, string> = {
   'MacroView.tsx': 'macro',
   'ShapesView.tsx': 'shapes',
   'LazyView.tsx': 'lazy',
+  'IgnitionView.tsx': 'ignition',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -360,6 +364,7 @@ describe('glossary', () => {
     'desugar 宏': 'the step on names contrasts C macros in passing and says what they do in the same sentence; lab 62 explains them',
     'generics 元编程': 'the note lists how the book classifies C++ templates; lab 62 explains the word',
     'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
+    'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,
