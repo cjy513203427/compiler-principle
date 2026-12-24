@@ -69,6 +69,7 @@ const LABS = [
   'ignition',
   'dispatch',
   'specialize',
+  'seanodes',
 ];
 const NAMES = {
   en: {

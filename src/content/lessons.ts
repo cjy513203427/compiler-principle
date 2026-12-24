@@ -58,6 +58,7 @@ import { lazyLesson } from './lazy';
 import { ignitionLesson } from './ignition';
 import { dispatchLesson } from './dispatch';
 import { specializeLesson } from './specialize';
+import { seaNodesLesson } from './seanodes';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -106,6 +107,11 @@ export const chapters = [
     number: '12',
     title: T('Java编译器（四）：去除语法糖和生成字节码'),
     file: '12 Java编译器（四）：去除语法糖和生成字节码.md',
+  },
+  {
+    number: '14',
+    title: T('Java JIT编译器（二）：Sea of Nodes为何如此强大？'),
+    file: '14 Java JIT编译器（二）：Sea of Nodes为何如此强大？.md',
   },
   {
     number: '15',
@@ -1074,6 +1080,7 @@ export const lessons: Lesson[] = [
   ignitionLesson,
   dispatchLesson,
   specializeLesson,
+  seaNodesLesson,
 ];
 export const flowPresets = [
   {

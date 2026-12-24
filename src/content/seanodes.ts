@@ -1,0 +1,80 @@
+import type { Lesson } from './lessons';
+import { T } from '../i18n';
+
+export const SEA_CLICK_IR = 'https://dl.acm.org/doi/10.1145/202530.202534';
+export const SEA_CLICK_GCM = 'https://dl.acm.org/doi/10.1145/207110.207154';
+export const SEA_GRAAL_SOURCE = 'https://repo1.maven.org/maven2/org/graalvm/compiler/compiler/23.1.2/compiler-23.1.2-sources.jar';
+export const SEA_V8_REFERENCE = 'https://v8.dev/blog/leaving-the-sea-of-nodes';
+
+export const seaNodesLesson: Lesson = {
+  id: 'seanodes', number: '68', title: T('节点之海'), english: 'Sea of Nodes',
+  question: T('int b = a * 2; 写在循环里，编译器一开始就不说它属于哪个基本块，会方便在哪里？最后又该把它放到哪里？'),
+  intro: T('原书说，Sea of Nodes 用一个数据结构同时表示控制流和数据流，又尽量不让两者互相牵制。这一页把一个小函数变成这样的图：固定的节点留在控制流上，其余的浮着，只记住自己的输入。图化简完，再给每个浮动节点挑一个基本块，并把五种挑法真的执行一遍，比较算了几次、读了几次内存。挑出来的位置和真正的 Graal 一致。'),
+  chapter: '14', minutes: 35, icon: '≈', color: 'blue',
+  walkthrough: [
+    { title: T('语句为什么要住在块里'),
+      body: T('以前各个实验的中间代码，都是一个个基本块，块里的指令一条接一条。b = a * 2 写在循环体里，就属于循环体那一块，虽然它只用到 a，每一轮的结果都一样。要把它拿出去，得专门做一遍循环不变代码外提：先证明它不变，再挪到循环前面。原书问：能不能一开始就不说它住在哪一块？'),
+      example: T('for (int i = 0; i < 10; i++) {\n  int b = a * 2;    // 只用到 a\n  sum += b;\n}'), exampleLanguage: 'text' },
+    { title: T('每个运算是一个节点'),
+      body: T('节点之海（Sea of Nodes）就是这样的图。每个运算是一个节点，边从它指向自己的输入，不经过变量的名字：b 只是 a × 2 这个节点的别名。这也就是 SSA，每个节点只有一个值。加、乘、比较这样的节点没有写明在哪里执行，叫浮动节点（Floating node）。'),
+      example: T('v8 = v1 × 2     浮动，只等 v1\nv9 = v3 + v8    浮动，等 v3 和 v8\n\n哪个块？还没有定'), exampleLanguage: 'text' },
+    { title: T('有的节点不能浮动'),
+      body: T('if、循环和 return 决定程序往哪里走，先后不能乱，所以用控制边串起来；输出、写内存也接在这条线上。它们是固定节点（Fixed node）。除法也要固定：除数是 0 时程序会停下，挪到判断前面去，就会在不该停的时候停下。φ 则跟着会合的地方走：从哪条路进来，就取哪个输入。原书的图里，红线是控制流，蓝线是数据流。'),
+      example: T('控制流            数据流\n开始\n If v4        →   v4 = v1 < 2\n ├ 块 2           v5 = v1 + v2\n ├ 块 3           v6 = v1 × v2\n 块 4：会合       v7 = φ(v5, v6)\n Return v7'), exampleLanguage: 'text' },
+    { title: T('读内存靠内存边'),
+      body: T('读内存一开始也是固定的，因为同一个地址可能先后被写进不同的值。其实它在意的只有一件事：要读到哪一次写的结果。把这一点写成一条内存边（Memory edge），指向最后写这个字段的节点，读内存就可以离开控制流，也浮动起来。这和第 55 个实验的内存 SSA 是同一个想法，循环里写过的字段，也要在循环开头有一个 φ。'),
+      example: T('v2 = 读取 count         内存边 → 开始\n写 count ← v3\nv7 = 读取 count         内存边 → 写 count\n\nv7 读到的就是 v3，不用再读'), exampleLanguage: 'text' },
+    { title: T('在图上化简'),
+      body: T('规范化（Canonicalization）是把同一个意思的几种写法统一成一种，再顺手化简：常量折叠、乘 2 改成左移、去掉两个负号，都只看一个节点和它的输入。全局值编号在这里特别简单：两个节点运算相同、输入相同，就是同一个值，留一个就行，不用管它们原来在哪个块里。没有人使用的节点，自然就从图上消失，这就是无用代码删除，原书叫死代码删除。'),
+      example: T('2 × v1  →  v1 × 2  →  v1 << 1\n−(−v1)  →  v1\nv1 << 1 有两个  →  留一个'), exampleLanguage: 'text' },
+    { title: T('最后还是要排成一行一行'),
+      body: T('机器只会一条接一条地执行，所以生成机器码以前，要给每个浮动节点挑一个基本块。这一步叫全局代码移动（Global code motion）。能放的地方有两头：最早，要等所有输入都算好；最晚，要能照顾到所有使用者，也就是所有使用者共同的支配者。两头之间，沿着支配树的这一串块都可以放。读内存还多一条：不能晚到字段又被改写。'),
+      example: T('v8 = v1 << 1\n\n最早    块 1，参数 v1 在这里\n最晚    块 3，v9 在这里用它\n可以放  块 1、块 2、块 3'), exampleLanguage: 'text' },
+    { title: T('尽量晚，但不要进循环'),
+      body: T('全都放在最早的地方，if 两边的运算都会提前算，有一边是白算的，值也要早早占着寄存器。全都放在最晚的地方，循环里不变的运算又回到了循环里，每一轮都算。折中的办法是：先取最晚的位置，再往上看，外面的循环更少就挪过去，一样多就不动。循环外提就这样顺便完成了，不需要专门的一遍。HotSpot 的 C2 和 Graal 都这样做，只是真正的编译器还会估计每个块执行多少次。'),
+      example: T('原书的 foo 调用两次\n\n尽早              运算 68 次\n尽晚              运算 82 次\n尽晚，但不进循环  运算 64 次'), exampleLanguage: 'text' },
+    { title: T('好处和代价'),
+      body: T('哪些优化因此变得方便？只看值、不看位置的那些：值编号、常量折叠、无用代码删除、循环外提。代价也有。图很难看懂，从源程序到机器码两头都是一块一块的，只有中间是一片海。更要紧的是，如果大多数节点都得排在控制流或者内存的线上，能浮动的就没剩下多少。V8 用了十多年的 Sea of Nodes，2025 年写文章说明为什么换回控制流图，这正是理由之一：JavaScript 的操作几乎都可能有副作用。Java 的 C2 和 Graal 还在用它。'),
+      example: T('return a.str + b.str;\n\n检查 a、读 a.str、检查 b、读 b.str、\n检查长度、拼接……几乎每个都要按顺序'), exampleLanguage: 'text' },
+  ],
+  note: [
+    { title: T('一课一思：哪些优化更方便'), body: T('原书在这一讲末尾问，第 7 讲的哪些优化在 Graal IR 上更方便。可以这样检查：这个优化要不要知道“在哪里”？只问“是什么值”的都更方便。公共子表达式不用再分本地和全局；死代码不用从块里删；代码外提和代码下沉变成挑位置的结果。要问“在哪里”的，像内存读写的顺序、消除重复的检查，并没有变简单。') },
+    { title: T('FrameState 是什么'), body: T('原书还讲了图里的绿色节点 FrameState：它记下解释器这时的局部变量和操作数栈，逆优化时好接着解释执行。它也是一个节点，也有输入，所以会让一些本来没有用处的值留下来。第 37 个实验专门讲它，这一页的图里没有。') },
+    { title: T('固定和浮动不是永远不变的'), body: T('读内存先是固定的，做完一些优化才让它浮动。原书说，这样能打开更大的优化空间。也有反过来的：除数已经知道不是 0，除法就不会出错，可以放开。读一个对象的字段还要先检查它不是 null，所以真正的编译器让它依赖那个检查；这一页的字段总是读得到，没有这一层。') },
+    { title: T('怎样知道位置是对的'), body: T('写这一页时随机生成了 {#0} 段程序，让真正的 Graal 23.1.2 建图，再让它按尽早、尽晚、尽晚但不进循环三种办法各排一次。同一张图交给本页的代码来排，一共比较了 {#1} 次“放进哪个块”，全部相同。程序的输出也和 Java 比过，除了故意做错的那一种，也都相同。', 1132, 28359) },
+  ],
+  misconception: T('“浮动节点想在哪里执行都行”不对。它要等输入算好，又要赶在使用者前面，能去的只有支配树上的一段。读内存还要看内存边，会出错的除法根本不能浮动。这一页的第五种做法就是把这些边都忽略掉：先写后读变成先读后写，除法跑到了判断前面。'),
+  limit: T('语言是 Java 的一小部分：整数的字段，一个函数，没有数组、对象和别的函数调用，条件只能是一次比较。字段都是静态的，读它不会出错。图里没有 FrameState，条件已经知道的 if 也不化简。挑位置只看循环有几层，不估计执行多少次，Graal 在后面的阶段还会看执行频率。运算次数和同时留着的值只用来互相比较，不代表时间。最多 {#0} 个节点，执行最多 {#1} 步。', 160, 20_000),
+  challenge: T('选“一个字段变，一个不变”，在循环里加上一句 scale = scale + 1;。读 scale 还能放到循环外面吗？'),
+  answer: T('不能了。循环里写了 scale，循环开头就要有一个内存的 φ，每一轮读到的可能是新的值。读 scale 的内存边改为指向这个 φ，最早也只能在循环里面，于是又变成每一轮读一次。要是把这一句放在循环后面，读 scale 仍然可以留在循环外面。'),
+  quiz: { question: T('doif 里，x + y 只在 if 的一边用到，x * y 只在另一边用到。如果每个节点都放在最早的位置，会怎样？'),
+    options: [T('两个都会提前算，有一个是白算的'), T('结果会算错'), T('φ 不知道该选哪一个')], correct: 0,
+    explain: T('两个运算只等参数，最早的位置都是第一个块，所以每次调用都算两个，只用上一个。结果没有错，φ 仍然按走过来的路选值。放在最晚的位置，就只算需要的那一个。') },
+};
+
+export const seaNodesPresets = [
+  { id: 'sn-foo', label: T('原书的 foo'),
+    code: 'int foo(int a) {\n  int sum = 0;\n  for (int i = 0; i < 10; i++) {\n    int b = a * 2;\n    sum += b;\n  }\n  return sum;\n}\n\nfoo(3);\nfoo(-1);',
+    prediction: T('a * 2 写在循环里。它最早能放在哪一块，最晚呢？最后会放在哪里？') },
+  { id: 'sn-doif', label: T('原书的 doif'),
+    code: 'int doif(int x, int y) {\n  int z;\n  if (x < 2)\n    z = x + y;\n  else\n    z = x * y;\n  return z;\n}\n\ndoif(1, 5);\ndoif(4, 5);',
+    prediction: T('x + y 和 x * y 都只等参数。尽早计算和尽晚计算，各要算几次？') },
+  { id: 'sn-order', label: T('先读，再写，再读'),
+    code: 'int count = 0;\n\nint take(int n) {\n  int old = count;\n  count = old + n;\n  return old * 100 + count;\n}\n\ntake(3);\ntake(4);',
+    prediction: T('count 读了两次，中间写了一次。哪一次可以省掉？不看内存边会得到什么？') },
+  { id: 'sn-fields', label: T('一个字段变，一个不变'),
+    code: 'int scale = 3;\nint total = 0;\n\nint add(int n) {\n  int i = 1;\n  while (i <= n) {\n    total = total + i * scale;\n    i++;\n  }\n  return total;\n}\n\nadd(4);\nadd(2);',
+    prediction: T('scale 和 total 都在循环里读。哪一个可以放到循环外面去读？') },
+  { id: 'sn-guard', label: T('守着除法的 if'),
+    code: 'int share(int sum, int n) {\n  int last = 0;\n  for (int i = 0; i < 3; i++) {\n    if (n != 0) {\n      last = sum / n + i;\n    }\n  }\n  return last;\n}\n\nshare(20, 4);\nshare(20, 0);',
+    prediction: T('sum / n 每一轮都一样，为什么不放到循环外面去？') },
+  { id: 'sn-canon', label: T('原书的乘 2 和两个负号'),
+    code: 'int f(int a) {\n  int p = 2 * a;\n  int q = -(-a);\n  int r = a * 2 + 0;\n  return p + q * 1 + r;\n}\n\nf(5);\nf(-7);',
+    prediction: T('一共写了 8 次运算。化简以后还剩几个节点？') },
+  { id: 'sn-rare', label: T('循环里很少走到的一边'),
+    code: 'int rare(int x, int n) {\n  int y = x * x + 1;\n  int s = 0;\n  for (int i = 0; i < n; i++) {\n    if (i == 5) {\n      s = s + y;\n    }\n    s = s + i;\n  }\n  return s;\n}\n\nrare(3, 8);\nrare(3, 2);',
+    prediction: T('y 只有在 i 等于 5 时才用得上。放在循环外面，一定比放在那一边好吗？') },
+  { id: 'sn-nested', label: T('两层循环'),
+    code: 'int sum(int w, int h, int k) {\n  int s = 0;\n  for (int y = 0; y < h; y++) {\n    for (int x = 0; x < w; x++) {\n      s = s + (y * w + x) * (k * k);\n    }\n  }\n  return s;\n}\n\nsum(4, 3, 2);',
+    prediction: T('y * w 和 k * k 都写在最里面。它们各能往外挪几层？') },
+];

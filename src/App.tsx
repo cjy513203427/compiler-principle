@@ -208,6 +208,7 @@ import { analyzeLazy, LZ_LIMITS } from './compiler/lazy';
 import { analyzeIgnition, IG_LIMITS } from './compiler/ignition';
 import { analyzeDispatch, JL_LIMITS } from './compiler/dispatch';
 import { analyzeSpecialize } from './compiler/specialize';
+import { analyzeSeaNodes } from './compiler/seanodes';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -268,11 +269,13 @@ import {
   JULIA_PERFORMANCE_REFERENCE,
   specializePresets,
 } from './content/specialize';
+import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNodesPresets } from './content/seanodes';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
 import { DispatchView } from './components/DispatchView';
 import { SpecializeView } from './components/SpecializeView';
+import { SeaNodesView } from './components/SeaNodesView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -390,13 +393,14 @@ const stageNames: Record<Stage, string> = {
   ignition: T('累加器字节码'),
   dispatch: T('多重分派'),
   specialize: T('方法特化'),
+  seanodes: T('节点之海'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -567,6 +571,11 @@ const inputCopy = {
     title: T('Julia 程序'), format: 'f(x) = … / println(f(1))', custom: T('自定义 Julia 程序'), file: 'specialize.jl',
     field: T('Julia 程序代码'), run: T('按五种做法执行'), dirty: T('程序已修改。按五种做法执行后更新右侧结果。'),
     presets: specializePresets,
+  },
+  seanodes: {
+    title: T('一个函数和对它的调用'), format: 'int f(int a) { … } / f(3);', custom: T('自定义函数'), file: 'seanodes.java',
+    field: T('函数代码'), run: T('建图并放回基本块'), dirty: T('函数已修改。重新建图后更新右侧结果。'),
+    presets: seaNodesPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -884,7 +893,11 @@ export default function App() {
     () => (inputKind === 'specialize' ? analyzeSpecialize(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult;
+  const seaNodesResult = useMemo(
+    () => (inputKind === 'seanodes' ? analyzeSeaNodes(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -942,6 +955,7 @@ export default function App() {
     ignition: { source: ignitionPresets[0].code, draft: ignitionPresets[0].code },
     dispatch: { source: dispatchPresets[0].code, draft: dispatchPresets[0].code },
     specialize: { source: specializePresets[0].code, draft: specializePresets[0].code },
+    seanodes: { source: seaNodesPresets[0].code, draft: seaNodesPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2015,7 +2029,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'specialize' ? (
+                        {inputKind === 'seanodes' ? (
+                          seaNodesResult?.ok && <SeaNodesView key={source} analysis={seaNodesResult.analysis} step={currentStep} />
+                        ) : inputKind === 'specialize' ? (
                           specializeResult?.ok && <SpecializeView key={source} analysis={specializeResult.analysis} step={currentStep} />
                         ) : inputKind === 'dispatch' ? (
                           dispatchResult?.ok && <DispatchView key={source} analysis={dispatchResult.analysis} step={currentStep} />
@@ -2780,6 +2796,11 @@ export default function App() {
                   <a href={JULIA_PERFORMANCE_REFERENCE} target="_blank" rel="noreferrer">Julia · Performance Tips ↗</a>
                   <a href={JULIA_INFERENCE_SOURCE} target="_blank" rel="noreferrer">Julia · abstractinterpretation.jl ↗</a>
                   <a href={JULIA_INLINING_SOURCE} target="_blank" rel="noreferrer">Julia · inlining.jl ↗</a>
+                  <p>{T('第 68 个实验于 2026-12-24 编写，来自第 14 讲。另核对 V8 的文章 Land ahoy: leaving the Sea of Nodes 和 Graal 23.1.2 的源码 SchedulePhase.java，并让真正的 Graal 给随机程序建图、排位置，逐个节点对照。另外几种做法、它们的对照和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={SEA_CLICK_IR} target="_blank" rel="noreferrer">Click & Paleczny · A Simple Graph-Based Intermediate Representation ↗</a>
+                  <a href={SEA_CLICK_GCM} target="_blank" rel="noreferrer">Click · Global Code Motion / Global Value Numbering ↗</a>
+                  <a href={SEA_V8_REFERENCE} target="_blank" rel="noreferrer">V8 · Land ahoy: leaving the Sea of Nodes ↗</a>
+                  <a href={SEA_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（SchedulePhase.java）')} ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3049,6 +3070,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'seanodes'
+                              ? T('节点之海 / 浮动节点 / 固定节点 / 内存边 / 规范化 / 全局代码移动')
                               : item.id === 'specialize'
                               ? T('方法特化 / 抽象解释 / 联合类型 / 内建函数 / 类型稳定')
                               : item.id === 'dispatch'
@@ -3272,7 +3295,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3521,6 +3544,15 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'seanodes' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 14 讲，这一页讲其中的：基于图的 IR、数据流和控制流、浮动节点和固定节点、规范化，以及“哪些优化更方便”这道思考题。同一天核对的是 V8 的文章 Land ahoy: leaving the Sea of Nodes，和 Graal 23.1.2 的源码 SchedulePhase.java；Click 的两篇论文列出供查阅。用来对照的是 Graal 23.1.2 和 JDK 21。另外几种做法、它们的对照和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={SEA_CLICK_IR} target="_blank" rel="noreferrer">Click & Paleczny · A Simple Graph-Based Intermediate Representation ↗</a>
+            <a href={SEA_CLICK_GCM} target="_blank" rel="noreferrer">Click · Global Code Motion / Global Value Numbering ↗</a>
+            <a href={SEA_V8_REFERENCE} target="_blank" rel="noreferrer">V8 · Land ahoy: leaving the Sea of Nodes ↗</a>
+            <a href={SEA_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（SchedulePhase.java）')} ↗</a>
           </>
         )}
         {lesson.id === 'specialize' && (

@@ -1,0 +1,40 @@
+/* Lab 68 reuses the cards of lab 25 and the compare table of lab 52. */
+.sn-status { background: #e8f2f6; border-color: #bcd8e2; }
+.sn-status span { color: #245566; }
+.sn-scroll { overflow: auto; max-height: 560px; border: 1px solid #d5dee2; border-radius: 6px; background: #fbfdfd; }
+.sn-graph { display: block; }
+.sn-graph text { font: 11px/1 var(--mono); fill: #23323a; }
+.sn-box rect { fill: #ffffff; stroke: #7d97a3; }
+.sn-box.block rect { fill: #f1ece4; stroke: #b9a98c; }
+.sn-box.fixed rect { fill: #fdeeea; stroke: #b3473d; }
+.sn-box.param rect { fill: #eef1f3; }
+.sn-box.phi rect { fill: #fff6df; stroke: #b88a1b; }
+.sn-box.state rect { fill: #e9f6ec; stroke: #3d7f4d; }
+.sn-box.floating rect { fill: #eaf4fb; stroke: #3b7ba6; }
+.sn-box.marked rect { stroke-width: 3; }
+.sn-box.marked text { font-weight: 700; }
+.sn-control { fill: none; stroke: #b3473d; stroke-width: 1.6; }
+.sn-data { fill: none; stroke: #3b7ba6; stroke-width: 1.2; }
+.sn-memory { fill: none; stroke: #3d7f4d; stroke-width: 1.4; stroke-dasharray: 5 4; }
+.sn-nodes td { white-space: normal; vertical-align: top; }
+.sn-nodes td:nth-child(2) { min-width: 8.5em; }
+.sn-nodes code { white-space: normal; overflow-wrap: anywhere; }
+.sn-nodes .sn-chosen { color: #14532b; font-weight: 700; }
+.sn-path { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.sn-path li { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 7px 10px; border: 1px solid #d5dee2; border-radius: 6px; }
+.sn-path li + li { margin-left: 14px; }
+.sn-path li.chosen { background: #e9f6ec; border-color: #3d7f4d; }
+.sn-path small { color: #245566; font-size: 13px; }
+.sn-path .chosen small { color: #14532b; font-weight: 700; }
+.sn-source mark { background: #245566; color: #f0fafd; padding: 2px 0; border-radius: 3px; }
+.sn-source .code-row > span { min-width: 2.4em; flex-shrink: 0; }
+.sn-source .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sn-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sn-blocks li { display: flex; gap: 10px; padding: 6px 8px; border: 1px solid #d5dee2; border-radius: 6px; background: #fff; }
+.sn-blocks b { flex: 0 0 5.2em; color: #245566; font-size: 13px; line-height: 1.7; }
+.sn-blocks b small { display: block; font-weight: 400; color: #5b6b73; }
+.sn-blocks div { flex: 1 1 0; min-width: 0; }
+.sn-blocks code { display: block; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sn-blocks .sn-end { color: #96382f; }
+.sn-blocks .sn-moved { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: #3b7ba6; }
+.sn-results { margin: 0 0 8px; padding-left: 20px; }

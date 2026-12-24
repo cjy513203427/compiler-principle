@@ -62,6 +62,7 @@ import { lazyPresets } from './content/lazy';
 import { ignitionPresets } from './content/ignition';
 import { dispatchPresets } from './content/dispatch';
 import { specializePresets } from './content/specialize';
+import { seaNodesPresets } from './content/seanodes';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -160,6 +161,8 @@ export function readUrl(search: string) {
         ? dispatchPresets[0].code
         : route === 'specialize'
         ? specializePresets[0].code
+        : route === 'seanodes'
+        ? seaNodesPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

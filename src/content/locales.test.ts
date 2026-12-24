@@ -125,6 +125,7 @@ async function labs() {
     ignition: (await import('../compiler/ignition')).analyzeIgnition,
     dispatch: (await import('../compiler/dispatch')).analyzeDispatch,
     specialize: (await import('../compiler/specialize')).analyzeSpecialize,
+    seanodes: (await import('../compiler/seanodes')).analyzeSeaNodes,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -191,6 +192,7 @@ async function labs() {
     ['ignition', (await import('./ignition')).ignitionPresets, own.ignition],
     ['dispatch', (await import('./dispatch')).dispatchPresets, own.dispatch],
     ['specialize', (await import('./specialize')).specializePresets, own.specialize],
+    ['seanodes', (await import('./seanodes')).seaNodesPresets, own.seanodes],
   ];
   return lists;
 }
@@ -255,6 +257,7 @@ const CONTENT = {
   ignition: () => import('./ignition'),
   dispatch: () => import('./dispatch'),
   specialize: () => import('./specialize'),
+  seanodes: () => import('./seanodes'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

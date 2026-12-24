@@ -36,6 +36,7 @@ import { analyzeLazy } from '../compiler/lazy';
 import { analyzeIgnition } from '../compiler/ignition';
 import { analyzeDispatch } from '../compiler/dispatch';
 import { analyzeSpecialize } from '../compiler/specialize';
+import { analyzeSeaNodes } from '../compiler/seanodes';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -78,6 +79,7 @@ import { lazyPresets } from './lazy';
 import { ignitionPresets } from './ignition';
 import { dispatchPresets } from './dispatch';
 import { specializePresets } from './specialize';
+import { seaNodesPresets } from './seanodes';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -176,6 +178,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['ignition', ignitionPresets, analyzeIgnition],
   ['dispatch', dispatchPresets, analyzeDispatch],
   ['specialize', specializePresets, analyzeSpecialize],
+  ['seanodes', seaNodesPresets, analyzeSeaNodes],
 ];
 
 /**
@@ -278,6 +281,7 @@ const panelFiles: Record<string, string> = {
   'IgnitionView.tsx': 'ignition',
   'DispatchView.tsx': 'dispatch',
   'SpecializeView.tsx': 'specialize',
+  'SeaNodesView.tsx': 'seanodes',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -358,6 +362,8 @@ describe('glossary', () => {
     'gc 并发收集': 'the same line names concurrent collection; lab 49 explains it',
     'gengc 并发收集': 'the last step names it in one line and leaves it to lab 49',
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
+    'pdg 节点之海': 'a note on what grew out of the PDG; lab 68 builds one',
+    'ivelim 规范化': 'a note on LLVM turning loop exits into one fixed form; lab 68 explains the word',
     'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',
     'speculate 多态内联': 'the note on real JITs sums it up in one sentence and points to lab 46',
     'vectorize 超字级并行': 'the note names what this lab leaves out and points to lab 51',

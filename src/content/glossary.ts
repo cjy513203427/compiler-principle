@@ -489,4 +489,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'specialize', step: 5, term: T('内建函数'), english: 'Intrinsic function', definition: T('编译器自己认识的基本操作，只接受固定的类型，几乎直接对应一条机器指令；和可以有许多方法的内置函数不同。') },
   { lab: 'specialize', step: 6, term: T('联合拆分'), english: 'Union splitting', definition: T('值只可能是少数几种类型时，给每种各生成一段代码，运行时看一眼类型再选。') },
   { lab: 'specialize', step: 7, term: T('类型稳定'), english: 'Type stability', definition: T('只由实参的类型就能定下返回值的具体类型，和实参的值无关。') },
+  { lab: 'seanodes', step: 2, term: T('节点之海'), english: 'Sea of Nodes', definition: T('以单个运算为节点的 IR：一张图同时表示数据流和控制流，大多数节点不属于哪个基本块。') },
+  { lab: 'seanodes', step: 2, term: T('浮动节点'), english: 'Floating node', definition: T('只记住自己的输入、不写明在哪里执行的节点；生成代码以前才给它挑一个基本块。') },
+  { lab: 'seanodes', step: 3, term: T('固定节点'), english: 'Fixed node', definition: T('接在控制流上、先后不能变的节点，例如 if、return、写内存和可能出错的除法。') },
+  { lab: 'seanodes', step: 4, term: T('内存边'), english: 'Memory edge', definition: T('从读内存的节点指向最后写同一个地方的节点，说明要读到哪一次写的结果。') },
+  { lab: 'seanodes', step: 5, term: T('规范化'), english: 'Canonicalization', definition: T('把同一个意思的几种写法统一成一种，顺便化简；一般只看一个节点和它的输入。') },
+  { lab: 'seanodes', step: 6, term: T('全局代码移动'), english: 'Global code motion', definition: T('在最早和最晚的位置之间，沿支配树给每个浮动节点挑一个基本块，一般挑循环最少的里面最晚的。') },
 ];

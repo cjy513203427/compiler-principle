@@ -54,6 +54,7 @@ import { lazyPresets } from './content/lazy';
 import { ignitionPresets } from './content/ignition';
 import { dispatchPresets } from './content/dispatch';
 import { specializePresets } from './content/specialize';
+import { seaNodesPresets } from './content/seanodes';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -571,4 +572,14 @@ it('opens the method specialization lab with its preset and a bounded program', 
   expect(readUrl('?lab=specialize&code=' + 'a'.repeat(2001)).source).toBe(specializePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { specialize: '方法特化' }, completed: ['specialize'] }))
     .toEqual({ version: 1, notes: { specialize: '方法特化' }, completed: ['specialize'] });
+});
+
+it('opens the Sea of Nodes lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=seanodes')).toMatchObject({ route: 'seanodes', source: seaNodesPresets[0].code });
+  for (const preset of seaNodesPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'seanodes', seaNodesPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'seanodes', source: seaNodesPresets[2].code, step: 3 });
+  expect(readUrl('?lab=seanodes&code=' + 'a'.repeat(2001)).source).toBe(seaNodesPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { seanodes: '节点之海' }, completed: ['seanodes'] }))
+    .toEqual({ version: 1, notes: { seanodes: '节点之海' }, completed: ['seanodes'] });
 });
