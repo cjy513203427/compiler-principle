@@ -30,6 +30,7 @@ import { analyzeCoroutines } from '../compiler/coroutine';
 import { analyzeGenerics } from '../compiler/generics';
 import { analyzeVariance } from '../compiler/variance';
 import { analyzeSugar } from '../compiler/desugar';
+import { analyzeMacros } from '../compiler/macro';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -66,6 +67,7 @@ import { coroutinePresets } from './coroutine';
 import { genericsPresets } from './generics';
 import { variancePresets } from './variance';
 import { desugarPresets } from './desugar';
+import { macroPresets } from './macro';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -158,6 +160,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['generics', genericsPresets, analyzeGenerics],
   ['variance', variancePresets, analyzeVariance],
   ['desugar', desugarPresets, analyzeSugar],
+  ['macro', macroPresets, analyzeMacros],
 ];
 
 /**
@@ -254,6 +257,7 @@ const panelFiles: Record<string, string> = {
   'GenericsView.tsx': 'generics',
   'VarianceView.tsx': 'variance',
   'DesugarView.tsx': 'desugar',
+  'MacroView.tsx': 'macro',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -345,6 +349,8 @@ describe('glossary', () => {
     'lr 结合性': 'the hint on conflicts names the remedy and points to lab 57',
     'lalr 结合性': 'the note on ambiguous grammars names the same remedy and points to lab 57',
     'generics 拆箱': 'the opposite of 装箱, named and explained in the same line; lab 61 shows where the compiler adds it',
+    'desugar 宏': 'the step on names contrasts C macros in passing and says what they do in the same sentence; lab 62 explains them',
+    'generics 元编程': 'the note lists how the book classifies C++ templates; lab 62 explains the word',
     'loopopt 归纳变量消除': 'the note names what this lab leaves out and points to lab 53',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense

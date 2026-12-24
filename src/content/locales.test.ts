@@ -118,6 +118,7 @@ async function labs() {
     generics: (await import('../compiler/generics')).analyzeGenerics,
     variance: (await import('../compiler/variance')).analyzeVariance,
     desugar: (await import('../compiler/desugar')).analyzeSugar,
+    macro: (await import('../compiler/macro')).analyzeMacros,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -178,6 +179,7 @@ async function labs() {
     ['generics', (await import('./generics')).genericsPresets, own.generics],
     ['variance', (await import('./variance')).variancePresets, own.variance],
     ['desugar', (await import('./desugar')).desugarPresets, own.desugar],
+    ['macro', (await import('./macro')).macroPresets, own.macro],
   ];
   return lists;
 }
@@ -236,6 +238,7 @@ const CONTENT = {
   generics: () => import('./generics'),
   variance: () => import('./variance'),
   desugar: () => import('./desugar'),
+  macro: () => import('./macro'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

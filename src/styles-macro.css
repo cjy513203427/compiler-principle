@@ -1,0 +1,20 @@
+/* Lab 62 reuses the cards of lab 25, the compare table of lab 52, the tree of lab 57 and the marked source of lab 60. */
+.ma-status { background: #f3eef9; border-color: #cfc0e4; }
+.ma-status span { color: #4e3a73; }
+.ma-own { padding: 0; background: #ece3f8; color: #452d72; border-bottom: 2px solid #7d5bb5; }
+.ma-view .ma-program { margin: 0; padding: 10px 12px; max-height: 460px; overflow: auto; border: 1px solid #cfc0e4; border-radius: 6px; background: #fcfbfe; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.75; }
+.ma-program div { min-height: 1.2em; }
+.ma-view .ma-versions pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.75; }
+.ma-versions th[scope='row'] { text-align: left; white-space: normal; min-width: 7em; }
+.ma-versions td { min-width: 14em; white-space: normal; }
+.ma-versions td:first-child { min-width: 9em; }
+.ma-rounds td, .ma-names td { white-space: normal; }
+.ma-rounds td:nth-child(3), .ma-rounds td:nth-child(4) { min-width: 12em; }
+.ma-names td:nth-child(n + 2) { min-width: 9em; }
+.ma-trees { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr)); gap: 12px; }
+.ma-trees h4 { margin: 0 0 4px; font-size: 13px; color: #4e3a73; }
+.ma-trees > div { min-width: 0; }
+.ma-trees p { overflow-wrap: anywhere; }
+.ma-node rect { fill: white; stroke: #8b8fa0; stroke-width: 1.4; }
+.ma-node text { font: 600 12px ui-monospace, monospace; fill: #26303f; }
+.ma-made rect { fill: #e4d7f6; stroke: #7d5bb5; }

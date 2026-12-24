@@ -48,6 +48,7 @@ import { coroutinePresets } from './content/coroutine';
 import { genericsPresets } from './content/generics';
 import { variancePresets } from './content/variance';
 import { desugarPresets } from './content/desugar';
+import { macroPresets } from './content/macro';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -506,4 +507,14 @@ it('opens the desugaring lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=desugar&code=' + 'a'.repeat(2001)).source).toBe(desugarPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { desugar: '语法糖' }, completed: ['desugar'] }))
     .toEqual({ version: 1, notes: { desugar: '语法糖' }, completed: ['desugar'] });
+});
+
+it('opens the macro lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=macro')).toMatchObject({ route: 'macro', source: macroPresets[0].code });
+  for (const preset of macroPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'macro', macroPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'macro', source: macroPresets[2].code, step: 3 });
+  expect(readUrl('?lab=macro&code=' + 'a'.repeat(2001)).source).toBe(macroPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { macro: '卫生宏' }, completed: ['macro'] }))
+    .toEqual({ version: 1, notes: { macro: '卫生宏' }, completed: ['macro'] });
 });

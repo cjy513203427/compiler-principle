@@ -59,7 +59,8 @@ export type Stage =
   | 'coroutine'
   | 'generics'
   | 'variance'
-  | 'desugar';
+  | 'desugar'
+  | 'macro';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

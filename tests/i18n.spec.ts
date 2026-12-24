@@ -63,6 +63,7 @@ const LABS = [
   'generics',
   'variance',
   'desugar',
+  'macro',
 ];
 const NAMES = {
   en: {

@@ -201,6 +201,8 @@ import {
 } from './content/variance';
 import { VarianceView } from './components/VarianceView';
 import { analyzeSugar } from './compiler/desugar';
+import { analyzeMacros } from './compiler/macro';
+import { MA_LIMITS } from './compiler/macrolang';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -213,7 +215,16 @@ import {
   ROSLYN_FOREACH_REFERENCE,
   RUST_LOWERING_REFERENCE,
 } from './content/desugar';
+import {
+  CLANG_MACRO_REFERENCE,
+  GCC_MACRO_REFERENCE,
+  JULIA_EXPAND_REFERENCE,
+  JULIA_MACRO_REFERENCE,
+  macroPresets,
+  RUST_HYGIENE_REFERENCE,
+} from './content/macro';
 import { DesugarView } from './components/DesugarView';
+import { MacroView } from './components/MacroView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -325,13 +336,14 @@ const stageNames: Record<Stage, string> = {
   generics: T('泛型的实现'),
   variance: T('子类型与型变'),
   desugar: T('去除语法糖'),
+  macro: T('宏展开'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -472,6 +484,11 @@ const inputCopy = {
     title: T('带语法糖的程序'), format: T('for (int x : a) / += / ++ / Integer / int... / assert'), custom: T('自定义带语法糖的程序'), file: 'Sugar.java',
     field: T('带语法糖的程序代码'), run: T('改写并生成字节码'), dirty: T('程序已修改。改写并生成字节码后更新右侧结果。'),
     presets: desugarPresets,
+  },
+  macro: {
+    title: T('带宏的程序'), format: 'macro f(a, b) => … / { … } / when … else …', custom: T('自定义带宏的程序'), file: 'macros.txt',
+    field: T('带宏的程序代码'), run: T('用五种做法展开'), dirty: T('程序已修改。用五种做法展开后更新右侧结果。'),
+    presets: macroPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -765,7 +782,11 @@ export default function App() {
     () => (inputKind === 'desugar' ? analyzeSugar(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult;
+  const macroResult = useMemo(
+    () => (inputKind === 'macro' ? analyzeMacros(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -817,6 +838,7 @@ export default function App() {
     generics: { source: genericsPresets[0].code, draft: genericsPresets[0].code },
     variance: { source: variancePresets[0].code, draft: variancePresets[0].code },
     desugar: { source: desugarPresets[0].code, draft: desugarPresets[0].code },
+    macro: { source: macroPresets[0].code, draft: macroPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1642,6 +1664,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'macro' ? (
+                        <details className="language-help">
+                          <summary>{T('带宏的程序怎么写？')}</summary>
+                          <p>{T('变量只有 int，声明时要写初值。语句有赋值、if / else、while、return、print(x); 和函数调用；式子有 + - * / %、比较、&& || !、负号和 ? :。函数写成 int f(int a) { … } 或 void f() { … }，写在最外层；写在函数外面的语句是主程序。')}</p>
+                          <p>{T('宏也写在最外层。macro f(a, b) => 式子; 代表一个式子。macro f(a, b) { 语句 } 代表一组语句，最后一行可以写一个不带分号的式子，当作它的值。用的时候和函数调用一样，写 f(1, 2)。')}</p>
+                          <p>{T('实参可以是一个式子；宏里写成 (a op b)，op 就要给一个运算符，例如 <；宏里单独写一句 body;，body 就要给一段花括号里的语句。宏里还可以写 when (条件) 式子 else 式子，条件在展开时就要算得出来。宏里不能写 return。')}</p>
+                          <p>{T('最多 {#0} 个宏、{#1} 个函数，每个最多 {#2} 个参数；一处最多套 {#3} 层，一共最多展开 {#4} 次。', MA_LIMITS.macros, MA_LIMITS.functions, MA_LIMITS.params, MA_LIMITS.depth, MA_LIMITS.instances)}</p>
+                        </details>
                       ) : inputKind === 'desugar' ? (
                         <details className="language-help">
                           <summary>{T('带语法糖的程序怎么写？')}</summary>
@@ -1854,7 +1884,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'desugar' ? (
+                        {inputKind === 'macro' ? (
+                          macroResult?.ok && <MacroView key={source} analysis={macroResult.analysis} step={currentStep} />
+                        ) : inputKind === 'desugar' ? (
                           sugarResult?.ok && <DesugarView key={source} analysis={sugarResult.analysis} step={currentStep} />
                         ) : inputKind === 'variance' ? (
                           varianceResult?.ok && <VarianceView key={source} analysis={varianceResult.analysis} step={currentStep} />
@@ -2573,6 +2605,12 @@ export default function App() {
                   <a href={RUST_LOWERING_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_ast_lowering/expr.rs ↗</a>
                   <a href={ROSLYN_FOREACH_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_ForEachStatement.cs ↗</a>
                   <a href={ROSLYN_COMPOUND_REFERENCE} target="_blank" rel="noreferrer">C# · LocalRewriter_CompoundAssignmentOperator.cs ↗</a>
+                  <p>{T('第 62 个实验于 2026-12-24 编写，来自同一天单页读取的原书第 36 讲：元编程的含义、Meta 的四个层次、按材料和按时机的两种分类，以及 Java、Python、Lisp、C++ 的做法。另核对源码与文档：GCC 的 libcpp/macro.cc 与 Clang 的 PPMacroExpansion.cpp（先展开实参，再替换，再扫描一遍；宏在自己里面不再展开）、Rust 的 rustc_span/hygiene.rs（局部变量按宏定义的地方找，其余按使用的地方找）、Julia 手册的 Metaprogramming 一章与 macroexpand.scm（给宏的局部变量改新名字，esc 可以放行）。程序格式、用编号显示宏的变量、五种做法的对照和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={GCC_MACRO_REFERENCE} target="_blank" rel="noreferrer">GCC · libcpp/macro.cc ↗</a>
+                  <a href={CLANG_MACRO_REFERENCE} target="_blank" rel="noreferrer">Clang · PPMacroExpansion.cpp ↗</a>
+                  <a href={RUST_HYGIENE_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_span/hygiene.rs ↗</a>
+                  <a href={JULIA_MACRO_REFERENCE} target="_blank" rel="noreferrer">Julia · Metaprogramming ↗</a>
+                  <a href={JULIA_EXPAND_REFERENCE} target="_blank" rel="noreferrer">Julia · macroexpand.scm ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2842,6 +2880,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'macro'
+                              ? T('宏展开 / 卫生宏 / 编译时求值 / eval / 元模型')
                               : item.id === 'desugar'
                               ? T('foreach / 复合赋值 / 装箱与拆箱 / 断言 / 字节码')
                               : item.id === 'variance'
@@ -3053,7 +3093,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3302,6 +3342,16 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'macro' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 36 讲（元编程的含义、Meta 的四个层次、按材料和按时机的两种分类，以及 Java、Python、Lisp、C++ 的做法）。同一天核对的源码与文档：GCC 的 libcpp/macro.cc 与 Clang 的 PPMacroExpansion.cpp（先展开实参，再替换，再扫描一遍；宏在自己里面不再展开）、Rust 的 rustc_span/hygiene.rs（局部变量按宏定义的地方找，其余按使用的地方找）、Julia 手册的 Metaprogramming 一章与 macroexpand.scm（给宏的局部变量改新名字，esc 可以放行）。用来对照的工具有 gcc 13、clang 18、rustc、SBCL 2.2.9 和 Node 22。五种做法的对照、程序格式和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={GCC_MACRO_REFERENCE} target="_blank" rel="noreferrer">GCC · libcpp/macro.cc ↗</a>
+            <a href={CLANG_MACRO_REFERENCE} target="_blank" rel="noreferrer">Clang · PPMacroExpansion.cpp ↗</a>
+            <a href={RUST_HYGIENE_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_span/hygiene.rs ↗</a>
+            <a href={JULIA_MACRO_REFERENCE} target="_blank" rel="noreferrer">Julia · Metaprogramming ↗</a>
+            <a href={JULIA_EXPAND_REFERENCE} target="_blank" rel="noreferrer">Julia · macroexpand.scm ↗</a>
           </>
         )}
         {lesson.id === 'desugar' && (
