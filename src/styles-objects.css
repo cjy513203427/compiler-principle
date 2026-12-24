@@ -1,0 +1,43 @@
+/* Lab 71 reuses the cards of lab 25 and the compare table of lab 52. */
+.ob-status { background: #e4f3ec; border-color: #a9d0bd; }
+.ob-status span { color: #1f5a41; }
+.ob-source { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #cfe0d7; border-radius: 6px; background: #f8fbf9; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ob-source code { font: inherit; }
+.ob-map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; max-width: 480px; }
+.ob-map li { position: relative; min-width: 0; min-height: 50px; padding: 13px 4px 4px; border: 1px solid #b9c9c1; border-radius: 4px; background: #fff; text-align: center; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.ob-map li small { position: absolute; left: 4px; top: 0; color: #56655d; font-size: 11px; }
+.ob-map li code { font-size: 12.5px; font-weight: 700; }
+.ob-map li span { display: block; }
+.ob-map li b { display: inline-block; margin: 2px 2px 0; padding: 0 5px; border-radius: 3px; background: #1f5a41; color: #fff; font: 700 12px/1.5 var(--mono); }
+.ob-map li.gap { border-style: dashed; background: repeating-linear-gradient(135deg, #f3f3f1 0 5px, #fff 5px 10px); }
+.ob-empty { color: #5e625f; }
+.ob-map li.pointer { border-width: 2px; }
+.ob-view .p0 { background: #e2f2e9; border-color: #6ea98b; }
+.ob-view .p1 { background: #e3edf9; border-color: #7d9fc9; }
+.ob-view .p2 { background: #fbeedd; border-color: #cfa469; }
+.ob-view .p3 { background: #f2e8f8; border-color: #ad8bc4; }
+.ob-view .p4 { background: #fbe6ea; border-color: #cf8b99; }
+.ob-view .p5 { background: #f4f1d6; border-color: #b8ad5a; }
+.ob-parts { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12.5px; }
+.ob-parts li { padding: 0 7px; border: 1px solid; border-radius: 3px; color: #24332b; overflow-wrap: anywhere; }
+.ob-table { margin-bottom: 14px; }
+.ob-table h4, .ob-board h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 6px; font-size: 14px; }
+.ob-table h4 small, .ob-board h4 small { color: #4c5b53; font-weight: 400; font-size: 12.5px; }
+.ob-table td { white-space: normal; overflow-wrap: anywhere; }
+.ob-table td:first-child { width: 3em; }
+.ob-table tr.told td { background: #fbf3e6; }
+.ob-binding { margin: 0 0 8px; color: #1f5a41; font-weight: 700; }
+.ob-pointers { margin: 0; padding-left: 20px; }
+.ob-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px 24px; }
+.ob-board > div { min-width: 0; }
+.ob-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 14px 16px; margin-top: 10px; }
+.ob-ways > div { min-width: 0; }
+.ob-ways h4 { margin: 0 0 6px; font-size: 14px; }
+.ob-code { margin: 0; padding: 0; list-style: none; }
+.ob-code li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 3px 8px; border-bottom: 1px solid #e0e9e4; }
+.ob-code li:first-child { border-top: 1px solid #e0e9e4; }
+.ob-code code { font-size: 13px; overflow-wrap: anywhere; }
+.ob-code small { color: #4c5b53; font-size: 12.5px; }
+.ob-compare td, .ob-compare th { white-space: normal; }
+.ob-compare td:first-child { min-width: 9em; }
+.ob-prints { margin: 0; padding-left: 26px; display: flex; flex-wrap: wrap; gap: 2px 34px; font-size: 13px; }

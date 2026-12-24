@@ -68,7 +68,8 @@ export type Stage =
   | 'specialize'
   | 'seanodes'
   | 'memmodel'
-  | 'actors';
+  | 'actors'
+  | 'objects';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

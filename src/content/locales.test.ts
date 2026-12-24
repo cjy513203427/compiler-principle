@@ -128,6 +128,7 @@ async function labs() {
     seanodes: (await import('../compiler/seanodes')).analyzeSeaNodes,
     memmodel: (await import('../compiler/memmodel')).analyzeMemory,
     actors: (await import('../compiler/actors')).analyzeActors,
+    objects: (await import('../compiler/cppobjects')).analyzeObjects,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -197,6 +198,7 @@ async function labs() {
     ['seanodes', (await import('./seanodes')).seaNodesPresets, own.seanodes],
     ['memmodel', (await import('./memmodel')).memoryModelPresets, own.memmodel],
     ['actors', (await import('./actors')).actorsPresets, own.actors],
+    ['objects', (await import('./objects')).objectsPresets, own.objects],
   ];
   return lists;
 }
@@ -264,6 +266,7 @@ const CONTENT = {
   seanodes: () => import('./seanodes'),
   memmodel: () => import('./memmodel'),
   actors: () => import('./actors'),
+  objects: () => import('./objects'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

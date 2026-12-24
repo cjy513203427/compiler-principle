@@ -61,6 +61,7 @@ import { specializeLesson } from './specialize';
 import { seaNodesLesson } from './seanodes';
 import { memoryModelLesson } from './memmodel';
 import { actorsLesson } from './actors';
+import { objectsLesson } from './objects';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -169,6 +170,11 @@ export const chapters = [
     number: '37',
     title: T('高级特性（二）：揭秘泛型编程的实现机制'),
     file: '37 高级特性（二）：揭秘泛型编程的实现机制.md',
+  },
+  {
+    number: '38',
+    title: T('综合实现（一）：如何实现面向对象编程？'),
+    file: '38 综合实现（一）：如何实现面向对象编程？.md',
   },
   {
     number: '18',
@@ -1095,6 +1101,7 @@ export const lessons: Lesson[] = [
   seaNodesLesson,
   memoryModelLesson,
   actorsLesson,
+  objectsLesson,
 ];
 export const flowPresets = [
   {

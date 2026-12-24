@@ -211,6 +211,7 @@ import { analyzeSpecialize } from './compiler/specialize';
 import { analyzeSeaNodes } from './compiler/seanodes';
 import { analyzeMemory } from './compiler/memmodel';
 import { analyzeActors } from './compiler/actors';
+import { analyzeObjects } from './compiler/cppobjects';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -274,6 +275,7 @@ import {
 import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNodesPresets } from './content/seanodes';
 import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } from './content/memmodel';
 import { ACTORS_GUIDE, ACTORS_MESSAGES, actorsPresets } from './content/actors';
+import { OBJECTS_ABI, OBJECTS_GO, OBJECTS_ITABLE, objectsPresets } from './content/objects';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -282,6 +284,7 @@ import { SpecializeView } from './components/SpecializeView';
 import { SeaNodesView } from './components/SeaNodesView';
 import { MemoryModelView } from './components/MemoryModelView';
 import { ActorsView } from './components/ActorsView';
+import { ObjectsView } from './components/ObjectsView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -402,13 +405,14 @@ const stageNames: Record<Stage, string> = {
   seanodes: T('节点之海'),
   memmodel: T('线程与内存模型'),
   actors: T('Actor 与信箱'),
+  objects: T('对象的布局与多重继承'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -594,6 +598,11 @@ const inputCopy = {
     title: T('互相写信的 Actor'), format: 'main() -> P = spawn(fun() -> … end), P ! {hello, self()}.', custom: T('自定义 Actor'), file: 'actors.erl',
     field: T('Erlang 代码'), run: T('编译并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
     presets: actorsPresets,
+  },
+  objects: {
+    title: T('类和对象'), format: 'class C : public A, public B { … }; int main() { … }', custom: T('自定义类'), file: 'objects.cpp',
+    field: T('C++ 代码'), run: T('排布局并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
+    presets: objectsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -923,7 +932,11 @@ export default function App() {
     () => (inputKind === 'actors' ? analyzeActors(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult;
+  const objectsResult = useMemo(
+    () => (inputKind === 'objects' ? analyzeObjects(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -984,6 +997,7 @@ export default function App() {
     seanodes: { source: seaNodesPresets[0].code, draft: seaNodesPresets[0].code },
     memmodel: { source: memoryModelPresets[0].code, draft: memoryModelPresets[0].code },
     actors: { source: actorsPresets[0].code, draft: actorsPresets[0].code },
+    objects: { source: objectsPresets[0].code, draft: objectsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2057,7 +2071,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'actors' ? (
+                        {inputKind === 'objects' ? (
+                          objectsResult?.ok && <ObjectsView key={source} analysis={objectsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'actors' ? (
                           actorsResult?.ok && <ActorsView key={source} analysis={actorsResult.analysis} step={currentStep} />
                         ) : inputKind === 'memmodel' ? (
                           memoryModelResult?.ok && <MemoryModelView key={source} analysis={memoryModelResult.analysis} step={currentStep} />
@@ -2840,6 +2856,10 @@ export default function App() {
                   <p>{T('第 70 个实验于 2026-12-24 编写，来自第 35 讲。生成的指令交给真正的 Erlang/OTP 25.3 检查和执行过，随机程序的结果和它相同。两页 Erlang 文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
                   <a href={ACTORS_GUIDE} target="_blank" rel="noreferrer">Erlang System Documentation · Efficiency Guide, Processes ↗</a>
                   <a href={ACTORS_MESSAGES} target="_blank" rel="noreferrer">Erlang/OTP blog · A few notes on message passing ↗</a>
+                  <p>{T('第 71 个实验于 2026-12-24 编写，来自第 38 讲。对象的布局和方法表与 g++ 13.3、clang 18 打印出来的相同，随机程序的结果也相同。三页文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={OBJECTS_ABI} target="_blank" rel="noreferrer">Itanium C++ ABI ↗</a>
+                  <a href={OBJECTS_ITABLE} target="_blank" rel="noreferrer">OpenJDK Wiki · HotSpot, Interface Calls ↗</a>
+                  <a href={OBJECTS_GO} target="_blank" rel="noreferrer">Russ Cox · Go Data Structures: Interfaces ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3109,6 +3129,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'objects'
+                              ? T('字段偏移 / 多重继承 / 虚表指针 / 调整块 / 接口表 / 胖指针')
                               : item.id === 'actors'
                               ? T('Actor 模型 / 信箱 / 选择性接收 / 运行队列 / 抢占 / 私有堆')
                               : item.id === 'memmodel'
@@ -3338,7 +3360,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3587,6 +3609,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'objects' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 38 讲，这一页讲其中的：对象、类、重用和封装，在父类中查找名字，对象的内存布局，Base 与两个子类、c 继承 a 和 b 的例子，静态绑定、动态绑定和 vtable。布局、方法表和结果都和 Ubuntu 24.04 软件包里的 g++ 13.3、clang 18 对照过。下面三页文档这次没有打开，只看到检索给出的摘要，列出供查阅。另外两种做法的对照和图形由本站补充，没有复制原书的图。')}</small>
+            <a href={OBJECTS_ABI} target="_blank" rel="noreferrer">Itanium C++ ABI ↗</a>
+            <a href={OBJECTS_ITABLE} target="_blank" rel="noreferrer">OpenJDK Wiki · HotSpot, Interface Calls ↗</a>
+            <a href={OBJECTS_GO} target="_blank" rel="noreferrer">Russ Cox · Go Data Structures: Interfaces ↗</a>
           </>
         )}
         {lesson.id === 'actors' && (

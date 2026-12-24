@@ -511,4 +511,13 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'actors', step: 6, term: T('抢占式调度'), english: 'Preemptive scheduling', definition: T('执行得太久就被停下来，换别的先执行，不管它自己愿不愿意。') },
   { lab: 'actors', step: 7, term: T('私有堆'), english: 'Private heap', definition: T('只属于一个 Actor 的堆：收垃圾时只停下它自己，它一结束，整块内存就还掉。') },
   { lab: 'actors', step: 8, term: T('监督'), english: 'Supervision', definition: T('让一个 Actor 看着另一个：它出错停下时会收到通知，再决定要不要重新启动。') },
+  { lab: 'objects', step: 1, term: T('封装'), english: 'Encapsulation', definition: T('只让外面看到该用的字段和方法，内部怎么做藏起来，以后改了也不影响别人。') },
+  { lab: 'objects', step: 2, term: T('字段偏移'), english: 'Field offset', definition: T('字段离对象开头有几个字节。编译时就算好，机器码用对象的地址加上它来找字段。') },
+  { lab: 'objects', step: 3, term: T('多重继承'), english: 'Multiple inheritance', definition: T('一个类直接继承好几个父类。只有一个能放在对象的开头，转换成其余的父类时地址要变。') },
+  { lab: 'objects', step: 4, term: T('静态绑定'), english: 'Static binding', definition: T('编译时就定好一次调用执行哪个方法，生成一条普通的调用。') },
+  { lab: 'objects', step: 4, term: T('动态绑定'), english: 'Dynamic binding', definition: T('执行时才按对象实际的类决定用哪个方法，所以以后写的子类也能用上现在的代码。') },
+  { lab: 'objects', step: 5, term: T('虚表指针'), english: 'Virtual table pointer (vptr)', definition: T('对象里指向方法表的指针。有几个带虚方法的父类时，一个对象里可以有好几个。') },
+  { lab: 'objects', step: 6, term: T('调整块'), english: 'Thunk', definition: T('方法表里代替方法的一小段代码：先把 this 改到方法想要的位置，再跳过去。') },
+  { lab: 'objects', step: 7, term: T('接口表'), english: 'Interface method table (itable)', definition: T('一个类为它的每个接口准备的方法表。调用时先在单子里找到这个接口，再读它的表。') },
+  { lab: 'objects', step: 8, term: T('胖指针'), english: 'Fat pointer', definition: T('除了数据的地址还带着别的内容的指针，例如再带一个方法表的地址，一共两个字。') },
 ];

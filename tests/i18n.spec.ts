@@ -72,6 +72,7 @@ const LABS = [
   'seanodes',
   'memmodel',
   'actors',
+  'objects',
 ];
 const NAMES = {
   en: {

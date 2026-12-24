@@ -57,6 +57,7 @@ import { specializePresets } from './content/specialize';
 import { seaNodesPresets } from './content/seanodes';
 import { memoryModelPresets } from './content/memmodel';
 import { actorsPresets } from './content/actors';
+import { objectsPresets } from './content/objects';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -604,4 +605,14 @@ it('opens the actors lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=actors&code=' + 'a'.repeat(2001)).source).toBe(actorsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { actors: 'Actor 与信箱' }, completed: ['actors'] }))
     .toEqual({ version: 1, notes: { actors: 'Actor 与信箱' }, completed: ['actors'] });
+});
+
+it('opens the object layout lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=objects')).toMatchObject({ route: 'objects', source: objectsPresets[0].code });
+  for (const preset of objectsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'objects', objectsPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'objects', source: objectsPresets[2].code, step: 3 });
+  expect(readUrl('?lab=objects&code=' + 'a'.repeat(2001)).source).toBe(objectsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { objects: '对象的布局与多重继承' }, completed: ['objects'] }))
+    .toEqual({ version: 1, notes: { objects: '对象的布局与多重继承' }, completed: ['objects'] });
 });

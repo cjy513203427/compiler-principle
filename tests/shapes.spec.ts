@@ -97,7 +97,7 @@ test('deleting, too many hidden classes, the challenge and messages', async ({ p
   await expect(page.getByRole('alert')).toContainText('本页的方言没有下标');
 });
 
-test('lab 63 fits a phone, sits after lab 46 on the route and says where its material comes from', async ({ page }) => {
+test('lab 63 fits a phone, sits after labs 46 and 71 on the route and says where its material comes from', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?lab=shapes');
   await page.getByLabel('选择一个观察角度').selectOption('sh-many');
@@ -113,7 +113,8 @@ test('lab 63 fits a phone, sits after lab 46 on the route and says where its mat
   const button = route.getByRole('button', { name: '打开实验 63 隐藏类与内联缓存' });
   await expect(button).toBeVisible();
   const names = await route.getByRole('button', { name: /^打开实验/ }).evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label') ?? ''));
-  expect(names.indexOf('打开实验 63 隐藏类与内联缓存')).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 1);
+  expect(names.indexOf('打开实验 63 隐藏类与内联缓存')).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 2);
+  expect(names.findIndex((name) => name.startsWith('打开实验 71 '))).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 1);
   await button.click();
   await expect(page).toHaveURL(/lab=shapes/);
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();
