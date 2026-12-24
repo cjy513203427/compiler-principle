@@ -160,7 +160,10 @@ import {
   coroutinePresets,
   CPYTHON_GENERATOR_REFERENCE,
   GCC_COROUTINES_REFERENCE,
+  CPP_RESUMPTION_REFERENCE,
+  GO_PREEMPT_SOURCE_REFERENCE,
   GO_STACK_REFERENCE,
+  JAVA_THREAD_REFERENCE,
   KOTLIN_COROUTINES_REFERENCE,
   LLVM_COROUTINES_REFERENCE,
   LLVM_CORO_FRAME_REFERENCE,
@@ -2460,7 +2463,7 @@ export default function App() {
                   <a href={CLANG_PARSE_EXPR_REFERENCE} target="_blank" rel="noreferrer">Clang · ParseExpr.cpp ↗</a>
                   <a href={BISON_PRECEDENCE_REFERENCE} target="_blank" rel="noreferrer">GNU Bison · bison.texi: Operator Precedence ↗</a>
                   <a href={PYTHON_GRAMMAR_REFERENCE} target="_blank" rel="noreferrer">CPython · Grammar/python.gram ↗</a>
-                  <p>{T('第 58 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-12-09 从本地缓存重读第 05 讲的记录：内存布局、栈帧与活动记录。记录里没有提到协程；原书后面讲并发的几讲还没有读过，所以不说原书怎样讲它。这部分另核对源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</p>
+                  <p>{T('第 58 个实验于 2026-12-22 编写，2026-12-24 单页读取原书第 34 讲（协程的特点与运行原理、有栈与无栈、对称与非对称、各语言的实现）以后补充。编译器的做法另核对源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。虚拟线程、用信号停下 goroutine、在另一个线程里恢复协程这三条，于 2026-12-24 对照 OpenJDK 的 Thread.java、Go 的 preempt.go 和 C++ 标准草案的 support.tex。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</p>
                   <a href={LLVM_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">LLVM · Coroutines.md ↗</a>
                   <a href={LLVM_CORO_FRAME_REFERENCE} target="_blank" rel="noreferrer">LLVM · CoroFrame.cpp ↗</a>
                   <a href={RUST_COROUTINE_REFERENCE} target="_blank" rel="noreferrer">Rust · coroutine/layout.rs ↗</a>
@@ -2470,7 +2473,10 @@ export default function App() {
                   <a href={V8_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">V8 · interpreter-generator.cc ↗</a>
                   <a href={CPYTHON_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">CPython · genobject.c ↗</a>
                   <a href={GO_STACK_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/stack.go ↗</a>
-                  <p>{T('第 59 个实验于 2026-12-22 编写，这次没有重新读取原书，沿用 2026-12-13 从本地缓存重读第 04 讲的记录：类型分析和处理。记录里没有提到泛型；原书后面的讲目还没有读过，所以不说原书怎样讲它。这部分另核对源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</p>
+                  <a href={GO_PREEMPT_SOURCE_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/preempt.go ↗</a>
+                  <a href={JAVA_THREAD_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Thread.java ↗</a>
+                  <a href={CPP_RESUMPTION_REFERENCE} target="_blank" rel="noreferrer">C++ · support.tex ↗</a>
+                  <p>{T('第 59 个实验于 2026-12-22 编写，2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）以后补充。这一页只讲前一半，怎样实现泛型。编译器的做法另核对源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</p>
                   <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
                   <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
                   <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>
@@ -2955,11 +2961,13 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
+            lesson.id === 'coroutine' || lesson.id === 'generics'
+              ? '2026-12-24'
+              : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
               : lesson.id === 'flowcheck' || lesson.id === 'refcount' || lesson.id === 'safepoint'
               ? '2026-12-14'
-              : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer' || lesson.id === 'generics'
+              : lesson.id === 'vectorize' || lesson.id === 'slp' || lesson.id === 'bounds' || lesson.id === 'backtrack' || lesson.id === 'closure' || lesson.id === 'typeinfer'
               ? '2026-12-13'
               : lesson.id === 'gengc' || lesson.id === 'lalr' || lesson.id === 'recovery' || lesson.id === 'speculate' || lesson.id === 'concurrent'
               ? '2026-12-12'
@@ -2967,7 +2975,7 @@ function Reading({
               ? '2026-12-11'
               : lesson.id === 'activation'
               ? '2026-12-10'
-              : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines' || lesson.id === 'coroutine'
+              : lesson.id === 'flowopt' || lesson.id === 'tailcall' || lesson.id === 'machines'
               ? '2026-12-09'
               : lesson.id === 'pre' || lesson.id === 'lcm' || lesson.id === 'contextfree' || lesson.id === 'irforms' || lesson.id === 'pdg'
               ? '2026-12-08'
@@ -3206,7 +3214,7 @@ function Reading({
         )}
         {lesson.id === 'generics' && (
           <>
-            <small>{T('概念来源：沿用 2026-12-13 从本地缓存重读原书第 04 讲的记录（类型分析和处理），这次没有重新读取原书；记录里没有提到泛型，原书后面的讲目还没有读过。这部分来自 2026-12-22 核对的源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</small>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）。这一页讲前一半，怎样实现泛型。编译器的做法来自 2026-12-22 核对的源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</small>
             <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
             <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
             <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>
@@ -3219,7 +3227,7 @@ function Reading({
         )}
         {lesson.id === 'coroutine' && (
           <>
-            <small>{T('概念来源：沿用 2026-12-09 从本地缓存重读原书第 05 讲的记录（内存布局、栈帧与活动记录），这次没有重新读取原书；记录里没有提到协程，原书后面讲并发的几讲还没有读过。这部分来自 2026-12-22 核对的源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</small>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 34 讲（协程的特点与运行原理、有栈与无栈、对称与非对称、各语言的实现）。编译器的做法来自 2026-12-22 核对的源码：LLVM 的 Coroutines.md 与 CoroFrame.cpp（协程帧里放跨过挂起点的值；生存期不重叠的 alloca 合用一格）、Rust 的 coroutine.rs 与 layout.rs（跨过挂起点还活着的局部变量放进结构体，按状态号跳转；同时存活的不能重叠）、Roslyn 的 IteratorAndAsyncCaptureWalker.cs（在 yield 和 await 处把变量都标成没赋值，读到没赋值的就要提升到状态机里；调试版本多留一些）、Kotlin 的 coroutines-codegen.md（挂起前存、恢复后取，不存死变量，引用字段清成 null，每次从第一个字段放起）、GCC 的 coroutines.cc（register_local_var_uses 给每个局部变量留位置）、V8 的 interpreter-generator.cc（SuspendGenerator 把形参和寄存器存进生成器对象）、CPython 的 genobject.c（生成器自带栈帧 gi_iframe）、Go 的 stack.go（stackMin 是 2048 字节）。C++20 协程的帧大小用 clang 18.1 与 g++ 13.3 实际量得。虚拟线程、用信号停下 goroutine、在另一个线程里恢复协程这三条，于 2026-12-24 对照 OpenJDK 的 Thread.java、Go 的 preempt.go 和 C++ 标准草案的 support.tex。本页的 gen 方言、六个版本的划分和存取次数的数法是本项目的约定。')}</small>
             <a href={LLVM_COROUTINES_REFERENCE} target="_blank" rel="noreferrer">LLVM · Coroutines.md ↗</a>
             <a href={LLVM_CORO_FRAME_REFERENCE} target="_blank" rel="noreferrer">LLVM · CoroFrame.cpp ↗</a>
             <a href={RUST_COROUTINE_REFERENCE} target="_blank" rel="noreferrer">Rust · coroutine/layout.rs ↗</a>
@@ -3229,6 +3237,9 @@ function Reading({
             <a href={V8_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">V8 · interpreter-generator.cc ↗</a>
             <a href={CPYTHON_GENERATOR_REFERENCE} target="_blank" rel="noreferrer">CPython · genobject.c ↗</a>
             <a href={GO_STACK_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/stack.go ↗</a>
+            <a href={GO_PREEMPT_SOURCE_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/preempt.go ↗</a>
+            <a href={JAVA_THREAD_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Thread.java ↗</a>
+            <a href={CPP_RESUMPTION_REFERENCE} target="_blank" rel="noreferrer">C++ · support.tex ↗</a>
           </>
         )}
         {lesson.id === 'precedence' && (

@@ -122,7 +122,8 @@ test('lab 58 fits a phone, sits after lab 41 on the route and says where its mat
   await expect(page).toHaveURL(/lab=coroutine/);
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();
   const source = page.locator('.reading-source');
-  await expect(source).toContainText('记录里没有提到协程，原书后面讲并发的几讲还没有读过');
+  await expect(source).toContainText('2026-12-24 单页读取原书第 34 讲');
   await expect(source.getByRole('link', { name: /CoroFrame\.cpp/ })).toHaveAttribute('href', /llvm-project/);
   await expect(source.getByRole('link', { name: /stack\.go/ })).toBeVisible();
+  await expect(source.getByRole('link', { name: /preempt\.go/ })).toHaveAttribute('href', /runtime\/preempt\.go$/);
 });

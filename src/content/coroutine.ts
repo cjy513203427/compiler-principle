@@ -13,11 +13,15 @@ export const V8_GENERATOR_REFERENCE = 'https://github.com/v8/v8/blob/main/src/in
 export const CPYTHON_GENERATOR_REFERENCE = 'https://github.com/python/cpython/blob/main/Objects/genobject.c';
 export const GO_STACK_REFERENCE = 'https://github.com/golang/go/blob/master/src/runtime/stack.go';
 
+export const GO_PREEMPT_SOURCE_REFERENCE = 'https://github.com/golang/go/blob/master/src/runtime/preempt.go';
+export const JAVA_THREAD_REFERENCE = 'https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/lang/Thread.java';
+export const CPP_RESUMPTION_REFERENCE = 'https://github.com/cplusplus/draft/blob/main/source/support.tex';
+
 export const coroutineLesson: Lesson = {
   id: 'coroutine', number: '58', title: T('协程与状态机'), english: 'Coroutines as state machines',
   question: T('函数停在半路，栈帧已经拆了，下次怎样从原处接着执行？'),
   intro: T('普通函数一返回，这次调用就结束了。协程不一样：它可以停在半路，过一会儿再接着跑，Python 的 yield、JavaScript 和 C# 的 await 背后都是它。难处在于停下来的时候，变量放在哪里。这一页让同一段程序用六种做法真实执行：每个协程一个栈，或者由编译器改写成状态机，从“全部存起来”一步步减到“只存非存不可的”，最后还有一种故意写错的，看漏存一个变量会怎样。'),
-  chapter: '05', minutes: 30, icon: '⏸', color: 'green',
+  chapter: '34', minutes: 35, icon: '⏸', color: 'green',
   walkthrough: [
     { title: T('能停在半路的函数'),
       body: T('普通函数一旦返回，栈帧就拆掉了，下次调用从头来过。协程（Coroutine）是能停在半路的函数：执行到 yield，它把一个值交出去，把控制权还给恢复它的人；下次恢复时，从这个 yield 的后面接着执行，变量还是停下时的值。用来一个一个给出值的协程，也叫生成器（Generator），Python、JavaScript 和 C# 里都有。本页用 gen 定义这样的函数。range(1, 4) 只创建协程，函数体一条也不执行；next(a) 让它执行到下一个 yield，给出了值就得 1，已经结束就得 0；value(a) 取刚才给出的那个值。'),
@@ -29,7 +33,7 @@ export const coroutineLesson: Lesson = {
       body: T('最直接的办法是给每个协程一个单独的栈，这叫有栈协程（Stackful coroutine）。挂起时记下栈顶和下一条指令的地址，换到另一个栈上接着跑，变量留在原处，编译器几乎不用做什么。协程调用了普通函数，在普通函数里也能挂起，因为整条调用链都在这个栈上。Go 的 goroutine 就是这样，每个栈最小 2048 字节，不够用了再换一个大的。代价是协程只要没结束，就占着一整个栈，哪怕它只有两个变量要记。'),
       example: T('main 的栈      a 的栈          b 的栈\n┌────────┐    ┌───────────┐    ┌────────────┐\n│ main   │    │ range     │    │ range      │\n│        │    │ i=2, to=4 │    │ i=11, to=13│\n└────────┘    └───────────┘    └────────────┘\n恢复和挂起：换一个栈，变量不动'), exampleLanguage: 'text' },
     { title: T('办法二：改写成状态机'),
-      body: T('另一个办法不要单独的栈，叫无栈协程（Stackless coroutine）：编译器把函数改写成一个状态机（State machine）。挂起就是真的返回，栈帧照常拆掉；返回之前，把变量存进堆上的一块地方，叫协程帧（Coroutine frame），再记下状态号，也就是停在哪个挂起点。恢复就是再调用一次这个函数：开头按状态号跳到对应的标签，把变量取回来，接着往下走。状态 0 是还没开始执行，形参在创建的时候就存进了帧里。下面是 range 改写以后的样子。'),
+      body: T('另一个办法不要单独的栈，叫无栈协程（Stackless coroutine）：编译器把函数改写成一个状态机（State machine）。挂起就是真的返回，栈帧照常拆掉；返回之前，把变量存进堆上的一块地方，叫协程帧（Coroutine frame），再记下状态号，也就是停在哪个挂起点。恢复就是再调用一次这个函数：开头按状态号跳到对应的标签，把变量取回来，接着往下走。把变量留在堆上，闭包（实验 41）也这样做，不过它只留自由变量，每次调用都从头执行；协程还要记住停在哪里。状态 0 是还没开始执行，形参在创建的时候就存进了帧里。下面是 range 改写以后的样子。'),
       example: 'switch state { 0 → S0, 1 → S1 }\nS0:\n  from = frame[0]\n  to = frame[1]\n  i = from\nL1:\n  t1 = i < to\n  if not t1 goto L2\n  frame[1] = to\n  frame[2] = i\n  state = 1\n  return i\nS1:\n  to = frame[1]\n  i = frame[2]\n  i = i + 1\n  goto L1\nL2:\n  finish', exampleLanguage: 'text' },
     { title: T('只存还会读到的变量'),
       body: T('不是每个变量都要存。恢复以后先被重新赋值的，或者再也不读的，丢了也没关系。要存的正好是挂起点后面的活跃变量（实验 08）：从那里往下走，有一条路会读到它现在的值。range 里，i 要存；临时变量 t1 每一轮都重新算，不用存；from 只在开头读一次，到了挂起点 1 也不用存。容易漏掉的是 to：yield 后面的代码里没有它，可是循环会跳回开头，i < to 又要读它。所以活跃性要沿着循环反复算，直到不再变化。故意写错的一版只从后往前扫一遍，漏存了 to，恢复以后一读它就出错。'),
@@ -45,6 +49,9 @@ export const coroutineLesson: Lesson = {
     { title: T('真实的编译器各写各的'), body: T('Rust、C#、Kotlin 和 LLVM 都把协程改写成状态机，只留要跨过挂起点的变量。C# 借用确定赋值分析（实验 43）：走到 yield 或 await，就把所有变量都当成没赋过值，后面读到没赋值的变量，它就是要存的；调试版本则多留一些，好让调试器看得到。Kotlin 在每个挂起点都从第一个字段开始放。V8 的解释器不挑，把形参和寄存器整份抄进生成器对象。CPython 的生成器自带一个栈帧，挂起时不用搬。') },
     { title: T('帧有多大，量一量就知道'), body: T('把“算完就丢的变量”写成 C++20 的协程，量出帧的大小，再减去什么变量都没有的协程：clang 18 打开 -O2，多出 16 字节，正好 2 格，和本页合用格子以后一样；g++ 13 多出 56 字节，6 个变量全在里面，占 48 字节，其余是它自己的记录和对齐。打不打开优化都一样，因为它在优化之前就给每个局部变量留好了位置。') },
     { title: T('帧里的旧引用会拖住对象'), body: T('协程帧在堆上，里面存着引用，指向的对象就还活着。变量已经没用了，格子里却留着旧的引用，垃圾收集就不敢回收那个对象。Kotlin 因此会在挂起之前，把不再使用的引用字段写成 null。本页只数存取的次数，没有做这一步。') },
+    { title: T('谁把控制权交给谁'), body: T('本页的协程是非对称的（Asymmetric）：next 恢复它，yield 挂起它，控制权总是还给恢复它的人，像主程序和子程序。对称的（Symmetric）协程彼此平等，用同一个操作把控制权交给另一个协程，不必先回到谁那里。原书第 34 讲把 Julia 和 Go 归在这一类：它们的协程用通道（Channel）交换数据，取不到或者放不下的时候就停下来，让别的协程先跑。') },
+    { title: T('每个协程一个栈，内存怎么省'), body: T('原书第 34 讲举了两个例子。微信的 libco 给每个协程分 128 KB 的栈，一千万个就要大约 1.2 TB，所以让许多协程轮流用同一个栈：轮到别人时，把自己用到的那一段抄到别处。Go 的栈从 2048 字节开始，编译器在函数开头放一小段检查，不够就换一个大的。只用库来实现协程，就插不进这样的检查，这是编译器参与的好处。') },
+    { title: T('原书写成以后变了什么'), body: T('第 34 讲写于 2020 年，有三处要对照着读。那时 Java 没有自带协程，JDK 21 起有了虚拟线程（Virtual thread）。书里讲 Go 在被调用函数的开头检查要不要让出；现在 Go 还能发信号，把 goroutine 停在没有函数调用的循环中间。书里说无栈协程基本绑定在创建它的线程上，可这不是状态机带来的限制：C++ 标准允许协程在一个 std::thread 里挂起，到另一个里恢复。后两条写这一页时都实际运行过。') },
     { title: T('怎样知道结果是对的'), body: T('本页另有一个直接走语法树的解释器，它从不搬动变量，每次运行都拿来核对。写这一页时还和真的协程对照过：6008 个程序翻译成 JavaScript 和 Python 的生成器，400 个翻译成 C++20 的协程，输出和有没有报错全部相同。') },
   ],
   misconception: T('“协程就是会同时执行的小线程”不对：协程自己让出控制权，恢复它的人才接着跑，本页里任何时刻都只有一个在执行；要真的同时执行，还得有几个线程分别去恢复它们，Go 的运行时就是这样分配 goroutine 的。另一个误解是“yield 会把整个调用栈存下来”：无栈协程只存自己这个函数的变量，所以它没法替调用它的函数挂起。还有人以为要存的就是 yield 后面出现过的变量：循环会绕回去，写在 yield 前面的也可能要存。'),
