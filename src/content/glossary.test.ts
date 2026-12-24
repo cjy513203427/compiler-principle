@@ -37,6 +37,7 @@ import { analyzeIgnition } from '../compiler/ignition';
 import { analyzeDispatch } from '../compiler/dispatch';
 import { analyzeSpecialize } from '../compiler/specialize';
 import { analyzeSeaNodes } from '../compiler/seanodes';
+import { analyzeMemory } from '../compiler/memmodel';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -80,6 +81,7 @@ import { ignitionPresets } from './ignition';
 import { dispatchPresets } from './dispatch';
 import { specializePresets } from './specialize';
 import { seaNodesPresets } from './seanodes';
+import { memoryModelPresets } from './memmodel';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -179,6 +181,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['dispatch', dispatchPresets, analyzeDispatch],
   ['specialize', specializePresets, analyzeSpecialize],
   ['seanodes', seaNodesPresets, analyzeSeaNodes],
+  ['memmodel', memoryModelPresets, analyzeMemory],
 ];
 
 /**
@@ -282,6 +285,7 @@ const panelFiles: Record<string, string> = {
   'DispatchView.tsx': 'dispatch',
   'SpecializeView.tsx': 'specialize',
   'SeaNodesView.tsx': 'seanodes',
+  'MemoryModelView.tsx': 'memmodel',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -362,6 +366,8 @@ describe('glossary', () => {
     'gc 并发收集': 'the same line names concurrent collection; lab 49 explains it',
     'gengc 并发收集': 'the last step names it in one line and leaves it to lab 49',
     'loopopt 守卫': 'the plain if in front of an inverted loop; lab 37 uses the word for speculation checks',
+    'locks 比较并交换': 'a note on how HotSpot takes a lock; lab 69 explains the instruction',
+    'locks 数据竞争': 'the message for a program that races outside its locks; lab 69 defines the word',
     'pdg 节点之海': 'a note on what grew out of the PDG; lab 68 builds one',
     'ivelim 规范化': 'a note on LLVM turning loop exits into one fixed form; lab 68 explains the word',
     'pdg 向量化': 'a history note: Ferrante et al. built the PDG with vectorization in mind; lab 38 explains it',

@@ -70,6 +70,7 @@ const LABS = [
   'dispatch',
   'specialize',
   'seanodes',
+  'memmodel',
 ];
 const NAMES = {
   en: {

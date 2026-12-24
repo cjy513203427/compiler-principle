@@ -209,6 +209,7 @@ import { analyzeIgnition, IG_LIMITS } from './compiler/ignition';
 import { analyzeDispatch, JL_LIMITS } from './compiler/dispatch';
 import { analyzeSpecialize } from './compiler/specialize';
 import { analyzeSeaNodes } from './compiler/seanodes';
+import { analyzeMemory } from './compiler/memmodel';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -270,12 +271,14 @@ import {
   specializePresets,
 } from './content/specialize';
 import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNodesPresets } from './content/seanodes';
+import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } from './content/memmodel';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
 import { DispatchView } from './components/DispatchView';
 import { SpecializeView } from './components/SpecializeView';
 import { SeaNodesView } from './components/SeaNodesView';
+import { MemoryModelView } from './components/MemoryModelView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -394,13 +397,14 @@ const stageNames: Record<Stage, string> = {
   dispatch: T('多重分派'),
   specialize: T('方法特化'),
   seanodes: T('节点之海'),
+  memmodel: T('线程与内存模型'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -576,6 +580,11 @@ const inputCopy = {
     title: T('一个函数和对它的调用'), format: 'int f(int a) { … } / f(3);', custom: T('自定义函数'), file: 'seanodes.java',
     field: T('函数代码'), run: T('建图并放回基本块'), dirty: T('函数已修改。重新建图后更新右侧结果。'),
     presets: seaNodesPresets,
+  },
+  memmodel: {
+    title: T('几个线程和它们共用的字段'), format: 'int x = 0; / thread A { … } / print(x);', custom: T('自定义线程'), file: 'threads.java',
+    field: T('线程代码'), run: T('走遍所有先后'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
+    presets: memoryModelPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -897,7 +906,11 @@ export default function App() {
     () => (inputKind === 'seanodes' ? analyzeSeaNodes(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult;
+  const memoryModelResult = useMemo(
+    () => (inputKind === 'memmodel' ? analyzeMemory(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -956,6 +969,7 @@ export default function App() {
     dispatch: { source: dispatchPresets[0].code, draft: dispatchPresets[0].code },
     specialize: { source: specializePresets[0].code, draft: specializePresets[0].code },
     seanodes: { source: seaNodesPresets[0].code, draft: seaNodesPresets[0].code },
+    memmodel: { source: memoryModelPresets[0].code, draft: memoryModelPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2029,7 +2043,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'seanodes' ? (
+                        {inputKind === 'memmodel' ? (
+                          memoryModelResult?.ok && <MemoryModelView key={source} analysis={memoryModelResult.analysis} step={currentStep} />
+                        ) : inputKind === 'seanodes' ? (
                           seaNodesResult?.ok && <SeaNodesView key={source} analysis={seaNodesResult.analysis} step={currentStep} />
                         ) : inputKind === 'specialize' ? (
                           specializeResult?.ok && <SpecializeView key={source} analysis={specializeResult.analysis} step={currentStep} />
@@ -2801,6 +2817,10 @@ export default function App() {
                   <a href={SEA_CLICK_GCM} target="_blank" rel="noreferrer">Click · Global Code Motion / Global Value Numbering ↗</a>
                   <a href={SEA_V8_REFERENCE} target="_blank" rel="noreferrer">V8 · Land ahoy: leaving the Sea of Nodes ↗</a>
                   <a href={SEA_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（SchedulePhase.java）')} ↗</a>
+                  <p>{T('第 69 个实验于 2026-12-24 编写，来自第 33 讲。屏障怎样变成指令，核对的是 Graal 23.1.2 的源码；所有可能的结果和另一份按公理写的程序、模型检查工具 CBMC（x86）以及 JDK 21 的真线程对照过。原书列出的 JSR-133 手册和 Java 语言规范这次没有读到，只列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={MEMORY_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（MembarNode.java 等）')} ↗</a>
+                  <a href={MEMORY_COOKBOOK} target="_blank" rel="noreferrer">Doug Lea · The JSR-133 Cookbook for Compiler Writers ↗</a>
+                  <a href={MEMORY_JLS} target="_blank" rel="noreferrer">Java Language Specification 21 · Chapter 17, Threads and Locks ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3070,6 +3090,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'memmodel'
+                              ? T('原子性 / 可见性 / 比较并交换 / 写缓冲 / 内存屏障 / 数据竞争')
                               : item.id === 'seanodes'
                               ? T('节点之海 / 浮动节点 / 固定节点 / 内存边 / 规范化 / 全局代码移动')
                               : item.id === 'specialize'
@@ -3295,7 +3317,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3544,6 +3566,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'memmodel' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 33 讲，这一页讲其中的：并行与并发、线程、synchronized 与原子性、cmpxchg、volatile 与可见性、四种内存屏障、Java 的内存模型。屏障怎样变成指令，核对的是 Graal 23.1.2 的源码 MembarNode.java、MemoryOrderMode.java、AMD64Assembler.java 和 AArch64Move.java。原书在讲末列出了 JSR-133 手册和 Java 语言规范，这次没有读到这两页，只列出供查阅。写缓冲、ARM 的调换、穷举所有先后的办法和图形由本站补充，没有复制原书的图。')}</small>
+            <a href={MEMORY_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（MembarNode.java 等）')} ↗</a>
+            <a href={MEMORY_COOKBOOK} target="_blank" rel="noreferrer">Doug Lea · The JSR-133 Cookbook for Compiler Writers ↗</a>
+            <a href={MEMORY_JLS} target="_blank" rel="noreferrer">Java Language Specification 21 · Chapter 17, Threads and Locks ↗</a>
           </>
         )}
         {lesson.id === 'seanodes' && (

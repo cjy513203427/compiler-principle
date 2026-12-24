@@ -495,4 +495,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'seanodes', step: 4, term: T('内存边'), english: 'Memory edge', definition: T('从读内存的节点指向最后写同一个地方的节点，说明要读到哪一次写的结果。') },
   { lab: 'seanodes', step: 5, term: T('规范化'), english: 'Canonicalization', definition: T('把同一个意思的几种写法统一成一种，顺便化简；一般只看一个节点和它的输入。') },
   { lab: 'seanodes', step: 6, term: T('全局代码移动'), english: 'Global code motion', definition: T('在最早和最晚的位置之间，沿支配树给每个浮动节点挑一个基本块，一般挑循环最少的里面最晚的。') },
+  { lab: 'memmodel', step: 1, term: T('原子性'), english: 'Atomicity', definition: T('一个操作要么全部做完，要么还没开始，别的线程看不到做了一半的样子，也插不进来。') },
+  { lab: 'memmodel', step: 2, term: T('比较并交换'), english: 'Compare and swap', definition: T('一条指令做完两件事：内存里还是想要的旧值就换成新值，否则不写，并报告换成了没有。') },
+  { lab: 'memmodel', step: 3, term: T('可见性'), english: 'Visibility', definition: T('一个线程写进字段的新值，另一个线程什么时候能读到；volatile 保证读到最新的值。') },
+  { lab: 'memmodel', step: 3, term: T('写缓冲'), english: 'Store buffer', definition: T('处理器里存放还没有送出去的写的地方；自己的内核读得到里面的值，别的内核要等它送进内存。') },
+  { lab: 'memmodel', step: 5, term: T('内存屏障'), english: 'Memory barrier', definition: T('一条指令：前面某类读写没有做完，后面某类读写就不能开始；按读和写分成四种。') },
+  { lab: 'memmodel', step: 7, term: T('内存模型'), english: 'Memory model', definition: T('语言或处理器的规定：多线程时哪些先后必须保证，一次读可以读到哪些写的值。') },
+  { lab: 'memmodel', step: 7, term: T('数据竞争'), english: 'Data race', definition: T('两个线程可以同时碰同一个普通字段，其中至少一个在写。') },
+  { lab: 'memmodel', step: 7, term: T('顺序一致'), english: 'Sequential consistency', definition: T('结果就像所有线程轮流执行，每次走一步，写进去的值马上所有线程都看得到。') },
 ];

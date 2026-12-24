@@ -66,7 +66,8 @@ export type Stage =
   | 'ignition'
   | 'dispatch'
   | 'specialize'
-  | 'seanodes';
+  | 'seanodes'
+  | 'memmodel';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

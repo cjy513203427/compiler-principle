@@ -59,6 +59,7 @@ import { ignitionLesson } from './ignition';
 import { dispatchLesson } from './dispatch';
 import { specializeLesson } from './specialize';
 import { seaNodesLesson } from './seanodes';
+import { memoryModelLesson } from './memmodel';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -142,6 +143,11 @@ export const chapters = [
     number: '32',
     title: T('运行时（二）：垃圾收集与语言的特性有关吗？'),
     file: '32 运行时（二）：垃圾收集与语言的特性有关吗？.md',
+  },
+  {
+    number: '33',
+    title: T('并发中的编译技术（一）：如何从语言层面支持线程？'),
+    file: '33 并发中的编译技术（一）：如何从语言层面支持线程？.md',
   },
   {
     number: '34',
@@ -1081,6 +1087,7 @@ export const lessons: Lesson[] = [
   dispatchLesson,
   specializeLesson,
   seaNodesLesson,
+  memoryModelLesson,
 ];
 export const flowPresets = [
   {
