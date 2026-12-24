@@ -40,6 +40,7 @@ import { analyzeSeaNodes } from '../compiler/seanodes';
 import { analyzeMemory } from '../compiler/memmodel';
 import { analyzeActors } from '../compiler/actors';
 import { analyzeObjects } from '../compiler/cppobjects';
+import { analyzeLazyEval } from '../compiler/lazyeval';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -86,6 +87,7 @@ import { seaNodesPresets } from './seanodes';
 import { memoryModelPresets } from './memmodel';
 import { actorsPresets } from './actors';
 import { objectsPresets } from './objects';
+import { lazyevalPresets } from './lazyeval';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -188,6 +190,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['memmodel', memoryModelPresets, analyzeMemory],
   ['actors', actorsPresets, analyzeActors],
   ['objects', objectsPresets, analyzeObjects],
+  ['lazyeval', lazyevalPresets, analyzeLazyEval],
 ];
 
 /**
@@ -294,6 +297,7 @@ const panelFiles: Record<string, string> = {
   'MemoryModelView.tsx': 'memmodel',
   'ActorsView.tsx': 'actors',
   'ObjectsView.tsx': 'objects',
+  'LazyEvalView.tsx': 'lazyeval',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -360,6 +364,8 @@ describe('glossary', () => {
     'functions 调用约定': "this lab's own convention, spelled out in the same note",
     'cse 未定义行为': 'explained in place; lab 22 goes deeper',
     'ssaopt 未定义行为': 'explained in place; lab 22 goes deeper',
+    'desugar 副作用': 'the note on temporaries says why nothing may run twice; lab 72 defines the word',
+    'seanodes 副作用': 'the step on fixed nodes uses the everyday word; lab 72 defines it',
     'optimize 常量表': 'only inside 常量表达式 (constant expression), a different word',
     'interproc 常量表': 'the same 常量表达式, from the lab 05 optimizer it runs on main',
     'codegen 帧指针': 'the prologue comment on push rbp names it; lab 33 explains it',

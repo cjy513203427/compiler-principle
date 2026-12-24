@@ -69,7 +69,8 @@ export type Stage =
   | 'seanodes'
   | 'memmodel'
   | 'actors'
-  | 'objects';
+  | 'objects'
+  | 'lazyeval';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

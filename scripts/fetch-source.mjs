@@ -28,13 +28,14 @@ const files = {
   36: '36 高级特性（一）：揭秘元编程的实现机制.md',
   37: '37 高级特性（二）：揭秘泛型编程的实现机制.md',
   38: '38 综合实现（一）：如何实现面向对象编程？.md',
+  39: '39 综合实现（二）：如何实现函数式编程？.md',
 };
 const args = process.argv.slice(2);
 const index = args.indexOf('--chapter');
 const chapter = index >= 0 ? args[index + 1] : undefined;
 if (!chapter || !files[chapter]) {
   console.log(
-    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、20、21、22、23、32、33、34、35、36、37、38。默认优先使用缓存。',
+    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、20、21、22、23、32、33、34、35、36、37、38、39。默认优先使用缓存。',
   );
   process.exit(chapter ? 1 : 0);
 }

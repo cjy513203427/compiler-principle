@@ -73,6 +73,7 @@ const LABS = [
   'memmodel',
   'actors',
   'objects',
+  'lazyeval',
 ];
 const NAMES = {
   en: {

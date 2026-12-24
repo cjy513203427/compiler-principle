@@ -212,6 +212,7 @@ import { analyzeSeaNodes } from './compiler/seanodes';
 import { analyzeMemory } from './compiler/memmodel';
 import { analyzeActors } from './compiler/actors';
 import { analyzeObjects } from './compiler/cppobjects';
+import { analyzeLazyEval } from './compiler/lazyeval';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -276,6 +277,7 @@ import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNod
 import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } from './content/memmodel';
 import { ACTORS_GUIDE, ACTORS_MESSAGES, actorsPresets } from './content/actors';
 import { OBJECTS_ABI, OBJECTS_GO, OBJECTS_ITABLE, objectsPresets } from './content/objects';
+import { LAZYEVAL_DEMAND, LAZYEVAL_GC, LAZYEVAL_STG, lazyevalPresets } from './content/lazyeval';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -285,6 +287,7 @@ import { SeaNodesView } from './components/SeaNodesView';
 import { MemoryModelView } from './components/MemoryModelView';
 import { ActorsView } from './components/ActorsView';
 import { ObjectsView } from './components/ObjectsView';
+import { LazyEvalView } from './components/LazyEvalView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -406,13 +409,14 @@ const stageNames: Record<Stage, string> = {
   memmodel: T('线程与内存模型'),
   actors: T('Actor 与信箱'),
   objects: T('对象的布局与多重继承'),
+  lazyeval: T('延迟求值'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -603,6 +607,11 @@ const inputCopy = {
     title: T('类和对象'), format: 'class C : public A, public B { … }; int main() { … }', custom: T('自定义类'), file: 'objects.cpp',
     field: T('C++ 代码'), run: T('排布局并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
     presets: objectsPresets,
+  },
+  lazyeval: {
+    title: T('函数式程序'), format: 'f x = …   main = do { print … }', custom: T('自定义程序'), file: 'lazy.hs',
+    field: T('Haskell 代码'), run: T('翻译并执行'), dirty: T('代码已修改。重新执行后更新右侧结果。'),
+    presets: lazyevalPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -936,7 +945,11 @@ export default function App() {
     () => (inputKind === 'objects' ? analyzeObjects(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult;
+  const lazyevalResult = useMemo(
+    () => (inputKind === 'lazyeval' ? analyzeLazyEval(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -998,6 +1011,7 @@ export default function App() {
     memmodel: { source: memoryModelPresets[0].code, draft: memoryModelPresets[0].code },
     actors: { source: actorsPresets[0].code, draft: actorsPresets[0].code },
     objects: { source: objectsPresets[0].code, draft: objectsPresets[0].code },
+    lazyeval: { source: lazyevalPresets[0].code, draft: lazyevalPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2071,7 +2085,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'objects' ? (
+                        {inputKind === 'lazyeval' ? (
+                          lazyevalResult?.ok && <LazyEvalView key={source} analysis={lazyevalResult.analysis} step={currentStep} />
+                        ) : inputKind === 'objects' ? (
                           objectsResult?.ok && <ObjectsView key={source} analysis={objectsResult.analysis} step={currentStep} />
                         ) : inputKind === 'actors' ? (
                           actorsResult?.ok && <ActorsView key={source} analysis={actorsResult.analysis} step={currentStep} />
@@ -2860,6 +2876,10 @@ export default function App() {
                   <a href={OBJECTS_ABI} target="_blank" rel="noreferrer">Itanium C++ ABI ↗</a>
                   <a href={OBJECTS_ITABLE} target="_blank" rel="noreferrer">OpenJDK Wiki · HotSpot, Interface Calls ↗</a>
                   <a href={OBJECTS_GO} target="_blank" rel="noreferrer">Russ Cox · Go Data Structures: Interfaces ↗</a>
+                  <p>{T('第 72 个实验于 2026-12-24 编写，来自第 39 讲。随机程序打印的内容、trace 的先后和严格性分析的结论与 GHC 9.4.7 对照过。三篇论文只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={LAZYEVAL_STG} target="_blank" rel="noreferrer">Peyton Jones · Spineless Tagless G-machine (1992) ↗</a>
+                  <a href={LAZYEVAL_DEMAND} target="_blank" rel="noreferrer">Sergey, Peyton Jones, Vytiniotis · Demand analysis in Haskell ↗</a>
+                  <a href={LAZYEVAL_GC} target="_blank" rel="noreferrer">Marlow et al. · Parallel generational-copying GC ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3129,6 +3149,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'lazyeval'
+                              ? T('换名调用 / 按需调用 / 挂起 / 严格性分析 / 不变性 / 写回与写屏障')
                               : item.id === 'objects'
                               ? T('字段偏移 / 多重继承 / 虚表指针 / 调整块 / 接口表 / 胖指针')
                               : item.id === 'actors'
@@ -3360,7 +3382,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3609,6 +3631,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'lazyeval' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 39 讲，这一页讲其中的：函数式编程的四个特点，g(condition, f(y)) 与 unless，换名调用和按需调用，不变性对垃圾收集的影响，fact 与 fact2。执行的先后和严格性分析的结论都和 Ubuntu 24.04 软件包里的 GHC 9.4.7 对照过。下面三篇论文这次没有打开，只看到检索给出的摘要，列出供查阅。挂起怎样生成代码、严格性分析、写回时的写屏障和图形由本站补充，没有复制原书的图。')}</small>
+            <a href={LAZYEVAL_STG} target="_blank" rel="noreferrer">Peyton Jones · Spineless Tagless G-machine (1992) ↗</a>
+            <a href={LAZYEVAL_DEMAND} target="_blank" rel="noreferrer">Sergey, Peyton Jones, Vytiniotis · Demand analysis in Haskell ↗</a>
+            <a href={LAZYEVAL_GC} target="_blank" rel="noreferrer">Marlow et al. · Parallel generational-copying GC ↗</a>
           </>
         )}
         {lesson.id === 'objects' && (

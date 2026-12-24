@@ -129,6 +129,7 @@ async function labs() {
     memmodel: (await import('../compiler/memmodel')).analyzeMemory,
     actors: (await import('../compiler/actors')).analyzeActors,
     objects: (await import('../compiler/cppobjects')).analyzeObjects,
+    lazyeval: (await import('../compiler/lazyeval')).analyzeLazyEval,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -199,6 +200,7 @@ async function labs() {
     ['memmodel', (await import('./memmodel')).memoryModelPresets, own.memmodel],
     ['actors', (await import('./actors')).actorsPresets, own.actors],
     ['objects', (await import('./objects')).objectsPresets, own.objects],
+    ['lazyeval', (await import('./lazyeval')).lazyevalPresets, own.lazyeval],
   ];
   return lists;
 }
@@ -267,6 +269,7 @@ const CONTENT = {
   memmodel: () => import('./memmodel'),
   actors: () => import('./actors'),
   objects: () => import('./objects'),
+  lazyeval: () => import('./lazyeval'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

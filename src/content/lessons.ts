@@ -62,6 +62,7 @@ import { seaNodesLesson } from './seanodes';
 import { memoryModelLesson } from './memmodel';
 import { actorsLesson } from './actors';
 import { objectsLesson } from './objects';
+import { lazyevalLesson } from './lazyeval';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -175,6 +176,11 @@ export const chapters = [
     number: '38',
     title: T('综合实现（一）：如何实现面向对象编程？'),
     file: '38 综合实现（一）：如何实现面向对象编程？.md',
+  },
+  {
+    number: '39',
+    title: T('综合实现（二）：如何实现函数式编程？'),
+    file: '39 综合实现（二）：如何实现函数式编程？.md',
   },
   {
     number: '18',
@@ -1102,6 +1108,7 @@ export const lessons: Lesson[] = [
   memoryModelLesson,
   actorsLesson,
   objectsLesson,
+  lazyevalLesson,
 ];
 export const flowPresets = [
   {
