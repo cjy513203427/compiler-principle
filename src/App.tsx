@@ -186,6 +186,20 @@ import {
   genericsPresets,
 } from './content/generics';
 import { GenericsView } from './components/GenericsView';
+import { analyzeVariance } from './compiler/variance';
+import { VA_LIMITS } from './compiler/variancelang';
+import {
+  DART_SPEC_REFERENCE,
+  DOTNET_VARIANCE_REFERENCE,
+  JAVAC_SUBTYPE_REFERENCE,
+  JULIA_TYPES_REFERENCE,
+  JVM_AASTORE_REFERENCE,
+  KOTLIN_GENERICS_REFERENCE,
+  RUSTC_VARIANCE_REFERENCE,
+  TYPESCRIPT_COMPAT_REFERENCE,
+  variancePresets,
+} from './content/variance';
+import { VarianceView } from './components/VarianceView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -295,13 +309,14 @@ const stageNames: Record<Stage, string> = {
   precedence: T('运算符优先级解析'),
   coroutine: T('协程与状态机'),
   generics: T('泛型的实现'),
+  variance: T('子类型与型变'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -432,6 +447,11 @@ const inputCopy = {
     title: T('带类型参数的程序'), format: T('struct / trait / impl / 泛型函数'), custom: T('自定义泛型程序'), file: 'generics.c',
     field: T('泛型程序代码'), run: T('用五种做法编译'), dirty: T('程序已修改。用五种做法编译后更新右侧结果。'),
     presets: genericsPresets,
+  },
+  variance: {
+    title: T('带子类型的程序'), format: T('class / extends / List<out T> / fn(A): B'), custom: T('自定义子类型程序'), file: 'variance.c',
+    field: T('子类型程序代码'), run: T('用五种规则检查'), dirty: T('程序已修改。用五种规则检查后更新右侧结果。'),
+    presets: variancePresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -717,7 +737,11 @@ export default function App() {
     () => (inputKind === 'generics' ? analyzeGenerics(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult;
+  const varianceResult = useMemo(
+    () => (inputKind === 'variance' ? analyzeVariance(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -767,6 +791,7 @@ export default function App() {
     precedence: { source: precedencePresets[0].code, draft: precedencePresets[0].code },
     coroutine: { source: coroutinePresets[0].code, draft: coroutinePresets[0].code },
     generics: { source: genericsPresets[0].code, draft: genericsPresets[0].code },
+    variance: { source: variancePresets[0].code, draft: variancePresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1592,6 +1617,14 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'variance' ? (
+                        <details className="language-help">
+                          <summary>{T('子类型程序怎么写？')}</summary>
+                          <p>{T('class Cat extends Animal { int lives; } 定义类，父类的字段排在前面；用 Cat(4, 9) 新建，不写 new。字段默认只能读，写成 var T item; 才能改。类可以带类型参数：class Box<T> { T item; }，新建时不写类型实参，由变量的类型或字段的值推出。')}</p>
+                          <p>{T('List<Cat> 能读也能放，List<out Animal> 只能读，List<in Cat> 只能放。[Cat(4, 9)] 新建列表，items[i] 读，items[i] = x; 改，push(items, x); 在末尾添一个，len(items) 是长度。')}</p>
+                          <p>{T('fn(Cat): int 是函数类型，函数名可以当值传来传去，再用 measure(x) 调用。Any 是所有类、列表和函数共同的父类型。写在最外层的语句是主程序，还有变量、if / else、while、print 和 return；条件不等于 0 就算成立，除法向 0 取整。')}</p>
+                          <p>{T('最多 {#0} 个类、{#1} 个函数；每个类最多 {#2} 个类型参数、{#3} 个字段，每个函数最多 {#4} 个形参、{#5} 个变量。', VA_LIMITS.classes, VA_LIMITS.functions, VA_LIMITS.typeParams, VA_LIMITS.fields, VA_LIMITS.params, VA_LIMITS.locals)}</p>
+                        </details>
                       ) : inputKind === 'generics' ? (
                         <details className="language-help">
                           <summary>{T('泛型程序怎么写？')}</summary>
@@ -1788,7 +1821,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'generics' ? (
+                        {inputKind === 'variance' ? (
+                          varianceResult?.ok && <VarianceView key={source} analysis={varianceResult.analysis} step={currentStep} />
+                        ) : inputKind === 'generics' ? (
                           genericsResult?.ok && <GenericsView key={source} analysis={genericsResult.analysis} step={currentStep} />
                         ) : inputKind === 'coroutine' ? (
                           coroutineResult?.ok && <CoroutineView key={source} analysis={coroutineResult.analysis} step={currentStep} />
@@ -2476,7 +2511,7 @@ export default function App() {
                   <a href={GO_PREEMPT_SOURCE_REFERENCE} target="_blank" rel="noreferrer">Go · runtime/preempt.go ↗</a>
                   <a href={JAVA_THREAD_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Thread.java ↗</a>
                   <a href={CPP_RESUMPTION_REFERENCE} target="_blank" rel="noreferrer">C++ · support.tex ↗</a>
-                  <p>{T('第 59 个实验于 2026-12-22 编写，2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）以后补充。这一页只讲前一半，怎样实现泛型。编译器的做法另核对源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</p>
+                  <p>{T('第 59 个实验于 2026-12-22 编写，2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）以后补充。这一页只讲前一半，怎样实现泛型；型变在第 60 个实验。编译器的做法另核对源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</p>
                   <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
                   <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
                   <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>
@@ -2485,6 +2520,15 @@ export default function App() {
                   <a href={GHC_SPECIALISE_REFERENCE} target="_blank" rel="noreferrer">GHC · Specialise.hs ↗</a>
                   <a href={JAVAC_ERASURE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · TransTypes.java ↗</a>
                   <a href={CPP_TEMPLATES_REFERENCE} target="_blank" rel="noreferrer">C++ · templates.tex ↗</a>
+                  <p>{T('第 60 个实验于 2026-12-24 编写，来自同一天单页读取的原书第 37 讲后一半：子类型，不变、协变和逆变，上界，数组的协变，以及 Julia 按子类型关系分派。另核对源码与文档：rustc 开发指南的 variance.md（只看类型的定义，从字段算出每个类型参数的型变，反复算到不再变化）、OpenJDK 的 Types.java（javac 判断子类型的代码；数组按元素类型判断）与 bytecodeInterpreter.cpp（往对象数组里存一个引用时，先核对它是不是元素类型的子类，不是就抛出 ArrayStoreException）、Kotlin 的 generics.md（声明处型变与使用处型变）、.NET 的 covariance-and-contravariance.md（只有接口和委托的类型参数能标 out 和 in）、Dart 语言规范 dartLangSpec.tex（类型参数一律协变，往列表里添加时要在运行时核对）、TypeScript 的 Type Compatibility（写明了哪些地方是故意放宽的）、Julia 的 types.md（类型参数不变，Point{<:Real} 相当于协变）。javac、rustc、tsc、g++ 和 go 实际运行过；Kotlin、C#、Dart、Scala 和 Julia 只读了文档，没有运行。本页的方言、五种规则的划分和核对次数的数法是本项目的约定。')}</p>
+                  <a href={RUSTC_VARIANCE_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc-dev-guide/variance.md ↗</a>
+                  <a href={JAVAC_SUBTYPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Types.java ↗</a>
+                  <a href={JVM_AASTORE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · bytecodeInterpreter.cpp ↗</a>
+                  <a href={KOTLIN_GENERICS_REFERENCE} target="_blank" rel="noreferrer">Kotlin · generics.md ↗</a>
+                  <a href={DOTNET_VARIANCE_REFERENCE} target="_blank" rel="noreferrer">.NET · covariance-and-contravariance.md ↗</a>
+                  <a href={DART_SPEC_REFERENCE} target="_blank" rel="noreferrer">Dart · dartLangSpec.tex ↗</a>
+                  <a href={TYPESCRIPT_COMPAT_REFERENCE} target="_blank" rel="noreferrer">TypeScript · Type Compatibility.md ↗</a>
+                  <a href={JULIA_TYPES_REFERENCE} target="_blank" rel="noreferrer">Julia · types.md ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2754,6 +2798,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'variance'
+                              ? T('子类型 / 不变 / 协变 / 逆变 / 写入核对')
                               : item.id === 'generics'
                               ? T('单态化 / 布局 / 字典 / 类型擦除 / 装箱')
                               : item.id === 'coroutine'
@@ -2961,7 +3007,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3212,9 +3258,22 @@ function Reading({
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
           </>
         )}
+        {lesson.id === 'variance' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 37 讲。这一页讲后一半：子类型，不变、协变和逆变，上界，数组的协变，以及 Julia 按子类型关系分派。同一天核对的源码与文档：rustc 开发指南的 variance.md（只看类型的定义，从字段算出每个类型参数的型变，反复算到不再变化）、OpenJDK 的 Types.java（javac 判断子类型的代码；数组按元素类型判断）与 bytecodeInterpreter.cpp（往对象数组里存一个引用时，先核对它是不是元素类型的子类，不是就抛出 ArrayStoreException）、Kotlin 的 generics.md（声明处型变与使用处型变）、.NET 的 covariance-and-contravariance.md（只有接口和委托的类型参数能标 out 和 in）、Dart 语言规范 dartLangSpec.tex（类型参数一律协变，往列表里添加时要在运行时核对）、TypeScript 的 Type Compatibility（写明了哪些地方是故意放宽的）、Julia 的 types.md（类型参数不变，Point{<:Real} 相当于协变）。javac、rustc、tsc、g++ 和 go 实际运行过；Kotlin、C#、Dart、Scala 和 Julia 只读了文档，没有运行。本页的方言、五种规则的划分和核对次数的数法是本项目的约定。')}</small>
+            <a href={RUSTC_VARIANCE_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc-dev-guide/variance.md ↗</a>
+            <a href={JAVAC_SUBTYPE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · Types.java ↗</a>
+            <a href={JVM_AASTORE_REFERENCE} target="_blank" rel="noreferrer">OpenJDK · bytecodeInterpreter.cpp ↗</a>
+            <a href={KOTLIN_GENERICS_REFERENCE} target="_blank" rel="noreferrer">Kotlin · generics.md ↗</a>
+            <a href={DOTNET_VARIANCE_REFERENCE} target="_blank" rel="noreferrer">.NET · covariance-and-contravariance.md ↗</a>
+            <a href={DART_SPEC_REFERENCE} target="_blank" rel="noreferrer">Dart · dartLangSpec.tex ↗</a>
+            <a href={TYPESCRIPT_COMPAT_REFERENCE} target="_blank" rel="noreferrer">TypeScript · Type Compatibility.md ↗</a>
+            <a href={JULIA_TYPES_REFERENCE} target="_blank" rel="noreferrer">Julia · types.md ↗</a>
+          </>
+        )}
         {lesson.id === 'generics' && (
           <>
-            <small>{T('概念来源：2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）。这一页讲前一半，怎样实现泛型。编译器的做法来自 2026-12-22 核对的源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</small>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 37 讲（类型擦除、具体化、用模板实现泛型、型变，以及 Julia 怎样分派）。这一页讲前一半，怎样实现泛型；型变在实验 60。编译器的做法来自 2026-12-22 核对的源码与文档：Rust 的 collector.rs（从不带类型参数的代码出发，一份份找出要做的副本；同一个函数套得太深就当作停不下来，报错）、Go 的 generics-implementation-dictionaries-go1.18.md（底层类型相同或者都是指针的才合用一份，字典在编译时排好）、.NET 的 shared-generics.md（只有引用类型合用一份，值类型各做各的）、Swift 的 TypeMetadata.rst 与 OptimizationTips.rst（类型自带一张表，写着大小和怎样复制；一份代码可以给任何 T 用，看得见函数体时再专门做一份）、GHC 的 Specialise.hs（传字典，再把知道的字典代进去）、OpenJDK 的 TransTypes.java（擦除类型，插入类型核对和桥接方法）、C++ 标准草案的 templates.tex（模板无限实例化是未定义行为，编译器可以设上限）。单态化、按布局合用和类型擦除的结果，与 g++、clang++、rustc、go 和 javac 的实际输出对照过；.NET、Swift 和 GHC 只读了文档，没有运行。本页的泛型方言、五种做法的划分和指令的数法是本项目的约定。')}</small>
             <a href={RUST_COLLECTOR_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_monomorphize/collector.rs ↗</a>
             <a href={GO_SHAPE_REFERENCE} target="_blank" rel="noreferrer">Go · generics-implementation-dictionaries-go1.18.md ↗</a>
             <a href={DOTNET_SHARED_REFERENCE} target="_blank" rel="noreferrer">.NET · shared-generics.md ↗</a>

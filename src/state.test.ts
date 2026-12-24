@@ -46,6 +46,7 @@ import { recoveryPresets } from './content/recovery';
 import { precedencePresets } from './content/precedence';
 import { coroutinePresets } from './content/coroutine';
 import { genericsPresets } from './content/generics';
+import { variancePresets } from './content/variance';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -484,4 +485,14 @@ it('opens the generics lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=generics&code=' + 'a'.repeat(2001)).source).toBe(genericsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { generics: '单态化' }, completed: ['generics'] }))
     .toEqual({ version: 1, notes: { generics: '单态化' }, completed: ['generics'] });
+});
+
+it('opens the variance lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=variance')).toMatchObject({ route: 'variance', source: variancePresets[0].code });
+  for (const preset of variancePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'variance', variancePresets[3].code, 4, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'variance', source: variancePresets[3].code, step: 4 });
+  expect(readUrl('?lab=variance&code=' + 'a'.repeat(2001)).source).toBe(variancePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { variance: '协变' }, completed: ['variance'] }))
+    .toEqual({ version: 1, notes: { variance: '协变' }, completed: ['variance'] });
 });

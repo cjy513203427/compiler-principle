@@ -61,6 +61,7 @@ const LABS = [
   'precedence',
   'coroutine',
   'generics',
+  'variance',
 ];
 const NAMES = {
   en: {

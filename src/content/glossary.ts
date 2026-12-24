@@ -432,4 +432,11 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'generics', step: 4, term: T('字典'), english: 'Dictionary', definition: T('调用泛型函数时另外递过去的一张表，写着类型的大小和它的方法在哪里。') },
   { lab: 'generics', step: 6, term: T('类型擦除'), english: 'Type erasure', definition: T('编译以后去掉类型参数：写着 T 的地方一律放引用，取出来时再核对类型。') },
   { lab: 'generics', step: 7, term: T('多态递归'), english: 'Polymorphic recursion', definition: T('泛型函数调用自己时换了类型实参；要是类型越来越大，单态化就永远做不完。') },
+  { lab: 'variance', step: 1, term: T('子类型'), english: 'Subtype', definition: T('能在任何需要另一个类型的地方顶上去的类型，写作 Cat <: Animal。') },
+  { lab: 'variance', step: 2, term: T('不变'), english: 'Invariance', definition: T('类型实参一换，两个类型就没有子类型关系；既能读又能改的容器都是这样。') },
+  { lab: 'variance', step: 3, term: T('协变'), english: 'Covariance', definition: T('整个类型跟着类型实参往同一个方向变；只往外交出值的位置是协变的。') },
+  { lab: 'variance', step: 4, term: T('逆变'), english: 'Contravariance', definition: T('整个类型往和类型实参相反的方向变；只往里收进值的位置是逆变的，比如函数的形参。') },
+  { lab: 'variance', step: 4, term: T('型变'), english: 'Variance', definition: T('类型实参换成子类型或父类型以后，整个类型往哪个方向变：协变、逆变或者不变。') },
+  { lab: 'variance', step: 6, term: T('型变推断'), english: 'Variance inference', definition: T('编译器看类型参数出现在哪些位置，自己算出它是协变、逆变还是不变。') },
+  { lab: 'variance', step: 7, term: T('写入核对'), english: 'Store check', definition: T('往协变的数组或列表里放东西时，运行时先看它真正装的是什么类型，放不进去就报错。') },
 ];

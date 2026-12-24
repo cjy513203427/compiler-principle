@@ -25,9 +25,9 @@ export const learningRoutes: LearningRoute[] = [
     id: 'middle',
     title: T('程序表示与调用'),
     description: T(
-      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再画出控制流图、做数据流分析，顺着每条路径检查函数是否都有 return、变量读之前是否一定赋过值，然后从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，然后让函数可以当值返回，看闭包怎样带上外层函数的变量、哪些变量要放到堆上，接着看编译器怎样把能停在半路的函数改写成状态机，再一个类型都不写，看编译器怎样推断出每个名字的类型，再看同一个函数要处理大小不同的类型时该生成几份代码，最后跨函数分析效果、传播常量与内联。',
+      '先把同一段程序的语法树、三地址代码、字节码和汇编排在一起，比一比栈机和寄存器机执行同一棵语法树要几条指令，再画出控制流图、做数据流分析，顺着每条路径检查函数是否都有 return、变量读之前是否一定赋过值，然后从分支、数据流和支配关系画出程序依赖图并切片，接着走到 SSA，在 SSA 上做稀疏优化与复制合并，然后看消除 φ 与专用函数调用栈，再把函数写进函数里、看栈帧里的控制链接与访问链接，然后让函数可以当值返回，看闭包怎样带上外层函数的变量、哪些变量要放到堆上，接着看编译器怎样把能停在半路的函数改写成状态机，再一个类型都不写，看编译器怎样推断出每个名字的类型，再看同一个函数要处理大小不同的类型时该生成几份代码、装着猫的列表能不能当装着动物的列表用，最后跨函数分析效果、传播常量与内联。',
     ),
-    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'flowcheck', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'closure', 'coroutine', 'typeinfer', 'generics', 'interproc'],
+    stages: ['irforms', 'machines', 'cfg', 'dataflow', 'flowcheck', 'dominance', 'pdg', 'ssa', 'ssaopt', 'outssa', 'functions', 'activation', 'closure', 'coroutine', 'typeinfer', 'generics', 'variance', 'interproc'],
   },
   {
     id: 'backend',
@@ -84,7 +84,8 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   coroutine: { before: ['activation', 'dataflow', 'closure'], after: ['gc', 'regalloc', 'flowcheck', 'tailcall'] },
   closure: { before: ['activation', 'semantic'], after: ['coroutine', 'typeinfer', 'escape', 'gc', 'interproc'] },
   typeinfer: { before: ['closure', 'semantic', 'attribute'], after: ['generics', 'interproc', 'speculate'] },
-  generics: { before: ['typeinfer', 'closure', 'functions'], after: ['interproc', 'devirt', 'escape'] },
+  generics: { before: ['typeinfer', 'closure', 'functions'], after: ['variance', 'interproc', 'devirt', 'escape'] },
+  variance: { before: ['generics', 'typeinfer', 'semantic'], after: ['devirt', 'interproc'] },
   flowcheck: { before: ['semantic', 'cfg', 'dataflow'], after: ['dominance', 'closure', 'typeinfer'] },
   refcount: { before: ['gc', 'escape', 'dataflow'], after: ['gengc', 'interproc', 'speculate'] },
   safepoint: { before: ['gengc', 'gc', 'dataflow'], after: ['concurrent', 'speculate', 'regalloc'] },

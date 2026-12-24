@@ -116,6 +116,7 @@ async function labs() {
     precedence: (await import('../compiler/precedence')).analyzePrecedence,
     coroutine: (await import('../compiler/coroutine')).analyzeCoroutines,
     generics: (await import('../compiler/generics')).analyzeGenerics,
+    variance: (await import('../compiler/variance')).analyzeVariance,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -174,6 +175,7 @@ async function labs() {
     ['precedence', (await import('./precedence')).precedencePresets, own.precedence],
     ['coroutine', (await import('./coroutine')).coroutinePresets, own.coroutine],
     ['generics', (await import('./generics')).genericsPresets, own.generics],
+    ['variance', (await import('./variance')).variancePresets, own.variance],
   ];
   return lists;
 }
@@ -230,6 +232,7 @@ const CONTENT = {
   precedence: () => import('./precedence'),
   coroutine: () => import('./coroutine'),
   generics: () => import('./generics'),
+  variance: () => import('./variance'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

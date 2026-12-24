@@ -1,0 +1,42 @@
+/* Lab 60 reuses the lab 25 cards and the lab 52 compare table and picker; the tree of questions and the marks are its own. */
+.va-status { background: #eef3f0; border-color: #c4d8cc; }
+.va-status span { color: #2f5a45; }
+.va-code .code-row { flex-wrap: wrap; }
+.va-code .code-row > span { min-width: 2em; flex-shrink: 0; }
+.va-code .code-row > code { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.va-code .code-row > b { flex-shrink: 0; margin-left: 10px; font-size: 12px; color: #9fe3b0; }
+.va-code .va-marked { background: #2f4a3c; }
+.va-code .va-bad { background: #5a2b2b; }
+.va-code .va-bad > b { color: #ffc2b8; }
+.loopopt-card .va-cell { display: inline-block; margin: 0 4px 4px 0; padding: 1px 6px; border: 1px solid #a9c4b5; border-radius: 4px; background: #f3f8f5; }
+.loopopt-card .va-inherited { border-style: dashed; background: white; }
+.va-classes td:last-child { white-space: normal; min-width: 14em; }
+.va-positions td { white-space: normal; vertical-align: top; }
+.va-positions td:nth-child(1) { min-width: 4.5em; }
+.va-positions td:nth-child(2) { min-width: 9.5em; }
+.va-positions td:nth-child(3) { min-width: 13em; }
+.va-turns { margin: 0; padding-left: 18px; }
+.va-sign { white-space: nowrap; }
+.va-out { color: #1f6b3a; }
+.va-in { color: #8a4b00; }
+.va-exact { color: #6b2f77; }
+.va-tree, .va-tree ul { list-style: none; margin: 0; padding: 0; }
+.va-tree ul { margin: 6px 0 0 4px; padding-left: 14px; border-left: 2px solid #c4d8cc; }
+.va-tree li { margin-top: 6px; }
+.va-tree code { font-weight: 700; margin-right: 10px; }
+.va-part { display: block; font-size: 13px; color: #2f5a45; }
+.va-why { display: block; color: #4a4a4a; }
+.va-no, .loopopt-card .va-wrong { color: #8f2d2d; font-weight: 700; }
+.va-rules th[scope='row'] { text-align: left; white-space: normal; min-width: 7em; }
+.va-rules td, .va-events td { white-space: normal; }
+.va-rules td code, .va-events td code { white-space: normal; overflow-wrap: anywhere; }
+.va-rules td:nth-child(2), .va-rules td:nth-child(3) { min-width: 11em; }
+.va-events td:nth-child(2), .va-events td:nth-child(5) { min-width: 8em; }
+.va-events td:nth-child(3), .va-events td:nth-child(4) { min-width: 10em; }
+.va-events td:last-child { min-width: 8em; }
+.va-view .lcm-compare th, .va-view .lcm-compare td { min-width: 6.4em; }
+@media (max-width: 640px) {
+  /* The note goes below the line of code instead of squeezing it. */
+  .va-code .code-row > code { flex-basis: calc(100% - 4em); }
+  .va-code .code-row > b { flex-basis: 100%; margin: 0 0 2px 3em; }
+}

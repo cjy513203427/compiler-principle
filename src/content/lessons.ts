@@ -50,6 +50,7 @@ import { precedenceLesson } from './precedence';
 import { memssaLesson } from './memssa';
 import { coroutineLesson } from './coroutine';
 import { genericsLesson } from './generics';
+import { varianceLesson } from './variance';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1028,6 +1029,7 @@ export const lessons: Lesson[] = [
   precedenceLesson,
   coroutineLesson,
   genericsLesson,
+  varianceLesson,
 ];
 export const flowPresets = [
   {

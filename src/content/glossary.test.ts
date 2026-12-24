@@ -28,6 +28,7 @@ import { analyzeRecovery } from '../compiler/recovery';
 import { analyzePrecedence } from '../compiler/precedence';
 import { analyzeCoroutines } from '../compiler/coroutine';
 import { analyzeGenerics } from '../compiler/generics';
+import { analyzeVariance } from '../compiler/variance';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -62,6 +63,7 @@ import { recoveryPresets } from './recovery';
 import { precedencePresets } from './precedence';
 import { coroutinePresets } from './coroutine';
 import { genericsPresets } from './generics';
+import { variancePresets } from './variance';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -152,6 +154,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['precedence', precedencePresets, analyzePrecedence],
   ['coroutine', coroutinePresets, analyzeCoroutines],
   ['generics', genericsPresets, analyzeGenerics],
+  ['variance', variancePresets, analyzeVariance],
 ];
 
 /**
@@ -246,6 +249,7 @@ const panelFiles: Record<string, string> = {
   'PrecedenceView.tsx': 'precedence',
   'CoroutineView.tsx': 'coroutine',
   'GenericsView.tsx': 'generics',
+  'VarianceView.tsx': 'variance',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -340,8 +344,9 @@ describe('glossary', () => {
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,
-  // a code or bytecode generator: 代码生成器).
-  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突', '优先级', '生成器']);
+  // a code or bytecode generator: 代码生成器, something that stays the same: 循环不变代码,
+  // the seam in 类型变成).
+  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突', '优先级', '生成器', '不变', '型变']);
   // The abbreviation in an English name, e.g. AST in Abstract syntax tree (AST), belongs to that term's lab.
   const abbreviations = glossary.flatMap((entry) =>
     [...entry.english.matchAll(/\(([A-Z]{2,})\)/g)].map((match) => ({ lab: entry.lab, term: match[1] })),
