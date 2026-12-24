@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  shapes: ['Garbage collection (GC)', 'Guard', 'Deoptimization', 'Type profile'],
   variance: ['Dataflow analysis', 'Parameter', 'Type parameter', 'Type argument'],
   coroutine: ['Stack frame', 'Heap', 'Live', 'Temporary', 'Register'],
   recovery: ['Stack', 'Terminal', 'FOLLOW set', 'LL(1)', 'Shift', 'Reduce', 'Simple LR(1)', 'Look-ahead LR (LALR)'],

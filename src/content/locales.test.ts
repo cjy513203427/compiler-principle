@@ -119,6 +119,7 @@ async function labs() {
     variance: (await import('../compiler/variance')).analyzeVariance,
     desugar: (await import('../compiler/desugar')).analyzeSugar,
     macro: (await import('../compiler/macro')).analyzeMacros,
+    shapes: (await import('../compiler/shapes')).analyzeShapes,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -180,6 +181,7 @@ async function labs() {
     ['variance', (await import('./variance')).variancePresets, own.variance],
     ['desugar', (await import('./desugar')).desugarPresets, own.desugar],
     ['macro', (await import('./macro')).macroPresets, own.macro],
+    ['shapes', (await import('./shapes')).shapesPresets, own.shapes],
   ];
   return lists;
 }
@@ -239,6 +241,7 @@ const CONTENT = {
   variance: () => import('./variance'),
   desugar: () => import('./desugar'),
   macro: () => import('./macro'),
+  shapes: () => import('./shapes'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

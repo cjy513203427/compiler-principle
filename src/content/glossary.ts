@@ -456,4 +456,11 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'macro', step: 6, term: T('模板元编程'), english: 'Template metaprogramming', definition: T('用 C++ 模板的实例化让编译器做计算，例如用 Fact<5> 算出 120。') },
   { lab: 'macro', step: 7, term: T('反射'), english: 'Reflection', definition: T('程序在运行时查询自己的类、方法和字段，并按名字使用它们。') },
   { lab: 'macro', step: 8, term: T('元模型'), english: 'Metamodel', definition: T('描述一类模型用的概念；对程序来说就是语言规定的类、方法、变量这些概念。') },
+  { lab: 'shapes', step: 3, term: T('隐藏类'), english: 'Hidden class', definition: T('写着一种对象有哪些属性、各在第几格的说明；同样造出来的对象合用一份，对象里只留一个指向它的指针。') },
+  { lab: 'shapes', step: 4, term: T('转换树'), english: 'Transition tree', definition: T('把隐藏类连起来的树：每条边写着添了哪个属性，对象添属性时就沿着边换到下一个隐藏类。') },
+  { lab: 'shapes', step: 4, term: T('字典模式'), english: 'Dictionary mode', definition: T('对象不再合用隐藏类，而是自己带一张属性表；V8 在删除属性以后，或属性太多太杂时改用它。') },
+  { lab: 'shapes', step: 5, term: T('内联缓存'), english: 'Inline cache', definition: T('程序里每一处读写属性的地方各自记住上次的隐藏类和位置；下次隐藏类相同，就不用再查名字。') },
+  { lab: 'shapes', step: 6, term: T('超多态'), english: 'Megamorphic', definition: T('一处代码碰到的隐藏类太多，不再自己记，改用所有地方合用的一张表；V8 的界线是 4 种。') },
+  { lab: 'shapes', step: 7, term: T('类型反馈'), english: 'Type feedback', definition: T('解释执行时每一处记下的情况，例如碰到过哪些隐藏类；优化编译器照着它写代码。') },
+  { lab: 'shapes', step: 8, term: T('标记值'), english: 'Tagged value', definition: T('用最低的一位说明一格里放的是整数还是地址；V8 里 0 是小整数，1 是地址。') },
 ];

@@ -1,0 +1,24 @@
+/* Lab 63 reuses the cards of lab 25, the compare table of lab 52, the scroll box of the tree of lab 57 and the marked source of lab 60. */
+.sh-status { background: #fbf1e6; border-color: #e6cfae; }
+.sh-status span { color: #6f4a17; }
+.prec-tree .sh-edge path { fill: none; stroke: #c39a63; stroke-width: 1.4; }
+.sh-edge text { font: 11px var(--mono); fill: #6f4a17; }
+.sh-node rect { fill: #fdf7ee; stroke: #b98a4a; stroke-width: 1.3; }
+.sh-node text { font: 600 12px var(--mono); fill: #4d330e; }
+.sh-node .sh-count { font-family: inherit; font-size: 10px; font-weight: 400; fill: #6b5a43; }
+.sh-unused rect { stroke-dasharray: 4 3; fill: #fff; }
+.sh-current rect { fill: #f8dfb9; stroke: #8a5510; stroke-width: 2.6; }
+.sh-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr)); gap: 0 16px; }
+.sh-memory td { white-space: normal; }
+.sh-memory td:nth-child(2) { min-width: 9em; overflow-wrap: anywhere; }
+.sh-memory .sh-shape td, .sh-memory .sh-array td { background: #fbf3e6; }
+.sh-memory .sh-spare td { color: var(--muted); }
+.sh-accesses th { white-space: nowrap; }
+.sh-accesses th:nth-child(2) { white-space: normal; min-width: 6em; }
+.sh-accesses td:nth-child(4) { white-space: normal; min-width: 11em; }
+.sh-view .lcm-compare td.lcm-wrong { min-width: 9em; }
+.sh-hit { color: #1f6b3a; font-weight: 700; }
+.sh-miss { color: #8a4b00; }
+.sh-entries { margin: 0; padding-left: 18px; }
+.sh-code td:first-child { white-space: normal; min-width: 7em; }
+.sh-code td pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 17em; font: 13px/1.7 var(--mono); }

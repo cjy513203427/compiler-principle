@@ -57,6 +57,7 @@ import { genericsPresets } from './content/generics';
 import { variancePresets } from './content/variance';
 import { desugarPresets } from './content/desugar';
 import { macroPresets } from './content/macro';
+import { shapesPresets } from './content/shapes';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -145,6 +146,8 @@ export function readUrl(search: string) {
         ? desugarPresets[0].code
         : route === 'macro'
         ? macroPresets[0].code
+        : route === 'shapes'
+        ? shapesPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

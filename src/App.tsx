@@ -203,6 +203,7 @@ import { VarianceView } from './components/VarianceView';
 import { analyzeSugar } from './compiler/desugar';
 import { analyzeMacros } from './compiler/macro';
 import { MA_LIMITS } from './compiler/macrolang';
+import { analyzeShapes, SH_LIMITS } from './compiler/shapes';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -223,8 +224,17 @@ import {
   macroPresets,
   RUST_HYGIENE_REFERENCE,
 } from './content/macro';
+import {
+  PYTHON_ADAPTIVE_REFERENCE,
+  shapesPresets,
+  V8_IC_REFERENCE,
+  V8_MAP_REFERENCE,
+  V8_POINTER_REFERENCE,
+  V8_PROPERTIES_REFERENCE,
+} from './content/shapes';
 import { DesugarView } from './components/DesugarView';
 import { MacroView } from './components/MacroView';
+import { ShapesView } from './components/ShapesView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -337,13 +347,14 @@ const stageNames: Record<Stage, string> = {
   variance: T('子类型与型变'),
   desugar: T('去除语法糖'),
   macro: T('宏展开'),
+  shapes: T('隐藏类'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -489,6 +500,11 @@ const inputCopy = {
     title: T('带宏的程序'), format: 'macro f(a, b) => … / { … } / when … else …', custom: T('自定义带宏的程序'), file: 'macros.txt',
     field: T('带宏的程序代码'), run: T('用五种做法展开'), dirty: T('程序已修改。用五种做法展开后更新右侧结果。'),
     presets: macroPresets,
+  },
+  shapes: {
+    title: T('JavaScript 程序'), format: 'const p = {x: 1} / p.y = 2 / delete p.x', custom: T('自定义 JavaScript 程序'), file: 'shapes.js',
+    field: T('JavaScript 程序代码'), run: T('用五种做法执行'), dirty: T('程序已修改。用五种做法执行后更新右侧结果。'),
+    presets: shapesPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -786,7 +802,11 @@ export default function App() {
     () => (inputKind === 'macro' ? analyzeMacros(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult;
+  const shapesResult = useMemo(
+    () => (inputKind === 'shapes' ? analyzeShapes(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -839,6 +859,7 @@ export default function App() {
     variance: { source: variancePresets[0].code, draft: variancePresets[0].code },
     desugar: { source: desugarPresets[0].code, draft: desugarPresets[0].code },
     macro: { source: macroPresets[0].code, draft: macroPresets[0].code },
+    shapes: { source: shapesPresets[0].code, draft: shapesPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1664,6 +1685,13 @@ export default function App() {
                           <p>{T('第一行可以写 // heap size=512 trigger=50 every=3 quantum=4：size 是堆的字节数（64–8192），trigger 是已用空间到了百分之几开始一轮标记（10–90），every 是收集器隔几条指令做一份工作（1–50），quantum 是每个线程连续执行几条指令（1–50）。不写的项用这些默认值。每个版本最多执行 100000 条指令、申请 5000 个对象、调用 64 层。')}</p>
                           <p>{T('右侧先把程序降低成指令，再让七个版本各跑一遍：停下整个世界、不加屏障、插入屏障不重扫栈、插入屏障加结束时重扫栈、删除屏障加开始时扫完全部栈、删除屏障但栈一个一个扫，以及混合屏障，其中三个故意做错。每轮清除之前都独立核对一遍可达性。')}</p>
                         </details>
+                      ) : inputKind === 'shapes' ? (
+                        <details className="language-help">
+                          <summary>{T('可以写哪些 JavaScript？')}</summary>
+                          <p>{T('变量用 let 或 const 声明，函数写成 function f(o) { … }，放在最外层。语句有赋值、if / else、while、for (const p of 数组)、return、delete p.x; 和 print(x);，每句以分号结尾。print 是本页加的，放到浏览器里试时换成 console.log。')}</p>
+                          <p>{T('值有整数、true、false、undefined、对象 {x: 1, y: 2} 和数组 [a, b]；式子有 + - *、比较、=== !==、&& || ! 和负号。属性只能写成 p.x，不能写成 p["x"]。没有的属性读出来是 undefined，拿 undefined 做加减会报错，这一点比真正的 JavaScript 严格。')}</p>
+                          <p>{T('最多 {#0} 个函数、{#1} 处读写属性，一个对象最多 {#2} 个属性，整数不超过正负 {#3}；最多执行 {#4} 步，造 {#5} 个对象或数组。', SH_LIMITS.functions, SH_LIMITS.sites, SH_LIMITS.properties, SH_LIMITS.integer, SH_LIMITS.steps, SH_LIMITS.objects)}</p>
+                        </details>
                       ) : inputKind === 'macro' ? (
                         <details className="language-help">
                           <summary>{T('带宏的程序怎么写？')}</summary>
@@ -1884,7 +1912,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'macro' ? (
+                        {inputKind === 'shapes' ? (
+                          shapesResult?.ok && <ShapesView key={source} analysis={shapesResult.analysis} step={currentStep} />
+                        ) : inputKind === 'macro' ? (
                           macroResult?.ok && <MacroView key={source} analysis={macroResult.analysis} step={currentStep} />
                         ) : inputKind === 'desugar' ? (
                           sugarResult?.ok && <DesugarView key={source} analysis={sugarResult.analysis} step={currentStep} />
@@ -2611,6 +2641,12 @@ export default function App() {
                   <a href={RUST_HYGIENE_REFERENCE} target="_blank" rel="noreferrer">Rust · rustc_span/hygiene.rs ↗</a>
                   <a href={JULIA_MACRO_REFERENCE} target="_blank" rel="noreferrer">Julia · Metaprogramming ↗</a>
                   <a href={JULIA_EXPAND_REFERENCE} target="_blank" rel="noreferrer">Julia · macroexpand.scm ↗</a>
+                  <p>{T('第 63 个实验于 2026-12-24 编写，来自同一天单页读取的原书第 21 讲：按推测生成的整数加法、标记指针、隐藏类与内联缓存。另核对 Node 22 所带的 V8 源码 ic.cc、map.cc、map.h、runtime-object.cc 和 stub-cache.h，并用 Node 22 的 --log-ic 与 %HaveSameMap 逐处对照。五种做法的对照、读内存的数法和图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={V8_IC_REFERENCE} target="_blank" rel="noreferrer">V8 · ic.cc ↗</a>
+                  <a href={V8_MAP_REFERENCE} target="_blank" rel="noreferrer">V8 · map.h ↗</a>
+                  <a href={V8_PROPERTIES_REFERENCE} target="_blank" rel="noreferrer">V8 · Fast properties ↗</a>
+                  <a href={V8_POINTER_REFERENCE} target="_blank" rel="noreferrer">V8 · Pointer compression ↗</a>
+                  <a href={PYTHON_ADAPTIVE_REFERENCE} target="_blank" rel="noreferrer">Python · PEP 659 ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -2880,6 +2916,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'shapes'
+                              ? T('隐藏类 / 转换树 / 内联缓存 / 类型反馈 / 标记值')
                               : item.id === 'macro'
                               ? T('宏展开 / 卫生宏 / 编译时求值 / eval / 元模型')
                               : item.id === 'desugar'
@@ -3093,7 +3131,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3342,6 +3380,16 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'shapes' && (
+          <>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 21 讲（按推测生成的整数加法、标记指针、Sea of Nodes 与逐步降低、内联、隐藏类与内联缓存，以及用 TurboFan 编译解释器的内置函数）。这一页讲其中的隐藏类、内联缓存和标记值。同一天核对的源码取自 Node 22 所带的 V8：ic.cc（一处代码怎样从一种变成几种、再变成太多）、map.cc 与 map.h（隐藏类怎样添属性）、runtime-object.cc（删除属性）、stub-cache.h（合用的表）。用来对照的是 Node 22 的 %HaveSameMap、--log-ic、--trace-deopt 和 --print-opt-code，以及 Python 3.13 的 dis。五种做法的对照、读内存的数法和图形由本站编写，没有复制原书的图。')}</small>
+            <a href={V8_IC_REFERENCE} target="_blank" rel="noreferrer">V8 · ic.cc ↗</a>
+            <a href={V8_MAP_REFERENCE} target="_blank" rel="noreferrer">V8 · map.h ↗</a>
+            <a href={V8_PROPERTIES_REFERENCE} target="_blank" rel="noreferrer">V8 · Fast properties ↗</a>
+            <a href={V8_POINTER_REFERENCE} target="_blank" rel="noreferrer">V8 · Pointer compression ↗</a>
+            <a href={PYTHON_ADAPTIVE_REFERENCE} target="_blank" rel="noreferrer">Python · PEP 659 ↗</a>
           </>
         )}
         {lesson.id === 'macro' && (

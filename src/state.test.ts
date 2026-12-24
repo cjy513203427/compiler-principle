@@ -49,6 +49,7 @@ import { genericsPresets } from './content/generics';
 import { variancePresets } from './content/variance';
 import { desugarPresets } from './content/desugar';
 import { macroPresets } from './content/macro';
+import { shapesPresets } from './content/shapes';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -517,4 +518,13 @@ it('opens the macro lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=macro&code=' + 'a'.repeat(2001)).source).toBe(macroPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { macro: '卫生宏' }, completed: ['macro'] }))
     .toEqual({ version: 1, notes: { macro: '卫生宏' }, completed: ['macro'] });
+});
+it('opens the hidden class lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=shapes')).toMatchObject({ route: 'shapes', source: shapesPresets[0].code });
+  for (const preset of shapesPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'shapes', shapesPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'shapes', source: shapesPresets[2].code, step: 3 });
+  expect(readUrl('?lab=shapes&code=' + 'a'.repeat(2001)).source).toBe(shapesPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { shapes: '内联缓存' }, completed: ['shapes'] }))
+    .toEqual({ version: 1, notes: { shapes: '内联缓存' }, completed: ['shapes'] });
 });
