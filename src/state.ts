@@ -71,6 +71,7 @@ import { sqlqueryPresets } from './content/sqlquery';
 import { levelsPresets } from './content/levels';
 import { pgenPresets } from './content/pgen';
 import { pycompilePresets } from './content/pycompile';
+import { pyobjectPresets } from './content/pyobject';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -187,6 +188,8 @@ export function readUrl(search: string) {
         ? pgenPresets[0].code
         : route === 'pycompile'
         ? pycompilePresets[0].code
+        : route === 'pyobject'
+        ? pyobjectPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

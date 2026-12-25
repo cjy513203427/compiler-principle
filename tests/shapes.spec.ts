@@ -113,7 +113,7 @@ test('lab 63 fits a phone, sits after labs 46 and 71 on the route and says where
   const button = route.getByRole('button', { name: '打开实验 63 隐藏类与内联缓存' });
   await expect(button).toBeVisible();
   const names = await route.getByRole('button', { name: /^打开实验/ }).evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label') ?? ''));
-  expect(names.indexOf('打开实验 63 隐藏类与内联缓存')).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 2);
+  expect(names.indexOf('打开实验 63 隐藏类与内联缓存')).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 3);
   expect(names.findIndex((name) => name.startsWith('打开实验 71 '))).toBe(names.findIndex((name) => name.startsWith('打开实验 46 ')) + 1);
   await button.click();
   await expect(page).toHaveURL(/lab=shapes/);

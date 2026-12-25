@@ -45,6 +45,7 @@ import { analyzeSqlQuery } from '../compiler/sqlquery';
 import { analyzeLevels } from '../compiler/levels';
 import { analyzePgen } from '../compiler/pgen';
 import { analyzePycompile } from '../compiler/pycompile';
+import { analyzePyobject } from '../compiler/pyobject';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -96,6 +97,7 @@ import { sqlqueryPresets } from './sqlquery';
 import { levelsPresets } from './levels';
 import { pgenPresets } from './pgen';
 import { pycompilePresets } from './pycompile';
+import { pyobjectPresets } from './pyobject';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -203,6 +205,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['levels', levelsPresets, analyzeLevels],
   ['pgen', pgenPresets, analyzePgen],
   ['pycompile', pycompilePresets, analyzePycompile],
+  ['pyobject', pyobjectPresets, analyzePyobject],
 ];
 
 /**
@@ -314,6 +317,7 @@ const panelFiles: Record<string, string> = {
   'LevelsView.tsx': 'levels',
   'PgenView.tsx': 'pgen',
   'PycompileView.tsx': 'pycompile',
+  'PyobjectView.tsx': 'pyobject',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -417,6 +421,7 @@ describe('glossary', () => {
     'generics 重载': 'the note names a consequence of erasure in Java; lab 66 explains the word',
     'variance 最具体的方法': 'the note tells how Julia uses subtyping, as the book does; lab 66 is about it',
     'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
+    'macro 元类': 'a note names it as Python’s way to do this at run time',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

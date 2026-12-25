@@ -63,6 +63,7 @@ import { sqlqueryPresets } from './content/sqlquery';
 import { levelsPresets } from './content/levels';
 import { pgenPresets } from './content/pgen';
 import { pycompilePresets } from './content/pycompile';
+import { pyobjectPresets } from './content/pyobject';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -668,4 +669,13 @@ it('opens the lab on Python symbol tables and bytecode with its preset and a bou
   expect(readUrl('?lab=pycompile&code=' + 'a'.repeat(2001)).source).toBe(pycompilePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { pycompile: 'Python 的符号表和字节码' }, completed: ['pycompile'] }))
     .toEqual({ version: 1, notes: { pycompile: 'Python 的符号表和字节码' }, completed: ['pycompile'] });
+});
+it('opens the lab on Python objects, types and protocols with its preset and a bounded program', () => {
+  expect(readUrl('?lab=pyobject')).toMatchObject({ route: 'pyobject', source: pyobjectPresets[0].code });
+  for (const preset of pyobjectPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'pyobject', pyobjectPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'pyobject', source: pyobjectPresets[2].code, step: 3 });
+  expect(readUrl('?lab=pyobject&code=' + 'a'.repeat(2001)).source).toBe(pyobjectPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { pyobject: 'Python 的对象、类型和协议' }, completed: ['pyobject'] }))
+    .toEqual({ version: 1, notes: { pyobject: 'Python 的对象、类型和协议' }, completed: ['pyobject'] });
 });

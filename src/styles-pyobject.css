@@ -1,0 +1,44 @@
+/* Lab 77 reuses the listings of lab 76 and the cards of lab 25. */
+.po-source { max-height: 250px; position: relative; }
+.po-source li.in.failed { border-color: #a33a2c; background: #fbe4df; }
+.py-listing li.now { background: #3c5f92; }
+.py-listing li.now code, .py-listing li.now small, .py-listing li.now .offset { color: #fff; }
+.po-view .py-listing { max-height: 250px; }
+.po-frame { margin: 0 0 8px; padding: 6px 10px; border: 1px solid #c9d5e4; border-left: 4px solid #a9bcd6; border-radius: 6px; background: #f8fafd; }
+.po-frame.now { border-left-color: #3c5f92; background: #eaf1fa; }
+.po-view .po-frame h4 { margin: 0 0 4px; font: 600 14px var(--mono); }
+.po-frame dl, .po-frame dd { margin: 0; }
+.po-frame dl > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; padding: 2px 0; }
+.po-frame dt { color: #4c5d75; font-size: 13px; }
+.po-frame dd { display: flex; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; font-size: 14px; }
+.po-cell { padding: 0 7px; border: 1px solid #8fa5c4; border-radius: 4px; background: #fff; }
+.po-tag { margin-left: 5px; color: #6b4708; font: 12px var(--mono); }
+.po-tries td:first-child { white-space: nowrap; }
+.po-view .po-tries tr.yes td { background: #e6f4ec; }
+.po-view .po-tries tr.no td { background: #fdf0d2; }
+.po-view .po-tries tr.miss td { color: #59616c; }
+.po-things td { vertical-align: top; }
+.po-view .po-things td:nth-child(1), .po-view .po-things td:nth-child(4) { white-space: nowrap; }
+.po-view .po-things tr.changed td { background: #ffeec8; }
+.po-view .po-things tr.lost td { background: #fbe4df; }
+.po-things td em { display: block; color: #8a2f22; font-style: normal; font-size: 13px; }
+.po-holder { display: inline-block; margin: 1px 6px 1px 0; padding: 0 6px; border-radius: 4px; background: #e7eff9; color: #22406b; font-size: 13px; }
+.po-more { margin: 0 0 10px; }
+.po-more summary { padding: 6px 0; cursor: pointer; }
+.po-note { color: #4c5d75; font-size: 14px; }
+.po-view .po-memory tr.head td { background: #e7eff9; }
+.po-view .po-memory tr.before td { background: #eef0f3; }
+.po-view .po-memory tr.apart td { background: #f3ecf7; }
+.po-memory td:nth-child(-n+2) { text-align: right; font-family: var(--mono); }
+.po-output { margin: 0 0 10px; padding: 8px 12px; max-height: 260px; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #1f2a38; color: #eef3fa; font: 13px/1.6 var(--mono); }
+.po-output.failed { border-color: #d9a49a; background: #fbe4df; color: #7a2417; white-space: pre-wrap; }
+.po-freed code { margin: 0 8px 0 4px; }
+.po-view .po-types th code { font-size: 12px; }
+.po-view .po-types tr.user td { background: #fdf5e6; }
+.po-view .po-things th, .po-view .po-memory th, .po-view .po-tries th { white-space: nowrap; }
+.po-view .po-things td, .po-view .po-types td, .po-view .po-tries td, .po-view .po-memory td { overflow-wrap: normal; word-break: normal; }
+.po-view .po-things td code, .po-view .po-types td code, .po-view .po-tries td code, .po-view .po-memory td code { overflow-wrap: normal; }
+.po-view .po-things td, .po-view .po-things th { padding-left: 7px; padding-right: 7px; }
+.po-view .po-types td:first-child, .po-view .po-types td:nth-child(2), .po-view .po-types td:nth-child(3) { white-space: nowrap; }
+.po-view .po-things td:nth-child(3) code { display: inline-block; max-width: 22em; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .po-view .po-things td:nth-child(3) code { min-width: 7em; } .po-view .po-things table { min-width: 560px; } .po-view .po-types table { min-width: 600px; } .po-view .po-tries table { min-width: 440px; } .po-frame dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; } .po-output { font-size: 12px; } }

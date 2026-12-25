@@ -566,4 +566,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'pycompile', step: 5, term: T('单元变量'), english: 'Cell variable', definition: T('被里面的函数用到的本地变量。值放进一个单独的格子，里外两层都通过格子读写。CPython 里标作 CELL。') },
   { lab: 'pycompile', step: 7, term: T('代码对象'), english: 'Code object', definition: T('CPython 编译一个模块、类或函数得到的结果：字节码、常量表、名字表、栈的高度等，本身也是一个对象。') },
   { lab: 'pycompile', step: 7, term: T('行号表'), english: 'Line number table', definition: T('记着每段字节码来自源代码哪一行的表，报错和调试时用。') },
+  { lab: 'pyobject', step: 3, term: T('类型对象'), english: 'Type object', definition: T('CPython 里描述一个类型的对象：名字、大小、基类和一组函数指针。它自己也有引用计数，也有类型。') },
+  { lab: 'pyobject', step: 3, term: T('函数槽'), english: 'Type slot', definition: T('类型对象里放一个函数指针的格子。解释器做加法、比较、调用时，到固定的格子里取函数。') },
+  { lab: 'pyobject', step: 5, term: T('特殊方法'), english: 'Special method', definition: T('前后各有两条下划线的方法，例如 __add__。写了它，类的对象就能用对应的运算符或内置函数。') },
+  { lab: 'pyobject', step: 7, term: T('元类'), english: 'Metaclass', definition: T('类型的类型。调用一个类来创建对象，执行的是元类的调用函数。Python 平常的类，元类是 type。') },
+  { lab: 'pyobject', step: 8, term: T('方法解析顺序'), english: 'Method resolution order (MRO)', definition: T('一个类和它所有基类排成的名单。查找方法时按这个顺序看，先找到的先用。') },
 ];

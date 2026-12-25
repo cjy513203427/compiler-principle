@@ -134,6 +134,7 @@ async function labs() {
     levels: (await import('../compiler/levels')).analyzeLevels,
     pgen: (await import('../compiler/pgen')).analyzePgen,
     pycompile: (await import('../compiler/pycompile')).analyzePycompile,
+    pyobject: (await import('../compiler/pyobject')).analyzePyobject,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -209,6 +210,7 @@ async function labs() {
     ['levels', (await import('./levels')).levelsPresets, own.levels],
     ['pgen', (await import('./pgen')).pgenPresets, own.pgen],
     ['pycompile', (await import('./pycompile')).pycompilePresets, own.pycompile],
+    ['pyobject', (await import('./pyobject')).pyobjectPresets, own.pyobject],
   ];
   return lists;
 }
@@ -282,6 +284,7 @@ const CONTENT = {
   levels: () => import('./levels'),
   pgen: () => import('./pgen'),
   pycompile: () => import('./pycompile'),
+  pyobject: () => import('./pyobject'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

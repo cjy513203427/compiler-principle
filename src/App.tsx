@@ -217,6 +217,7 @@ import { analyzeSqlQuery } from './compiler/sqlquery';
 import { analyzeLevels } from './compiler/levels';
 import { analyzePgen } from './compiler/pgen';
 import { analyzePycompile } from './compiler/pycompile';
+import { analyzePyobject } from './compiler/pyobject';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -286,6 +287,7 @@ import { SQLQUERY_JIT, SQLQUERY_NEUMANN, SQLQUERY_SELINGER, SQLQUERY_WHERE, sqlq
 import { LEVELS_CHOW, LEVELS_MAPLE, LEVELS_MLIR, LEVELS_RAMSEY, levelsPresets } from './content/levels';
 import { PGEN_ASDL, PGEN_PEP339, PGEN_PEP617, pgenPresets } from './content/pgen';
 import { PYCOMPILE_DIS, PYCOMPILE_PEP227, PYCOMPILE_PEP3104, pycompilePresets } from './content/pycompile';
+import { PYOBJECT_DATAMODEL, PYOBJECT_PEP659, PYOBJECT_TYPEOBJ, pyobjectPresets } from './content/pyobject';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -300,6 +302,7 @@ import { SqlQueryView } from './components/SqlQueryView';
 import { LevelsView } from './components/LevelsView';
 import { PgenView } from './components/PgenView';
 import { PycompileView } from './components/PycompileView';
+import { PyobjectView } from './components/PyobjectView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -426,13 +429,14 @@ const stageNames: Record<Stage, string> = {
   levels: T('一种 IR，从高到低'),
   pgen: T('用工具生成语法分析器'),
   pycompile: T('Python 的符号表和字节码'),
+  pyobject: T('Python 的对象、类型和协议'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -648,6 +652,11 @@ const inputCopy = {
     title: T('Python 程序'), format: 'def … / class … / if … / while … / nonlocal …', custom: T('自定义程序'), file: 'main.py',
     field: T('Python 程序'), run: T('编译'), dirty: T('程序已修改。重新编译后更新右侧结果。'),
     presets: pycompilePresets,
+  },
+  pyobject: {
+    title: T('Python 程序'), format: 'def … / class … / if … / while … / nonlocal …', custom: T('自定义程序'), file: 'main.py',
+    field: T('Python 程序'), run: T('执行'), dirty: T('程序已修改。重新执行后更新右侧结果。'),
+    presets: pyobjectPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1001,7 +1010,11 @@ export default function App() {
     () => (inputKind === 'pycompile' ? analyzePycompile(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult;
+  const pyobjectResult = useMemo(
+    () => (inputKind === 'pyobject' ? analyzePyobject(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1068,6 +1081,7 @@ export default function App() {
     levels: { source: levelsPresets[0].code, draft: levelsPresets[0].code },
     pgen: { source: pgenPresets[0].code, draft: pgenPresets[0].code },
     pycompile: { source: pycompilePresets[0].code, draft: pycompilePresets[0].code },
+    pyobject: { source: pyobjectPresets[0].code, draft: pyobjectPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2132,6 +2146,12 @@ export default function App() {
                           <p>{T('照平常的 Python 写，用缩进表示层次。可以用 def（参数可以有默认值）、class、lambda、赋值、+= 等、if、elif、else、while、for、break、continue、return、global、nonlocal 和 pass。')}</p>
                           <p>{T('表达式可以用数字、字符串、True、False、None、元组、列表、下标、属性、调用、算术和位运算、比较、in、is、and、or、not 和 a if b else c。没有 import、try、with、yield、字典、切片、推导式和装饰器，参数只按位置写。最多 2000 个字符、80 行。')}</p>
                         </details>
+                      ) : inputKind === 'pyobject' ? (
+                        <details className="language-help">
+                          <summary>{T('Python 程序怎么写？')}</summary>
+                          <p>{T('照平常的 Python 写，用缩进表示层次。可以用 def（参数可以有默认值）、class、lambda、赋值、+= 等、if、elif、else、while、for、break、continue、return、global、nonlocal 和 pass。没有 import、try、with、yield、字典、切片、推导式和装饰器。')}</p>
+                          <p>{T('内置函数有 print、len、repr、abs、isinstance、issubclass、id、iter、next、getsizeof 和 getrefcount；类型有 int、float、bool、str、list、tuple、range、object、type 和 super。类里可以写 __add__、__radd__、__iadd__、__eq__、__call__、__len__、__getitem__ 等特殊方法。最多 2000 个字符、80 行。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2195,7 +2215,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'pycompile' ? (
+                        {inputKind === 'pyobject' ? (
+                          pyobjectResult?.ok && <PyobjectView key={source} analysis={pyobjectResult.analysis} step={currentStep} />
+                        ) : inputKind === 'pycompile' ? (
                           pycompileResult?.ok && <PycompileView key={source} analysis={pycompileResult.analysis} step={currentStep} />
                         ) : inputKind === 'pgen' ? (
                           pgenResult?.ok && <PgenView key={source} analysis={pgenResult.analysis} step={currentStep} />
@@ -3016,6 +3038,10 @@ export default function App() {
                   <a href={PYCOMPILE_PEP227} target="_blank" rel="noreferrer">PEP 227 · Statically Nested Scopes ↗</a>
                   <a href={PYCOMPILE_PEP3104} target="_blank" rel="noreferrer">PEP 3104 · Access to Names in Outer Scopes ↗</a>
                   <a href={PYCOMPILE_DIS} target="_blank" rel="noreferrer">Python 3.8 · dis — Disassembler for Python bytecode ↗</a>
+                  <p>{T('第 77 个实验于 2026-12-25 编写，来自第 19 讲。输出、报错、执行的每条指令和引用计数都与 Python 3.8.1 对照过，找函数的顺序和函数的名字按 CPython 3.8.2 的 C 源代码核对。三篇资料只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={PYOBJECT_DATAMODEL} target="_blank" rel="noreferrer">Python 3.8 · Data model ↗</a>
+                  <a href={PYOBJECT_TYPEOBJ} target="_blank" rel="noreferrer">Python 3.8 C API · Type Objects ↗</a>
+                  <a href={PYOBJECT_PEP659} target="_blank" rel="noreferrer">PEP 659 · Specializing Adaptive Interpreter ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3285,6 +3311,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'pyobject'
+                              ? T('操作数栈 / 找函数的过程 / 引用计数 / 对象的内存布局')
                               : item.id === 'pycompile'
                               ? T('两遍符号表 / 基本块和指令 / 字节码 / 窥孔优化')
                               : item.id === 'pgen'
@@ -3526,7 +3554,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3775,6 +3803,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'pyobject' && (
+          <>
+            <small>{T('概念来源：2026-12-25 单页读取原书第 19 讲，这一页讲其中的：字节码的执行，对象的开头和大小，类型对象和函数槽，加法怎样找函数，可调用协议，创建对象，元类和基类，引用计数。结果与 Python 3.8.1 对照过。下面三篇资料这次没有打开原文，只看到检索摘要，列出供查阅。')}</small>
+            <a href={PYOBJECT_DATAMODEL} target="_blank" rel="noreferrer">Python 3.8 · Data model ↗</a>
+            <a href={PYOBJECT_TYPEOBJ} target="_blank" rel="noreferrer">Python 3.8 C API · Type Objects ↗</a>
+            <a href={PYOBJECT_PEP659} target="_blank" rel="noreferrer">PEP 659 · Specializing Adaptive Interpreter ↗</a>
           </>
         )}
         {lesson.id === 'pycompile' && (

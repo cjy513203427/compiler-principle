@@ -67,6 +67,7 @@ import { sqlqueryLesson } from './sqlquery';
 import { levelsLesson } from './levels';
 import { pgenLesson } from './pgen';
 import { pycompileLesson } from './pycompile';
+import { pyobjectLesson } from './pyobject';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -135,6 +136,11 @@ export const chapters = [
     number: '18',
     title: T('Python编译器（二）：从AST到字节码'),
     file: '18 Python编译器（二）：从AST到字节码.md',
+  },
+  {
+    number: '19',
+    title: T('Python编译器（三）：运行时机制'),
+    file: '19 Python编译器（三）：运行时机制.md',
   },
   {
     number: '20',
@@ -1136,6 +1142,7 @@ export const lessons: Lesson[] = [
   levelsLesson,
   pgenLesson,
   pycompileLesson,
+  pyobjectLesson,
 ];
 export const flowPresets = [
   {

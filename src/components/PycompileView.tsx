@@ -30,8 +30,8 @@ const reasonText = (reason: PyReason) => ({
 })[reason];
 const FLAG_COLUMNS: PyFlag[] = ['global', 'local', 'param', 'nonlocal', 'use'];
 const flagText = (flag: PyFlag) => ({ global: 'global', local: T('赋值'), param: T('参数'), nonlocal: 'nonlocal', use: T('使用'), freeClass: T('类帮着传') })[flag];
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="loopopt-card" aria-label={title}><h3>{title}</h3>{children}</section>;
-const Scroll = ({ label, children }: { label: string; children: ReactNode }) => <div className="table-scroll" tabIndex={0} aria-label={T('{#0}，可横向滚动', label)}>{children}</div>;
+export const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="loopopt-card" aria-label={title}><h3>{title}</h3>{children}</section>;
+export const Scroll = ({ label, children }: { label: string; children: ReactNode }) => <div className="table-scroll" tabIndex={0} aria-label={T('{#0}，可横向滚动', label)}>{children}</div>;
 
 /** The program with the lines of one block marked, and pieces of it underlined. */
 function Source({ analysis, block, pieces = [] }: { analysis: PyAnalysis; block?: PyBlock; pieces?: { start: number; end: number }[] }) {
@@ -131,13 +131,15 @@ const ScopeName = ({ scope }: { scope: number }) => <span className={`py-scope s
 const ROW = 25;
 const LANE = 9;
 /** Instructions with their jumps drawn on the left. */
-function Listing({ rows, label }: { rows: PyRow[]; label: string }) {
+export function Listing({ rows, label, now }: { rows: PyRow[]; label: string; /** The instruction to point at. */ now?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (box.current && now !== undefined) box.current.scrollTop = now * ROW - box.current.clientHeight / 2 + ROW; }, [now, rows]);
   const arcs = pyArcs(rows);
   const wide = arcs.length ? Math.max(...arcs.map((arc) => arc.lane)) * LANE + 22 : 6;
   const y = (row: number) => row * ROW + ROW / 2;
   const longest = Math.max(...rows.map((row) => row.op?.length ?? 0));
   return (
-    <div className="py-listing" tabIndex={0} aria-label={T('{#0}，可滚动', label)}>
+    <div className="py-listing" ref={box} tabIndex={0} aria-label={T('{#0}，可滚动', label)}>
       <svg width={wide} height={rows.length * ROW} aria-hidden="true">
         {arcs.map(({ from, to, lane }) => {
           const x = wide - 14 - lane * LANE;
@@ -149,7 +151,7 @@ function Listing({ rows, label }: { rows: PyRow[]; label: string }) {
         {rows.map((row, index) => (row.block !== undefined
           ? <li key={index} className="head"><strong>{T('基本块 {#0}', row.block)}</strong>{row.empty && <small>{T('（空）')}</small>}</li>
           : (
-            <li key={index} className={row.op === 'NOP' ? 'nop' : undefined}>
+            <li key={index} className={index === now ? 'now' : row.op === 'NOP' ? 'nop' : undefined} aria-current={index === now ? 'step' : undefined}>
               {row.offset !== undefined && <span className={row.reached ? 'offset reached' : 'offset'}>{row.offset}</span>}
               <code className="op" style={{ width: `${longest + 1}ch` }}>{row.op}</code><code className="arg">{row.arg ?? ''}</code><code className="meaning">{row.meaning}</code>
               {row.line !== undefined && <small>{T('第 {#0} 行', row.line)}</small>}

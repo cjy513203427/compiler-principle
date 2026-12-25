@@ -78,6 +78,7 @@ const LABS = [
   'levels',
   'pgen',
   'pycompile',
+  'pyobject',
 ];
 const NAMES = {
   en: {
