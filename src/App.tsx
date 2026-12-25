@@ -219,6 +219,7 @@ import { analyzePgen } from './compiler/pgen';
 import { analyzePycompile } from './compiler/pycompile';
 import { analyzePyobject } from './compiler/pyobject';
 import { analyzeTiered } from './compiler/tiered';
+import { analyzeSymtab } from './compiler/symtab';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -290,6 +291,7 @@ import { PGEN_ASDL, PGEN_PEP339, PGEN_PEP617, pgenPresets } from './content/pgen
 import { PYCOMPILE_DIS, PYCOMPILE_PEP227, PYCOMPILE_PEP3104, pycompilePresets } from './content/pycompile';
 import { PYOBJECT_DATAMODEL, PYOBJECT_PEP659, PYOBJECT_TYPEOBJ, pyobjectPresets } from './content/pyobject';
 import { TIERED_MICROSOFT, TIERED_OSR, TIERED_SELF, tieredPresets } from './content/tiered';
+import { SYMTAB_JLS, SYMTAB_OVERVIEW, SYMTAB_PROCESSOR, symtabPresets } from './content/symtab';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -306,6 +308,7 @@ import { PgenView } from './components/PgenView';
 import { PycompileView } from './components/PycompileView';
 import { PyobjectView } from './components/PyobjectView';
 import { TieredView } from './components/TieredView';
+import { SymtabView } from './components/SymtabView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -434,13 +437,14 @@ const stageNames: Record<Stage, string> = {
   pycompile: T('Python 的符号表和字节码'),
   pyobject: T('Python 的对象、类型和协议'),
   tiered: T('分层编译和栈上替换'),
+  symtab: T('符号表分几遍建立'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -666,6 +670,11 @@ const inputCopy = {
     title: T('要执行的程序'), format: '// jvm …; int f(int x) { … } / while / if / print', custom: T('自定义程序'), file: 'main.fn',
     field: T('要执行的程序'), run: T('执行'), dirty: T('程序已修改。重新执行后更新右侧结果。'),
     presets: tieredPresets,
+  },
+  symtab: {
+    title: T('要检查的程序'), format: 'class A extends B { int x = 1; void f(int n) { … } }', custom: T('自定义程序'), file: 'Main.java',
+    field: T('要检查的程序'), run: T('检查'), dirty: T('程序已修改。重新检查后更新右侧结果。'),
+    presets: symtabPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1027,7 +1036,11 @@ export default function App() {
     () => (inputKind === 'tiered' ? analyzeTiered(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult;
+  const symtabResult = useMemo(
+    () => (inputKind === 'symtab' ? analyzeSymtab(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1096,6 +1109,7 @@ export default function App() {
     pycompile: { source: pycompilePresets[0].code, draft: pycompilePresets[0].code },
     pyobject: { source: pyobjectPresets[0].code, draft: pyobjectPresets[0].code },
     tiered: { source: tieredPresets[0].code, draft: tieredPresets[0].code },
+    symtab: { source: symtabPresets[0].code, draft: symtabPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2172,6 +2186,12 @@ export default function App() {
                           <p>{T('函数方言和实验 16 一样：int 和 bool 变量，if、while、return、print，函数可以递归。函数写在前面，顶层代码最后执行，相当于只调用一次的 main。最多 2000 个字符。')}</p>
                           <p>{T('第一行可以写虚拟机的设置，例如 // jvm scale=0.02 cpus=4 c1=700 c2=6500。scale 把 HotSpot 的门槛按比例缩小（0.001–1），cpus 是处理器的个数（1–64），c1 和 c2 是编译一条字节码要的时间。再加上 batch，程序就停下来等编译；加上 noinline，C2 不内联。')}</p>
                         </details>
+                      ) : inputKind === 'symtab' ? (
+                        <details className="language-help">
+                          <summary>{T('这里的程序怎么写？')}</summary>
+                          <p>{T('Java 的一个小子集：class（可以写 public、static、extends，可以套在类里面），字段、方法、一个构造函数、局部变量；语句有赋值、if、while、return、调用和 System.out.println；类型有 int、boolean、String 和自己写的类。最多 2000 个字符。')}</p>
+                          <p>{T('注解用一行注释说明它生成什么，例如 //@ HelloWorld: class Hello$ { String sayHello() { return "Hello $"; } }。最外层的类上写 @HelloWorld，处理时就多出一个文件，$ 换成这个类的名字。真的 javac 把这一行当注释，生成文件要另外写处理器。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2235,7 +2255,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'tiered' ? (
+                        {inputKind === 'symtab' ? (
+                          symtabResult?.ok && <SymtabView key={source} analysis={symtabResult.analysis} step={currentStep} />
+                        ) : inputKind === 'tiered' ? (
                           tieredResult?.ok && <TieredView key={source} analysis={tieredResult.analysis} step={currentStep} />
                         ) : inputKind === 'pyobject' ? (
                           pyobjectResult?.ok && <PyobjectView key={source} analysis={pyobjectResult.analysis} step={currentStep} />
@@ -3068,6 +3090,10 @@ export default function App() {
                   <a href={TIERED_MICROSOFT} target="_blank" rel="noreferrer">Microsoft for Java Developers · How Tiered Compilation works in OpenJDK ↗</a>
                   <a href={TIERED_SELF} target="_blank" rel="noreferrer">Hölzle & Ungar · A Third-Generation SELF Implementation ↗</a>
                   <a href={TIERED_OSR} target="_blank" rel="noreferrer">D’Elia & Demetrescu · On-Stack Replacement, Distilled ↗</a>
+                  <p>{T('第 79 个实验于 2026-12-25 编写，来自第 10、11 讲。查找的次序和错误编号按 JDK 21 的 javac 源代码核对，并用随机程序逐个名字对照过。三篇资料只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={SYMTAB_OVERVIEW} target="_blank" rel="noreferrer">OpenJDK · Compilation Overview (javac) ↗</a>
+                  <a href={SYMTAB_JLS} target="_blank" rel="noreferrer">The Java Language Specification, SE 21 · Chapter 6. Names ↗</a>
+                  <a href={SYMTAB_PROCESSOR} target="_blank" rel="noreferrer">Java SE 21 API · Interface Processor (javax.annotation.processing) ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3337,6 +3363,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'symtab'
+                              ? T('每一步的符号表 / 查找的路线 / 类型错误 / 三种做法的对照')
                               : item.id === 'tiered'
                               ? T('时间线 / 计数器和队列 / 每一级的代码 / 五种做法的对照')
                               : item.id === 'pyobject'
@@ -3582,7 +3610,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3831,6 +3859,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'symtab' && (
+          <>
+            <small>{T('概念来源：2026-12-25 单页读取原书第 10、11 讲，这一页讲其中的：Enter 的两个阶段、作用域、默认构造函数、注解处理、引用消解和类型检查。结果与 JDK 21 的 javac 对照过。下面三篇资料这次没有打开原文，只看到检索摘要，列出供查阅。')}</small>
+            <a href={SYMTAB_OVERVIEW} target="_blank" rel="noreferrer">OpenJDK · Compilation Overview (javac) ↗</a>
+            <a href={SYMTAB_JLS} target="_blank" rel="noreferrer">The Java Language Specification, SE 21 · Chapter 6. Names ↗</a>
+            <a href={SYMTAB_PROCESSOR} target="_blank" rel="noreferrer">Java SE 21 API · Interface Processor (javax.annotation.processing) ↗</a>
           </>
         )}
         {lesson.id === 'tiered' && (

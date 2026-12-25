@@ -47,6 +47,7 @@ import { analyzePgen } from '../compiler/pgen';
 import { analyzePycompile } from '../compiler/pycompile';
 import { analyzePyobject } from '../compiler/pyobject';
 import { analyzeTiered } from '../compiler/tiered';
+import { analyzeSymtab } from '../compiler/symtab';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -100,6 +101,7 @@ import { pgenPresets } from './pgen';
 import { pycompilePresets } from './pycompile';
 import { pyobjectPresets } from './pyobject';
 import { tieredPresets } from './tiered';
+import { symtabPresets } from './symtab';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -209,6 +211,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['pycompile', pycompilePresets, analyzePycompile],
   ['pyobject', pyobjectPresets, analyzePyobject],
   ['tiered', tieredPresets, analyzeTiered],
+  ['symtab', symtabPresets, analyzeSymtab],
 ];
 
 /**
@@ -322,6 +325,7 @@ const panelFiles: Record<string, string> = {
   'PycompileView.tsx': 'pycompile',
   'PyobjectView.tsx': 'pyobject',
   'TieredView.tsx': 'tiered',
+  'SymtabView.tsx': 'symtab',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -426,6 +430,7 @@ describe('glossary', () => {
     'variance 最具体的方法': 'the note tells how Julia uses subtyping, as the book does; lab 66 is about it',
     'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
     'macro 元类': 'a note names it as Python’s way to do this at run time',
+    'macro 注解处理': 'a pointer to lab 79 stands next to it',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

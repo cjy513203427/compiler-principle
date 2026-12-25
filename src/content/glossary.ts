@@ -576,4 +576,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'tiered', step: 3, term: T('编译门槛'), english: 'Compile threshold', definition: T('请求编译之前，调用次数或循环往回跳的次数要达到的数。') },
   { lab: 'tiered', step: 6, term: T('栈上替换'), english: 'On-stack replacement (OSR)', definition: T('函数还在执行，就把它在栈上的栈帧换成另一份代码的栈帧，从循环的开头接着执行。') },
   { lab: 'tiered', step: 9, term: T('预热'), english: 'Warm-up', definition: T('程序刚开始执行、热点还没有编译好的那一段时间，比以后慢。') },
+  { lab: 'symtab', step: 1, term: T('前向引用'), english: 'Forward reference', definition: T('用到一个名字的地方写在它的声明前面。') },
+  { lab: 'symtab', step: 3, term: T('默认构造函数'), english: 'Default constructor', definition: T('类里没有写构造函数时，编译器补上的那一个：没有参数，只调用父类没有参数的构造函数。') },
+  { lab: 'symtab', step: 7, term: T('错误类型'), english: 'Erroneous type', definition: T('报过错的表达式得到的类型。它和什么都相容，所以同一个错误不会引出更多的错误。') },
+  { lab: 'symtab', step: 8, term: T('注解处理'), english: 'Annotation processing', definition: T('编译时按程序里的注解生成新的源文件，再把它们和原来的程序一起编译。') },
 ];

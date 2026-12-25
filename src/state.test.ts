@@ -65,6 +65,7 @@ import { pgenPresets } from './content/pgen';
 import { pycompilePresets } from './content/pycompile';
 import { pyobjectPresets } from './content/pyobject';
 import { tieredPresets } from './content/tiered';
+import { symtabPresets } from './content/symtab';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -688,4 +689,13 @@ it('opens the lab on tiered compilation and on-stack replacement with its preset
   expect(readUrl('?lab=tiered&code=' + 'a'.repeat(2001)).source).toBe(tieredPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { tiered: '分层编译和栈上替换' }, completed: ['tiered'] }))
     .toEqual({ version: 1, notes: { tiered: '分层编译和栈上替换' }, completed: ['tiered'] });
+});
+it('opens the lab on building the symbol table in passes with its preset and a bounded program', () => {
+  expect(readUrl('?lab=symtab')).toMatchObject({ route: 'symtab', source: symtabPresets[0].code });
+  for (const preset of symtabPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'symtab', symtabPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'symtab', source: symtabPresets[2].code, step: 3 });
+  expect(readUrl('?lab=symtab&code=' + 'a'.repeat(2001)).source).toBe(symtabPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { symtab: '符号表分几遍建立' }, completed: ['symtab'] }))
+    .toEqual({ version: 1, notes: { symtab: '符号表分几遍建立' }, completed: ['symtab'] });
 });

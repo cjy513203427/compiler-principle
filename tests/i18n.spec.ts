@@ -80,6 +80,7 @@ const LABS = [
   'pycompile',
   'pyobject',
   'tiered',
+  'symtab',
 ];
 const NAMES = {
   en: {

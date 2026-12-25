@@ -98,7 +98,7 @@ test('home computes the example and all labs render with no external requests', 
   await expect(page.locator('.demo-result strong')).toHaveText('20');
   for (const stage of lessons.map((lesson) => lesson.id)) {
     await page.goto(`/?lab=${stage}`);
-    await expect(page.locator('.result-content')).toBeVisible();
+    await expect(page.locator('.result-content'), `lab ${stage} shows its result`).toBeVisible();
     await expect(page.getByRole('button', { name: '看最终结果' })).toBeVisible();
     await page.getByRole('button', { name: '看最终结果' }).click();
     await expect(page.locator('.step-explanation')).not.toBeEmpty();

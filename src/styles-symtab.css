@@ -1,0 +1,56 @@
+/* Lab 79 reuses the cards of labs 25 and 75; the nested tables and the search path are its own. */
+.sy-view h4 { margin: 14px 0 8px; font-size: 14px; }
+.sy-source { max-height: 420px; margin: 0 0 10px; padding: 6px 0; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; counter-reset: line; font-size: 13px; line-height: 1.6; }
+.sy-source li { counter-increment: line; width: max-content; min-width: 100%; min-height: 1.6em; padding-right: 12px; border-left: 4px solid transparent; white-space: pre; }
+.sy-source li::before { content: counter(line); display: inline-block; width: 2.2em; margin-right: 12px; color: #5b6573; font: 12px var(--mono); text-align: right; }
+.sy-source li.in { border-color: #a9bcd6; background: #f0f5fc; }
+.sy-view mark { padding: 0 1px; border-radius: 2px; color: inherit; }
+.sy-view mark.use { border-bottom: 2px solid #9a6200; background: #ffe9bd; }
+.sy-view mark.found { border-bottom: 2px solid #00704f; background: #d5f1e6; }
+.sy-view mark.error { border-bottom: 2px wavy #b3261e; background: #fbdedb; }
+.sy-view .sy-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 13px; }
+.sy-path { margin-top: 12px; }
+.sy-view .sy-path p { margin: 0 0 6px; font-size: 13px; }
+.sy-path p code { font-weight: 700; }
+.sy-path p span { color: #4c5d75; }
+.sy-path ol { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 0; padding: 0; list-style: none; }
+.sy-path li { position: relative; padding: 2px 9px; border: 1px solid #c4ccd6; border-radius: 5px; background: #f4f6f9; color: #3d4b5f; font-size: 13px; }
+.sy-path li + li::before { content: '→'; position: absolute; left: -20px; color: #5b6573; }
+.sy-path li b { margin-left: 4px; font-weight: 400; color: #5b6573; }
+.sy-path li.hit { border-color: #00704f; background: #d5f1e6; color: #0d3f2e; }
+.sy-path li.hit b { color: #0d3f2e; font-weight: 700; }
+.sy-scope { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid #c4ccd6; border-left-width: 4px; border-radius: 6px; background: #fff; }
+.sy-scope .sy-scope { margin-top: 8px; }
+.sy-scope.now { border-color: #3c5f92; background: #eef4fc; }
+.sy-scope.closed { background: #f4f5f7; border-style: dashed; }
+.sy-view .sy-scope h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
+.sy-scope h4 small { color: #4c5d75; font-weight: 400; }
+.sy-scope h4 small.here { color: #22406b; font-weight: 700; }
+.sy-scope ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sy-scope li { color: #4c5d75; min-width: 0; padding: 2px 8px; border: 1px solid #c9d5e4; border-radius: 5px; background: #f8fafd; font-size: 13px; overflow-wrap: anywhere; }
+.sy-scope li.new { border-color: #9a6200; background: #ffe9bd; }
+.sy-scope li code { color: #1f2937; }
+.sy-scope li small { font-size: 12px; }
+.sy-scope li.new { color: #5c4312; }
+.sy-view .sy-scope p { margin: 0; color: #5b6573; font-size: 13px; }
+.sy-view .sy-names td { vertical-align: top; }
+.sy-view .sy-names td:nth-child(2) { white-space: nowrap; }
+.sy-errors, .sy-different { margin: 0; padding: 0; list-style: none; }
+.sy-errors li { padding: 7px 0; border-bottom: 1px solid #dde4ed; line-height: 1.7; }
+.sy-errors li:last-child { border-bottom: 0; }
+.sy-errors li b { margin-right: 6px; }
+.sy-errors li small { color: #4c5d75; white-space: nowrap; }
+.sy-different li { padding: 8px 0; border-bottom: 1px solid #dde4ed; }
+.sy-view .sy-different p { margin: 0 0 6px; }
+.sy-different p code { font-weight: 700; }
+.sy-different p small { margin-left: 6px; color: #4c5d75; }
+.sy-different dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.sy-different dl > div { padding: 5px 9px; border: 1px solid #d3dbe5; border-radius: 5px; background: #f8fafd; }
+.sy-different dl > div.other { border-color: #b88a2c; background: #ffeec8; }
+.sy-different dt { color: #4c5d75; font-size: 12px; }
+.sy-different .other dt { color: #5c4312; }
+.sy-different dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .sy-different dl { grid-template-columns: minmax(0, 1fr); } .sy-errors li small { white-space: normal; } }
+.sy-summary th[scope='row'] { min-width: 9em; text-align: left; white-space: normal; }
+@media (max-width: 520px) { .sy-scope { padding: 6px 6px 8px; } }
+@media (max-width: 520px) { .sy-view .sy-summary td, .sy-view .sy-summary th { padding-left: 6px; padding-right: 6px; } .sy-view .sy-summary th[scope='row'] { min-width: 6em; } }

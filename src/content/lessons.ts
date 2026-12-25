@@ -69,6 +69,7 @@ import { pgenLesson } from './pgen';
 import { pycompileLesson } from './pycompile';
 import { pyobjectLesson } from './pyobject';
 import { tieredLesson } from './tiered';
+import { symtabLesson } from './symtab';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -112,6 +113,16 @@ export const chapters = [
     number: '08',
     title: T('代码生成：如何实现机器相关的优化？'),
     file: '08 代码生成：如何实现机器相关的优化？.md',
+  },
+  {
+    number: '10',
+    title: T('Java编译器（二）：语法分析之后，还要做些什么？'),
+    file: '10 Java编译器（二）：语法分析之后，还要做些什么？.md',
+  },
+  {
+    number: '11',
+    title: T('Java编译器（三）：属性分析和数据流分析'),
+    file: '11 Java编译器（三）：属性分析和数据流分析.md',
   },
   {
     number: '12',
@@ -1150,6 +1161,7 @@ export const lessons: Lesson[] = [
   pycompileLesson,
   pyobjectLesson,
   tieredLesson,
+  symtabLesson,
 ];
 export const flowPresets = [
   {

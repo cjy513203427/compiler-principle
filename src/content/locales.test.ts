@@ -30,12 +30,12 @@ const chinese = (pairs: [string, string][]) =>
  * Chinese needs no space between sentences, English and German do, so join them with
  * sentences() from src/i18n. Words that start with a quote, a single letter and a dot, or contain
  * @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter; links are skipped too, and so are
- * the wide forms of V8's bytecode, LdaSmi.Wide and LdaSmi.ExtraWide.
+ * the wide forms of V8's bytecode, LdaSmi.Wide and LdaSmi.ExtraWide, and the classes java.lang.X and Outer.X of lab 79.
  */
 const JOINED = /\S*[a-z0-9)\]”’%äöüß][.!?][A-ZÄÖÜ]\S*/g;
 const joined = (pairs: [string, string][]) =>
   pairs.flatMap(([path, text]) =>
-    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\/|^\w+\.(Extra)?Wide$/.test(word)).map(([word]) => `${path}: ${word}`),
+    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\/|^\w+\.(Extra)?Wide$|^(java\.lang|Outer)\.\w+[),.;]*$/.test(word)).map(([word]) => `${path}: ${word}`),
   );
 
 /** Numbers and booleans of a result in walk order: everything a translation must not change. */
@@ -136,6 +136,7 @@ async function labs() {
     pycompile: (await import('../compiler/pycompile')).analyzePycompile,
     pyobject: (await import('../compiler/pyobject')).analyzePyobject,
     tiered: (await import('../compiler/tiered')).analyzeTiered,
+    symtab: (await import('../compiler/symtab')).analyzeSymtab,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -213,6 +214,7 @@ async function labs() {
     ['pycompile', (await import('./pycompile')).pycompilePresets, own.pycompile],
     ['pyobject', (await import('./pyobject')).pyobjectPresets, own.pyobject],
     ['tiered', (await import('./tiered')).tieredPresets, own.tiered],
+    ['symtab', (await import('./symtab')).symtabPresets, own.symtab],
   ];
   return lists;
 }
@@ -288,6 +290,7 @@ const CONTENT = {
   pycompile: () => import('./pycompile'),
   pyobject: () => import('./pyobject'),
   tiered: () => import('./tiered'),
+  symtab: () => import('./symtab'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
