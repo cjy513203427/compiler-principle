@@ -66,6 +66,7 @@ import { pycompilePresets } from './content/pycompile';
 import { pyobjectPresets } from './content/pyobject';
 import { tieredPresets } from './content/tiered';
 import { symtabPresets } from './content/symtab';
+import { exceptionsPresets } from './content/exceptions';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -698,4 +699,13 @@ it('opens the lab on building the symbol table in passes with its preset and a b
   expect(readUrl('?lab=symtab&code=' + 'a'.repeat(2001)).source).toBe(symtabPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { symtab: '符号表分几遍建立' }, completed: ['symtab'] }))
     .toEqual({ version: 1, notes: { symtab: '符号表分几遍建立' }, completed: ['symtab'] });
+});
+it('opens the lab on exceptions, from the check to the machine with its preset and a bounded program', () => {
+  expect(readUrl('?lab=exceptions')).toMatchObject({ route: 'exceptions', source: exceptionsPresets[0].code });
+  for (const preset of exceptionsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'exceptions', exceptionsPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'exceptions', source: exceptionsPresets[2].code, step: 3 });
+  expect(readUrl('?lab=exceptions&code=' + 'a'.repeat(2001)).source).toBe(exceptionsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { exceptions: '异常：从检查到执行' }, completed: ['exceptions'] }))
+    .toEqual({ version: 1, notes: { exceptions: '异常：从检查到执行' }, completed: ['exceptions'] });
 });

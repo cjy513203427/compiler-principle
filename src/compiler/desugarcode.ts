@@ -1,35 +1,19 @@
-import { T } from '../i18n';
 import {
-  boxed, cellsOf, isRef, newArray, SU_LIMITS, SU_MAIN, SU_MESSAGES, suArithmetic, SuStop, unboxed,
+  boxed, cellsOf, newArray, SU_LIMITS, SU_MAIN, SU_MESSAGES, suArithmetic, SuStop, unboxed,
   type SuBox, type SuExpr, type SuFunction, type SuIterator, type SuOutcome, type SuStmt, type SuTarget, type SuType, type SuValue, type SuVar,
 } from './sugarlang';
+import { ARITHMETIC, COMPARE, javaCode, NEGATED, prefix, type Cond, type Item, type JavaInstr } from './javacode';
 
-// Writes bytecode for the rewritten tree of lab 61 and runs it. The generator follows javac's Gen, Items and Code:
-// a walk over the tree that hands back "items", which only become instructions when they are loaded or stored, and
-// jumps that wait in chains until the place they go to is known.
+export { instrText, whyText, type JavaInstr as SuInstr, type JavaWhy as SuWhy } from './javacode';
 
-/** Why this instruction and no other, where there was a choice. */
-export type SuWhy = 'iconst' | 'bipush' | 'sipush' | 'ldc' | 'slot' | 'far-slot' | 'iinc' | 'dup2' | 'stash' | 'zero' | 'null' | 'condition';
-export interface SuInstr {
-  pc: number;
-  op: string;
-  /** A number behind the instruction: a constant, a slot, the size of a call. */
-  value?: number;
-  second?: number;
-  /** What `javap` shows behind the instruction. */
-  text?: string;
-  target?: number;
-  size: number;
-  line: number;
-  why?: SuWhy;
-  /** The function called. */
-  callee?: string;
-}
+// Writes bytecode for the rewritten tree of lab 61 and runs it. The generator follows javac's Gen: a walk over the tree
+// that hands back the "items" of javacode.ts.
+
 export interface SuMethod {
   name: string;
   params: SuVar[];
   result: SuType;
-  code: SuInstr[];
+  code: JavaInstr[];
   bytes: number;
   locals: number;
   /** The variables that ever had a slot, in the order of their slots. */
@@ -37,179 +21,21 @@ export interface SuMethod {
 }
 export type SuCode = Map<string, SuMethod>;
 
-const NEGATED: Record<string, string> = {
-  goto: 'dontgoto', dontgoto: 'goto', ifeq: 'ifne', ifne: 'ifeq', iflt: 'ifge', ifge: 'iflt', ifgt: 'ifle', ifle: 'ifgt', ifnull: 'ifnonnull', ifnonnull: 'ifnull',
-  if_icmpeq: 'if_icmpne', if_icmpne: 'if_icmpeq', if_icmplt: 'if_icmpge', if_icmpge: 'if_icmplt', if_icmpgt: 'if_icmple', if_icmple: 'if_icmpgt', if_acmpeq: 'if_acmpne', if_acmpne: 'if_acmpeq',
-};
-const COMPARE: Record<string, string> = { '==': 'eq', '!=': 'ne', '<': 'lt', '>=': 'ge', '>': 'gt', '<=': 'le' };
-const ARITHMETIC: Record<string, string> = { '+': 'iadd', '-': 'isub', '*': 'imul', '/': 'idiv', '%': 'irem' };
 const descriptor = (type: SuType): string =>
   ({ int: 'I', boolean: 'Z', void: 'V', Integer: 'Ljava/lang/Integer;', 'int[]': '[I', 'Integer[]': '[Ljava/lang/Integer;', 'List<Integer>': 'Ljava/util/List;', Object: 'Ljava/lang/Object;', Iterator: 'Ljava/util/Iterator;', AssertionError: 'Ljava/lang/AssertionError;', null: 'Ljava/lang/Object;' })[type];
 
-/** Something that can still become a value on the stack. */
-interface Item {
-  load(): void;
-  drop(): void;
-  duplicate(): void;
-  /** Puts a copy of the value on top below whatever this item keeps on the stack. */
-  stash(): void;
-  store?(): void;
-  slot?: number;
-  cond(): Cond;
-}
-interface Cond extends Item {
-  op: string;
-  yes: SuInstr[];
-  no: SuInstr[];
-}
-
 export function generateMethod(fn: SuFunction, source: string, fresh: boolean): SuMethod {
-  let code: SuInstr[] = [];
-  let cp = 0;
-  let alive = true;
-  let fixed = false;
-  let pending: SuInstr[] = [];
-  let line = 1;
-  let nextSlot = 0;
-  let locals = 0;
+  const { state, merge, isAlive, resolvePending, wait, entry, resolveAt, emit, branch, newSlot: freeSlot, endScopes, onStack, nothing, constant, immediate, local, indexed, assigned, jumpYes, jumpNo, condition, always, never } = javaCode();
   const slots = new Map<SuVar, number>();
   const known: SuMethod['slots'] = [];
   const lineOf = (offset: number) => source.slice(0, offset).split('\n').length;
 
-  /* ---- the buffer: javac's Code */
-
-  const merge = (a: SuInstr[], b: SuInstr[]) => [...a, ...b].sort((x, y) => y.pc - x.pc);
-  const isAlive = () => alive || pending.length > 0;
-  function resolvePending() {
-    const chain = pending;
-    pending = [];
-    resolveAt(chain, cp);
-  }
-  const wait = (chain: SuInstr[]) => { pending = merge(chain, pending); };
-  /** The next instruction may be jumped to from anywhere, so nothing before it may be taken back. */
-  function here() {
-    if (pending.length) resolvePending();
-    fixed = true;
-    return cp;
-  }
-  function resolveAt(chain: SuInstr[], target: number) {
-    chain.forEach((jump, index) => {
-      if (target >= cp) target = cp;
-      else {
-        const there = code.find((instr) => instr.pc === target)!;
-        if (there.op === 'goto') target = there.target ?? target;
-      }
-      if (jump.op === 'goto' && jump.pc + 3 === target && target === cp && !fixed) {
-        // A jump to the very next instruction is taken back.
-        code.pop();
-        cp -= 3;
-        target -= 3;
-        if (index === chain.length - 1) {
-          alive = true;
-          return;
-        }
-      } else jump.target = target;
-      fixed = true;
-      if (cp === target) alive = true;
-    });
-  }
-  function emit(op: string, size = 1, more: Partial<SuInstr> = {}): SuInstr | undefined {
-    if (pending.length) resolvePending();
-    if (!alive) return undefined;
-    const instr: SuInstr = { pc: cp, op, size, line, ...more };
-    code.push(instr);
-    cp += size;
-    if (op === 'return' || op === 'ireturn' || op === 'areturn' || op === 'athrow') alive = false;
-    return instr;
-  }
-  function branch(op: string, why?: SuWhy): SuInstr[] {
-    let chain: SuInstr[] = [];
-    if (op === 'goto') {
-      chain = pending;
-      pending = [];
-    }
-    if (op !== 'dontgoto' && isAlive()) {
-      const jump = emit(op, 3, { why })!;
-      chain = merge([jump], chain);
-      fixed = false;
-      if (op === 'goto') alive = false;
-    }
-    return chain;
-  }
   function newSlot(variable: SuVar) {
-    if (pending.length) resolvePending();
-    const slot = nextSlot++;
-    locals = Math.max(locals, nextSlot);
+    const slot = freeSlot();
     slots.set(variable, slot);
     known.push({ slot, name: variable.name, made: !!variable.made });
     return slot;
   }
-  function endScopes(first: number) {
-    const before = nextSlot;
-    nextSlot = first;
-    if (before > first) here();
-  }
-
-  /* ---- items */
-
-  const prefix = (type: SuType) => (isRef(type) ? 'a' : 'i');
-  const onStack: Item = { load() {}, drop: () => void emit('pop'), duplicate: () => void emit('dup'), stash: () => void emit('dup_x1'), cond: () => condition('ifne') };
-  const nothing: Item = { ...onStack, drop() {} };
-  function constant(value: number) {
-    if (value >= -1 && value <= 5) emit(`iconst_${value === -1 ? 'm1' : value}`, 1, { value, why: 'iconst' });
-    else if (value >= -128 && value <= 127) emit('bipush', 2, { value, why: 'bipush' });
-    else if (value >= -32768 && value <= 32767) emit('sipush', 3, { value, why: 'sipush' });
-    else emit('ldc', 2, { value, text: `int ${value}`, why: 'ldc' });
-  }
-  const immediate = (value: number): Item => ({ ...onStack, load: () => constant(value), cond: () => condition(value ? 'goto' : 'dontgoto') });
-  function local(type: SuType, slot: number): Item {
-    const move = (what: 'load' | 'store') => () => void (slot <= 3 ? emit(`${prefix(type)}${what}_${slot}`, 1, { value: slot, why: 'slot' }) : emit(`${prefix(type)}${what}`, 2, { value: slot, why: 'far-slot' }));
-    const item: Item = { load: move('load'), store: move('store'), drop() {}, duplicate() {}, stash: () => void emit('dup'), slot, cond: () => (item.load(), condition('ifne')) };
-    return item;
-  }
-  function indexed(type: SuType): Item {
-    const item: Item = {
-      load: () => void emit(`${prefix(type)}aload`), store: () => void emit(`${prefix(type)}astore`), drop: () => void emit('pop2'),
-      duplicate: () => void emit('dup2', 1, { why: 'dup2' }), stash: () => void emit('dup_x2', 1, { why: 'stash' }), cond: () => (item.load(), condition('ifne')),
-    };
-    return item;
-  }
-  function assigned(place: Item): Item {
-    const item: Item = {
-      load: () => { place.stash(); place.store!(); }, drop: () => place.store!(), duplicate: () => { item.load(); onStack.duplicate(); }, stash: () => { throw new Error('An assignment has no place of its own'); },
-      cond: () => (item.load(), condition('ifne')),
-    };
-    return item;
-  }
-  const jumpYes = (item: Cond, why?: SuWhy) => merge(item.yes, branch(item.op, why ?? whyOf(item.op)));
-  const jumpNo = (item: Cond) => merge(item.no, branch(NEGATED[item.op], whyOf(item.op)));
-  const whyOf = (op: string): SuWhy | undefined => (/^if(eq|ne|lt|ge|gt|le)$/.test(op) ? 'zero' : /null$/.test(op) ? 'null' : undefined);
-  function condition(op: string, yes: SuInstr[] = [], no: SuInstr[] = []): Cond {
-    const item: Cond = {
-      op, yes, no,
-      load() {
-        let done: SuInstr[] = [];
-        const never = jumpNo(item);
-        if (!(item.yes.length === 0 && op === 'dontgoto')) {
-          wait(item.yes);
-          emit('iconst_1', 1, { value: 1, why: 'condition' });
-          done = branch('goto');
-        }
-        if (never.length) {
-          wait(never);
-          emit('iconst_0', 1, { value: 0, why: 'condition' });
-        }
-        wait(done);
-      },
-      drop() { item.load(); onStack.drop(); },
-      duplicate() { item.load(); onStack.duplicate(); },
-      stash() { throw new Error('A condition has no place of its own'); },
-      cond: () => item,
-    };
-    return item;
-  }
-  const always = (item: Cond) => !item.no.length && item.op === 'goto';
-  const never = (item: Cond) => !item.yes.length && item.op === 'dontgoto';
 
   /* ---- expressions: javac's Gen */
 
@@ -310,7 +136,7 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
       case 'choose': {
         const first = test(expr.condition);
         const otherwise = jumpNo(first);
-        let done: SuInstr[] = [];
+        let done: JavaInstr[] = [];
         if (!never(first)) {
           wait(first.yes);
           value(expr.then);
@@ -402,8 +228,8 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
         emit('checkcast', 3, { text: 'java/lang/Integer' });
         return onStack;
       case 'let': {
-        if (pending.length) resolvePending();
-        const limit = nextSlot;
+        if (state.pending.length) resolvePending();
+        const limit = state.next;
         statements(expr.defs);
         value(expr.value);
         endScopes(limit);
@@ -417,13 +243,12 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
 
   /* ---- statements */
 
-  let exits: SuInstr[] = [];
-  let nexts: SuInstr[] = [];
+  let exits: JavaInstr[] = [];
+  let nexts: JavaInstr[] = [];
   function loop(expr: SuExpr | undefined, body: SuStmt, step: SuStmt[]) {
     const outer = [exits, nexts];
     [exits, nexts] = [[], []];
-    const start = here();
-    alive = true;
+    const start = entry();
     const first = expr ? test(expr) : condition('goto');
     const done = jumpNo(first);
     wait(first.yes);
@@ -438,8 +263,8 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
   function statements(nodes: SuStmt[]) {
     for (const stmt of nodes) {
       if (!isAlive()) continue;
-      line = lineOf(stmt.start);
-      const limit = nextSlot;
+      state.line = lineOf(stmt.start);
+      const limit = state.next;
       switch (stmt.kind) {
         case 'declare': {
           // A variable whose value is known while compiling needs no slot.
@@ -461,7 +286,7 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
         case 'if': {
           const first = test(stmt.condition);
           const otherwise = jumpNo(first);
-          let done: SuInstr[] = [];
+          let done: JavaInstr[] = [];
           if (!never(first)) {
             wait(first.yes);
             statements([stmt.then]);
@@ -501,21 +326,12 @@ export function generateMethod(fn: SuFunction, source: string, fresh: boolean): 
   fn.params.forEach(newSlot);
   statements(fn.body);
   if (isAlive()) emit('return');
-  return { name: fn.name, params: fn.params, result: fn.result, code, bytes: cp, locals, slots: known };
+  return { name: fn.name, params: fn.params, result: fn.result, code: state.code, bytes: state.cp, locals: state.locals, slots: known };
 }
 
 export function generate(functions: SuFunction[], source: string, fresh = false): SuCode {
   return new Map(functions.map((fn) => [fn.name, generateMethod(fn, source, fresh)]));
 }
-/** One instruction the way `javap -c` prints it, without the numbers of the constant pool. */
-export function instrText({ op, value, second, text, target }: SuInstr): string {
-  if (target !== undefined) return `${op} ${target}`;
-  if (text !== undefined) return `${op} ${text}`;
-  if (op.startsWith('iinc')) return `${op} ${value}, ${second}`;
-  if (['bipush', 'sipush', 'iload', 'istore', 'aload', 'astore'].includes(op)) return `${op} ${value}`;
-  return op;
-}
-
 /* ----------------------------------------------------------------- machine */
 
 export interface SuRunResult extends SuOutcome {
@@ -619,7 +435,7 @@ export function runCode(methods: SuCode): SuRunResult {
       }
     }
   }
-  function invoke(instr: SuInstr, given: SuValue[]): SuValue | undefined {
+  function invoke(instr: JavaInstr, given: SuValue[]): SuValue | undefined {
     const [first, second] = given;
     switch (instr.callee) {
       case 'print':
@@ -666,20 +482,3 @@ export function runCode(methods: SuCode): SuRunResult {
   return result;
 }
 
-/** What a reason means, in words. */
-export function whyText(why: SuWhy): string {
-  switch (why) {
-    case 'iconst': return T('−1 到 5，指令里自带这个数，只占 1 个字节');
-    case 'bipush': return T('−128 到 127，后面跟 1 个字节');
-    case 'sipush': return T('−32768 到 32767，后面跟 2 个字节');
-    case 'ldc': return T('再大的数放进常量池，指令里只写编号');
-    case 'slot': return T('前 4 个变量有专门的指令，只占 1 个字节');
-    case 'far-slot': return T('第 5 个变量起，要另写变量的编号');
-    case 'iinc': return T('局部变量加减一个常数，不用经过操作数栈');
-    case 'dup2': return T('数组和下标各留一份：一份用来读，一份用来写');
-    case 'stash': return T('赋值以后还要用这个值，在栈里留一份');
-    case 'zero': return T('和 0 比较，不用先把 0 放上栈');
-    case 'null': return T('和 null 比较，有专门的指令');
-    case 'condition': return T('条件要当成值用，才变成 1 或 0');
-  }
-}

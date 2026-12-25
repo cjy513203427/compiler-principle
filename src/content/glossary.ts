@@ -580,4 +580,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'symtab', step: 3, term: T('默认构造函数'), english: 'Default constructor', definition: T('类里没有写构造函数时，编译器补上的那一个：没有参数，只调用父类没有参数的构造函数。') },
   { lab: 'symtab', step: 7, term: T('错误类型'), english: 'Erroneous type', definition: T('报过错的表达式得到的类型。它和什么都相容，所以同一个错误不会引出更多的错误。') },
   { lab: 'symtab', step: 8, term: T('注解处理'), english: 'Annotation processing', definition: T('编译时按程序里的注解生成新的源文件，再把它们和原来的程序一起编译。') },
+  { lab: 'exceptions', step: 2, term: T('受检异常'), english: 'Checked exception', definition: T('编译器要求处理的异常：要么用 catch 接住，要么用 throws 写在方法头上。Java 里 RuntimeException 和 Error 这两支不算。') },
+  { lab: 'exceptions', step: 6, term: T('异常表'), english: 'Exception table', definition: T('放在方法旁边的一张表，每行写着：从哪条指令到哪条指令，出了哪一类异常，跳到哪里。') },
+  { lab: 'exceptions', step: 7, term: T('栈展开'), english: 'Stack unwinding', definition: T('异常抛出以后，一层一层退出还没返回的调用，直到找到接它的地方。') },
+  { lab: 'exceptions', step: 7, term: T('栈轨迹'), english: 'Stack trace', definition: T('异常对象里记下的调用路线：从哪个方法的哪一行，一层一层调用到出事的地方。') },
 ];

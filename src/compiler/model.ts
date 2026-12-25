@@ -77,7 +77,8 @@ export type Stage =
   | 'pycompile'
   | 'pyobject'
   | 'tiered'
-  | 'symtab';
+  | 'symtab'
+  | 'exceptions';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

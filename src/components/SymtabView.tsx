@@ -23,7 +23,7 @@ function phaseOf(frame: SymtabFrame) {
 interface Piece extends Place {
   tone: 'use' | 'found' | 'error';
 }
-function Listing({ source, pieces, title }: { source: string; pieces: Piece[]; title: string }) {
+export function Listing({ source, pieces, title }: { source: string; pieces: Piece[]; title: string }) {
   let offset = 0;
   const lines = source.trimEnd().split('\n').map((text) => { const start = offset; offset += text.length + 1; return { text, start }; });
   return (

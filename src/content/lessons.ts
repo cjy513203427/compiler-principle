@@ -70,6 +70,7 @@ import { pycompileLesson } from './pycompile';
 import { pyobjectLesson } from './pyobject';
 import { tieredLesson } from './tiered';
 import { symtabLesson } from './symtab';
+import { exceptionsLesson } from './exceptions';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1162,6 +1163,7 @@ export const lessons: Lesson[] = [
   pyobjectLesson,
   tieredLesson,
   symtabLesson,
+  exceptionsLesson,
 ];
 export const flowPresets = [
   {

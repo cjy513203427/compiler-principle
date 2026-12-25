@@ -48,6 +48,7 @@ import { analyzePycompile } from '../compiler/pycompile';
 import { analyzePyobject } from '../compiler/pyobject';
 import { analyzeTiered } from '../compiler/tiered';
 import { analyzeSymtab } from '../compiler/symtab';
+import { analyzeExceptions } from '../compiler/exceptions';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -102,6 +103,7 @@ import { pycompilePresets } from './pycompile';
 import { pyobjectPresets } from './pyobject';
 import { tieredPresets } from './tiered';
 import { symtabPresets } from './symtab';
+import { exceptionsPresets } from './exceptions';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -212,6 +214,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['pyobject', pyobjectPresets, analyzePyobject],
   ['tiered', tieredPresets, analyzeTiered],
   ['symtab', symtabPresets, analyzeSymtab],
+  ['exceptions', exceptionsPresets, analyzeExceptions],
 ];
 
 /**
@@ -326,6 +329,7 @@ const panelFiles: Record<string, string> = {
   'PyobjectView.tsx': 'pyobject',
   'TieredView.tsx': 'tiered',
   'SymtabView.tsx': 'symtab',
+  'ExceptionsView.tsx': 'exceptions',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

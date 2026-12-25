@@ -81,6 +81,7 @@ const LABS = [
   'pyobject',
   'tiered',
   'symtab',
+  'exceptions',
 ];
 const NAMES = {
   en: {

@@ -137,6 +137,7 @@ async function labs() {
     pyobject: (await import('../compiler/pyobject')).analyzePyobject,
     tiered: (await import('../compiler/tiered')).analyzeTiered,
     symtab: (await import('../compiler/symtab')).analyzeSymtab,
+    exceptions: (await import('../compiler/exceptions')).analyzeExceptions,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -215,6 +216,7 @@ async function labs() {
     ['pyobject', (await import('./pyobject')).pyobjectPresets, own.pyobject],
     ['tiered', (await import('./tiered')).tieredPresets, own.tiered],
     ['symtab', (await import('./symtab')).symtabPresets, own.symtab],
+    ['exceptions', (await import('./exceptions')).exceptionsPresets, own.exceptions],
   ];
   return lists;
 }
@@ -291,6 +293,7 @@ const CONTENT = {
   pyobject: () => import('./pyobject'),
   tiered: () => import('./tiered'),
   symtab: () => import('./symtab'),
+  exceptions: () => import('./exceptions'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
