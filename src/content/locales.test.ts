@@ -133,6 +133,7 @@ async function labs() {
     sqlquery: (await import('../compiler/sqlquery')).analyzeSqlQuery,
     levels: (await import('../compiler/levels')).analyzeLevels,
     pgen: (await import('../compiler/pgen')).analyzePgen,
+    pycompile: (await import('../compiler/pycompile')).analyzePycompile,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -207,6 +208,7 @@ async function labs() {
     ['sqlquery', (await import('./sqlquery')).sqlqueryPresets, own.sqlquery],
     ['levels', (await import('./levels')).levelsPresets, own.levels],
     ['pgen', (await import('./pgen')).pgenPresets, own.pgen],
+    ['pycompile', (await import('./pycompile')).pycompilePresets, own.pycompile],
   ];
   return lists;
 }
@@ -279,6 +281,7 @@ const CONTENT = {
   sqlquery: () => import('./sqlquery'),
   levels: () => import('./levels'),
   pgen: () => import('./pgen'),
+  pycompile: () => import('./pycompile'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

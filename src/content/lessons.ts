@@ -66,6 +66,7 @@ import { lazyevalLesson } from './lazyeval';
 import { sqlqueryLesson } from './sqlquery';
 import { levelsLesson } from './levels';
 import { pgenLesson } from './pgen';
+import { pycompileLesson } from './pycompile';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -129,6 +130,11 @@ export const chapters = [
     number: '17',
     title: T('Python编译器（一）：如何用工具生成编译器？'),
     file: '17 Python编译器（一）：如何用工具生成编译器？.md',
+  },
+  {
+    number: '18',
+    title: T('Python编译器（二）：从AST到字节码'),
+    file: '18 Python编译器（二）：从AST到字节码.md',
   },
   {
     number: '20',
@@ -204,12 +210,6 @@ export const chapters = [
     number: '40',
     title: T('成果检验：方舟编译器的优势在哪里？'),
     file: '40 成果检验：方舟编译器的优势在哪里？.md',
-  },
-  {
-    number: '18',
-    title: T('Python编译器（二）：从AST到字节码'),
-    file: '18 Python编译器（二）：从AST到字节码.md',
-    verified: false,
   },
 ];
 export const chapterUrl = (number: string) =>
@@ -1135,6 +1135,7 @@ export const lessons: Lesson[] = [
   sqlqueryLesson,
   levelsLesson,
   pgenLesson,
+  pycompileLesson,
 ];
 export const flowPresets = [
   {

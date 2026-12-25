@@ -1,0 +1,51 @@
+/* Lab 76 reuses the cards of labs 25 and 75. */
+.py-source { max-height: 360px; margin: 0 0 10px; padding: 6px 0 6px 0; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; counter-reset: line; font-size: 13px; line-height: 1.6; }
+.py-source li { counter-increment: line; width: max-content; min-width: 100%; padding-right: 12px; border-left: 4px solid transparent; white-space: pre; }
+.py-source li::before { content: counter(line); display: inline-block; width: 2.2em; margin-right: 12px; color: #5b6573; font: 12px var(--mono); text-align: right; }
+.py-source li.in { border-color: #3c5f92; background: #dfeaf8; }
+.py-source li.inner { border-color: #a9bcd6; background: #f0f5fc; }
+.py-source mark { padding: 0; border-bottom: 2px solid #9a6200; background: #ffe9bd; color: inherit; }
+.py-tree { margin: 0 0 10px; padding: 6px 0; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; }
+.py-tree li { padding: 2px 8px; font-size: 14px; }
+.py-tree li span { margin-right: 8px; color: #4c5d75; }
+.py-tree li.now { background: #3c5f92; }
+.py-tree li.now span, .py-tree li.now code { color: #fff; }
+.py-flags td, .py-flags th { text-align: center; }
+.py-flags td:first-child, .py-flags th:first-child { text-align: left; }
+.py-flags td.on { background: #e2f2ea; color: #174f37; font-weight: 700; }
+.py-flags td.off { color: #7b838e; }
+.py-view .py-flags td.sum, .py-scopes td:nth-child(2) { font-family: var(--mono); font-size: 13px; }
+.py-scopes td:last-child:not(:only-child) { min-width: 9em; }
+.py-scope { padding: 1px 6px; border-radius: 4px; background: #eceff3; color: #333d4b; font: 12px var(--mono); white-space: nowrap; }
+.py-scope.s1 { background: #e2f2ea; color: #174f37; }
+.py-scope.s2, .py-scope.s3 { background: #e7eff9; color: #22406b; }
+.py-scope.s4 { background: #f3e6c8; color: #6b4708; }
+.py-scope.s5 { background: #f0e4f5; color: #5b2f73; }
+.py-marks { max-height: 260px; margin: 0; padding: 6px 10px; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; font-size: 13px; }
+.py-marks li { display: grid; grid-template-columns: 5.5em minmax(5em, 9em) 6em auto; gap: 0 8px; width: max-content; min-width: 100%; line-height: 1.75; }
+.py-listing { display: flex; position: relative; max-height: 560px; overflow: auto; margin: 0 0 10px; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; }
+.py-listing svg { flex: none; }
+.py-listing path { fill: none; stroke: #6d82a0; stroke-width: 1.3; }
+.py-listing path.tip { fill: #6d82a0; stroke: none; }
+.py-listing ol { flex: 1 0 auto; margin: 0; padding: 0 10px 0 0; list-style: none; }
+.py-listing li { display: flex; align-items: center; height: 25px; font-size: 13px; white-space: pre; }
+.py-listing li.head { padding-left: 4px; background: #dfeaf8; }
+.py-listing li.head small { margin-left: 8px; color: #4c5d75; }
+.py-listing li.nop code { color: #6a6f78; }
+.py-listing .offset { flex: none; width: 2.8em; padding-right: 8px; color: #4c5d75; font: 12px var(--mono); text-align: right; }
+.py-listing .offset.reached { color: #7a4b00; font-weight: 700; }
+.py-listing .op { flex: none; }
+.py-listing .arg { width: 3ch; text-align: right; }
+.py-listing .meaning { margin-left: 12px; color: #2c4a73; }
+.py-listing small { margin-left: auto; padding-left: 16px; color: #4c5d75; }
+.py-compare { position: relative; max-height: 480px; margin: 0 0 10px; overflow: auto; }
+.py-compare table { margin: 0; }
+.py-view .py-compare td, .py-view .py-compare th { white-space: nowrap; }
+.py-compare tr.changed td { background: #ffeec8; }
+.py-compare td.nop code { color: #6a6f78; }
+.py-fields { margin: 0 0 10px; }
+.py-fields > div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px solid #dde4ed; }
+.py-fields dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .py-fields > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+@media (max-width: 520px) { .py-listing li, .py-compare td code { font-size: 12px; } .py-view .py-compare td, .py-view .py-compare th { padding-left: 6px; padding-right: 6px; } .py-listing .meaning { margin-left: 8px; } }
+.py-view .py-compare thead th { position: sticky; top: 0; background: #f7faf2; }

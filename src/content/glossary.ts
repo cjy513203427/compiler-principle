@@ -562,4 +562,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'pgen', step: 2, term: T('越位规则'), english: 'Off-side rule', definition: T('用缩进的深浅表示代码块从哪里开始、到哪里结束，不写花括号。Python 就是这样。') },
   { lab: 'pgen', step: 7, term: T('具体语法树'), english: 'Concrete syntax tree (CST)', definition: T('照原样记下推导过程的树：每用一次规则就有一个节点，括号和标点也都在。也叫解析树。') },
   { lab: 'pgen', step: 8, term: T('抽象语法描述语言'), english: 'Abstract syntax description language (ASDL)', definition: T('专门描述抽象语法树有哪些节点、每个节点有哪些部分的小语言，数据结构可以由它生成。') },
+  { lab: 'pycompile', step: 2, term: T('命名空间'), english: 'Namespace', definition: T('一组名字，每个名字对应一个值，同一个名字放在两个里面互不相干。在 Python 里，模块、类和函数各有一个。') },
+  { lab: 'pycompile', step: 5, term: T('单元变量'), english: 'Cell variable', definition: T('被里面的函数用到的本地变量。值放进一个单独的格子，里外两层都通过格子读写。CPython 里标作 CELL。') },
+  { lab: 'pycompile', step: 7, term: T('代码对象'), english: 'Code object', definition: T('CPython 编译一个模块、类或函数得到的结果：字节码、常量表、名字表、栈的高度等，本身也是一个对象。') },
+  { lab: 'pycompile', step: 7, term: T('行号表'), english: 'Line number table', definition: T('记着每段字节码来自源代码哪一行的表，报错和调试时用。') },
 ];

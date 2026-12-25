@@ -77,6 +77,7 @@ const LABS = [
   'sqlquery',
   'levels',
   'pgen',
+  'pycompile',
 ];
 const NAMES = {
   en: {

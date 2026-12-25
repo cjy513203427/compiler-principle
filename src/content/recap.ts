@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  pycompile: ['Symbol table', 'Scope', 'Constant folding', 'Bytecode', 'Basic block', 'Peephole optimization', 'Stack machine', 'Free variable'],
   pgen: ['Token', 'Keyword', 'Extended Backus–Naur form (EBNF)', 'Recursive descent', 'Nondeterministic finite automaton', 'Subset construction', 'FIRST set', 'LL(1)'],
   levels: ['Bytecode', 'Operand stack', 'Reference counting', 'High-level IR (HIR)', 'Bounds check', 'Method table (vtable)', 'Class hierarchy analysis (CHA)', 'Lowering'],
   sqlquery: ['Look-ahead LR (LALR)', 'Precedence declaration', 'Scope', 'Symbol table', 'Constant propagation', 'Dynamic programming', 'Virtual machine (VM)', 'Register'],

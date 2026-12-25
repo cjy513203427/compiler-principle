@@ -117,7 +117,9 @@ test('lab 58 fits a phone, sits after lab 41 on the route and says where its mat
   const button = route.getByRole('button', { name: '打开实验 58 协程与状态机' });
   await expect(button).toBeVisible();
   const names = await route.getByRole('button', { name: /^打开实验/ }).evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label')));
-  expect(names.indexOf('打开实验 58 协程与状态机')).toBe(names.findIndex((name) => name?.endsWith(' 闭包与自由变量')) + 1);
+  // Lab 76 stands between them; its own test says that it follows lab 41.
+  expect(names.indexOf('打开实验 58 协程与状态机')).toBe(names.findIndex((name) => name?.startsWith('打开实验 76 ')) + 1);
+  expect(names.indexOf('打开实验 58 协程与状态机')).toBe(names.findIndex((name) => name?.endsWith(' 闭包与自由变量')) + 2);
   await button.click();
   await expect(page).toHaveURL(/lab=coroutine/);
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();

@@ -44,6 +44,7 @@ import { analyzeLazyEval } from '../compiler/lazyeval';
 import { analyzeSqlQuery } from '../compiler/sqlquery';
 import { analyzeLevels } from '../compiler/levels';
 import { analyzePgen } from '../compiler/pgen';
+import { analyzePycompile } from '../compiler/pycompile';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -94,6 +95,7 @@ import { lazyevalPresets } from './lazyeval';
 import { sqlqueryPresets } from './sqlquery';
 import { levelsPresets } from './levels';
 import { pgenPresets } from './pgen';
+import { pycompilePresets } from './pycompile';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -200,6 +202,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['sqlquery', sqlqueryPresets, analyzeSqlQuery],
   ['levels', levelsPresets, analyzeLevels],
   ['pgen', pgenPresets, analyzePgen],
+  ['pycompile', pycompilePresets, analyzePycompile],
 ];
 
 /**
@@ -310,6 +313,7 @@ const panelFiles: Record<string, string> = {
   'SqlQueryView.tsx': 'sqlquery',
   'LevelsView.tsx': 'levels',
   'PgenView.tsx': 'pgen',
+  'PycompileView.tsx': 'pycompile',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

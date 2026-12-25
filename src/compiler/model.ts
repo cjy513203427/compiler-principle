@@ -73,7 +73,8 @@ export type Stage =
   | 'lazyeval'
   | 'sqlquery'
   | 'levels'
-  | 'pgen';
+  | 'pgen'
+  | 'pycompile';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
