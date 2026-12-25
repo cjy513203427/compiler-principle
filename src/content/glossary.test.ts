@@ -46,6 +46,7 @@ import { analyzeLevels } from '../compiler/levels';
 import { analyzePgen } from '../compiler/pgen';
 import { analyzePycompile } from '../compiler/pycompile';
 import { analyzePyobject } from '../compiler/pyobject';
+import { analyzeTiered } from '../compiler/tiered';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -98,6 +99,7 @@ import { levelsPresets } from './levels';
 import { pgenPresets } from './pgen';
 import { pycompilePresets } from './pycompile';
 import { pyobjectPresets } from './pyobject';
+import { tieredPresets } from './tiered';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -206,6 +208,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['pgen', pgenPresets, analyzePgen],
   ['pycompile', pycompilePresets, analyzePycompile],
   ['pyobject', pyobjectPresets, analyzePyobject],
+  ['tiered', tieredPresets, analyzeTiered],
 ];
 
 /**
@@ -318,6 +321,7 @@ const panelFiles: Record<string, string> = {
   'PgenView.tsx': 'pgen',
   'PycompileView.tsx': 'pycompile',
   'PyobjectView.tsx': 'pyobject',
+  'TieredView.tsx': 'tiered',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

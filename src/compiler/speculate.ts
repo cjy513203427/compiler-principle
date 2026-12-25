@@ -300,6 +300,12 @@ function branchSites(fn: CallFunction, source: string): BranchSite[] {
   return sites;
 }
 
+/** The loops of a function: where the bytecode jumps back to, and the source line. */
+export const loopLines = (fn: CallFunction, source: string) =>
+  [...new Map(fn.code.flatMap((item, pc) => (item.op === 'JUMP' && item.target <= pc ? [[item.target, item] as const] : [])))]
+    .map(([target, item]) => ({ target, line: source.slice(0, item.start).split('\n').length }))
+    .sort((a, b) => a.target - b.target);
+
 /** Bytecode to three-address code with a symbolic operand stack (as lab 23 does). Statements leave the
  *  stack empty, and a callee cannot touch the caller's locals, so a LOAD can wait for its consumer. */
 export function lowerFunction(fn: CallFunction): JInstruction[] {
@@ -533,9 +539,11 @@ export function compileVersion(
   info: Pick<FunctionInfo, 'fn' | 'names'>,
   decisions: Map<number, SiteDecision>,
   version: number,
+  /** Lab 78 starts from code that has calls inlined or that is entered in the middle. */
+  start = { code: lowerFunction(info.fn), params: info.fn.params.map((param) => param.key) },
 ): CompiledVersion {
   const { fn, names } = info;
-  const lowered = lowerFunction(fn);
+  const lowered = start.code;
   // 1. Speculate: a cold side becomes a guard; the interpreter resumes there if the bet is wrong.
   const stubs: Omit<FrameState, 'id' | 'locals'>[] = [];
   let code: JInstruction[] = [];
@@ -551,7 +559,7 @@ export function compileVersion(
     if (!expect) code.push({ op: 'jump', target: instruction.target, pc: instruction.pc });
   }
   // 2. Constant propagation over the paths that are left, then fold and record the frame states.
-  const before = propagate(code, fn.params.map((param) => param.key));
+  const before = propagate(code, start.params);
   const locals = new Set(fn.locals.map((local) => local.key));
   const stats: CompileStats = { unreachable: 0, folded: [], substituted: [], removed: [] };
   const substituted = new Set<string>();

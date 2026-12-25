@@ -1,0 +1,57 @@
+/* Lab 78. The five level colours are checked for neighbours in a stack; levels 1 and 2 also carry stripes. */
+.ti-view { --ti0: #257de0; --ti1: #f2a600; --ti2: #6a4ce2; --ti3: #f47230; --ti4: #00b894; }
+.ti-view .l0 { background: var(--ti0); }
+.ti-view .l1 { background: repeating-linear-gradient(45deg, var(--ti1) 0 5px, #ffd36b 5px 7px); }
+.ti-view .l2 { background: repeating-linear-gradient(-45deg, var(--ti2) 0 5px, #b3a3f3 5px 7px); }
+.ti-view .l3 { background: var(--ti3); }
+.ti-view .l4 { background: var(--ti4); }
+.ti-view .l5 { background: repeating-linear-gradient(90deg, #7d8590 0 2px, #dfe2e7 2px 5px); }
+.ti-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; padding: 0; list-style: none; }
+.ti-swatch { display: inline-block; width: 13px; height: 13px; margin-right: 6px; border-radius: 3px; vertical-align: -2px; }
+.ti-line { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; align-items: center; }
+.ti-side { color: #4c5d75; font-size: 13px; }
+.ti-plot { display: flex; position: relative; height: 150px; border-bottom: 1px solid #c4ccd6; cursor: crosshair; }
+.ti-slice { display: flex; flex: none; flex-direction: column-reverse; gap: 2px; height: 100%; }
+.ti-slice > i { display: block; min-height: 0; flex: 0 1 auto; }
+.ti-slice.on > i { filter: brightness(.86); }
+.ti-now { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed #1f2937; pointer-events: none; }
+.ti-lane { position: relative; height: 24px; border-radius: 4px; background: #f0f3f7; }
+.ti-lane.marks { background: none; }
+.ti-lane.marks > i { position: absolute; top: 0; width: 16px; margin-left: -8px; color: #1f2937; font: normal 11px/12px sans-serif; text-align: center; }
+.ti-lane.marks > i.back { top: 12px; }
+.ti-task { container-type: inline-size; position: absolute; top: 2px; bottom: 2px; min-width: 2px; border-radius: 3px; box-shadow: 0 0 0 1px #fff; }
+/* The name is shown only where it fits; the table below has them all. */
+.ti-task small { display: none; margin: 0 4px; padding: 0 4px; border-radius: 3px; background: #ffffffd9; color: #1f2937; font: 12px/16px var(--mono); position: absolute; top: 2px; white-space: nowrap; }
+@container (min-width: 90px) { .ti-task small { display: block; } }
+.ti-scale { display: flex; justify-content: space-between; color: #4c5d75; font-size: 12px; }
+.ti-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px 0 4px; font-size: 13px; }
+.ti-pick input { flex: 1 1 200px; min-width: 0; }
+.ti-view .ti-read { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 13px; }
+.ti-view .ti-note { margin: 8px 0 0; color: #4c5d75; font-size: 13px; }
+.ti-view :is(.ti-methods, .ti-log, .ti-compare) td { white-space: nowrap; }
+.ti-view .ti-compare code { overflow-wrap: normal; }
+.ti-osr { display: inline-block; margin-right: 12px; }
+.ti-queues { margin: 12px 0 0; }
+.ti-queues > div { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 8px; padding: 3px 0; }
+.ti-queues dt { color: #4c5d75; font-size: 13px; }
+.ti-queues dd { margin: 0; font-size: 13px; }
+.ti-queue { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.ti-queue code { padding: 0 7px; border: 1px solid #b9c6d8; border-radius: 4px; background: #f8fafd; white-space: nowrap; }
+.ti-choose { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 12px; }
+.ti-choose label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 13px; }
+.ti-choose select { max-width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #b9c6d8; border-radius: 6px; background: #fff; }
+.ti-code { max-height: 380px; margin: 0 0 10px; padding: 6px 0; overflow: auto; position: relative; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; }
+.ti-view .ti-code li { display: flex; align-items: baseline; gap: 12px; width: max-content; min-width: 100%; padding: 0 12px 0 0; border-left: 4px solid transparent; font-size: 13px; line-height: 1.7; white-space: pre; }
+.ti-code li > span { flex: none; width: 2.6em; color: #5b6573; font: 12px var(--mono); text-align: right; }
+.ti-code li small { color: #4c5d75; }
+.ti-code li.now { border-color: #3c5f92; background: #dfeaf8; }
+.ti-code li.ti-count { border-color: #c2571a; background: #fdefe6; }
+.ti-code li.ti-load { border-color: #00805f; background: #e2f6f0; }
+.ti-code li.ti-label code { color: #5b6573; }
+.ti-work { margin: 0; padding-left: 20px; }
+.ti-bar { min-width: 190px; }
+.ti-bar span { display: block; height: 8px; margin: 4px 0 2px; border-radius: 0 4px 4px 0; background: #257de0; }
+.ti-bar b { font-weight: 400; }
+.ti-output { max-height: 220px; margin: 0; padding: 10px 14px; overflow: auto; border-radius: 6px; background: #f4f6f9; font: 13px/1.6 var(--mono); }
+.ti-view .ti-error { color: #8a3527; }
+.ti-view .ti-compare th { min-width: 5em; }

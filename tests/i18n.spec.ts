@@ -79,6 +79,7 @@ const LABS = [
   'pgen',
   'pycompile',
   'pyobject',
+  'tiered',
 ];
 const NAMES = {
   en: {

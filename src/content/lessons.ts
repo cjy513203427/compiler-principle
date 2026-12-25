@@ -68,6 +68,7 @@ import { levelsLesson } from './levels';
 import { pgenLesson } from './pgen';
 import { pycompileLesson } from './pycompile';
 import { pyobjectLesson } from './pyobject';
+import { tieredLesson } from './tiered';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -116,6 +117,11 @@ export const chapters = [
     number: '12',
     title: T('Java编译器（四）：去除语法糖和生成字节码'),
     file: '12 Java编译器（四）：去除语法糖和生成字节码.md',
+  },
+  {
+    number: '13',
+    title: T('Java JIT编译器（一）：动手修改Graal编译器'),
+    file: '13 Java JIT编译器（一）：动手修改Graal编译器.md',
   },
   {
     number: '14',
@@ -1143,6 +1149,7 @@ export const lessons: Lesson[] = [
   pgenLesson,
   pycompileLesson,
   pyobjectLesson,
+  tieredLesson,
 ];
 export const flowPresets = [
   {

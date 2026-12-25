@@ -75,7 +75,8 @@ export type Stage =
   | 'levels'
   | 'pgen'
   | 'pycompile'
-  | 'pyobject';
+  | 'pyobject'
+  | 'tiered';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

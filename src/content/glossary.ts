@@ -571,4 +571,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'pyobject', step: 5, term: T('特殊方法'), english: 'Special method', definition: T('前后各有两条下划线的方法，例如 __add__。写了它，类的对象就能用对应的运算符或内置函数。') },
   { lab: 'pyobject', step: 7, term: T('元类'), english: 'Metaclass', definition: T('类型的类型。调用一个类来创建对象，执行的是元类的调用函数。Python 平常的类，元类是 type。') },
   { lab: 'pyobject', step: 8, term: T('方法解析顺序'), english: 'Method resolution order (MRO)', definition: T('一个类和它所有基类排成的名单。查找方法时按这个顺序看，先找到的先用。') },
+  { lab: 'tiered', step: 1, term: T('热点代码'), english: 'Hot code', definition: T('程序里执行次数特别多、真正花掉时间的那一小部分代码。即时编译器只编译它们。') },
+  { lab: 'tiered', step: 2, term: T('分层编译'), english: 'Tiered compilation', definition: T('把解释器、编译快的编译器和优化多的编译器合起来用：函数越热，换成越好的代码。') },
+  { lab: 'tiered', step: 3, term: T('编译门槛'), english: 'Compile threshold', definition: T('请求编译之前，调用次数或循环往回跳的次数要达到的数。') },
+  { lab: 'tiered', step: 6, term: T('栈上替换'), english: 'On-stack replacement (OSR)', definition: T('函数还在执行，就把它在栈上的栈帧换成另一份代码的栈帧，从循环的开头接着执行。') },
+  { lab: 'tiered', step: 9, term: T('预热'), english: 'Warm-up', definition: T('程序刚开始执行、热点还没有编译好的那一段时间，比以后慢。') },
 ];
