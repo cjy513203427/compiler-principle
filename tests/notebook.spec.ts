@@ -252,7 +252,7 @@ test('small viewport navigation, keyboard and reduced motion remain usable', asy
     await expect(page.getByRole('button', { name: '关闭目录' })).toBeVisible();
     await page
       .locator('nav')
-      .getByRole('link', { name: /语法分析/ })
+      .getByRole('link', { name: /语法分析 Syntax analysis/ })
       .click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('乘法');
     await expect(page.getByRole('button', { name: '关闭目录' })).not.toBeVisible();

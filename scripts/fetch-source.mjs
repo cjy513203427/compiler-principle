@@ -17,6 +17,9 @@ const files = {
   14: '14 Java JIT编译器（二）：Sea of Nodes为何如此强大？.md',
   15: '15 Java JIT编译器（三）：探究内联和逃逸分析的算法原理.md',
   16: '16 Java JIT编译器（四）：Graal的后端是如何工作的？.md',
+  17: '17 Python编译器（一）：如何用工具生成编译器？.md',
+  18: '18 Python编译器（二）：从AST到字节码.md',
+  19: '19 Python编译器（三）：运行时机制.md',
   20: '20 JavaScript编译器（一）：V8的解析和编译过程.md',
   21: '21 JavaScript编译器（二）：V8的解释器和优化编译器.md',
   22: '22 Julia编译器（一）：如何让动态语言性能很高？.md',
@@ -38,7 +41,7 @@ const index = args.indexOf('--chapter');
 const chapter = index >= 0 ? args[index + 1] : undefined;
 if (!chapter || !files[chapter]) {
   console.log(
-    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、20、21、22、23、25、26、32、33、34、35、36、37、38、39、40。默认优先使用缓存。',
+    '用法：npm run sources:fetch -- --chapter 02 [--refresh]\n一次只读取一个已选章节：02、03、04、05、06、07、08、12、14、15、16、17、18、19、20、21、22、23、25、26、32、33、34、35、36、37、38、39、40。默认优先使用缓存。',
   );
   process.exit(chapter ? 1 : 0);
 }

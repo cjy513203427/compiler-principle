@@ -76,6 +76,7 @@ const LABS = [
   'lazyeval',
   'sqlquery',
   'levels',
+  'pgen',
 ];
 const NAMES = {
   en: {

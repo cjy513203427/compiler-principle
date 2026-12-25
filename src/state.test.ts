@@ -61,6 +61,7 @@ import { objectsPresets } from './content/objects';
 import { lazyevalPresets } from './content/lazyeval';
 import { sqlqueryPresets } from './content/sqlquery';
 import { levelsPresets } from './content/levels';
+import { pgenPresets } from './content/pgen';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -648,4 +649,13 @@ it('opens the IR levels lab with its preset and a bounded program', () => {
   expect(readUrl('?lab=levels&code=' + 'a'.repeat(2001)).source).toBe(levelsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { levels: '一种 IR，从高到低' }, completed: ['levels'] }))
     .toEqual({ version: 1, notes: { levels: '一种 IR，从高到低' }, completed: ['levels'] });
+});
+it('opens the parser generator lab with its preset and a bounded program', () => {
+  expect(readUrl('?lab=pgen')).toMatchObject({ route: 'pgen', source: pgenPresets[0].code });
+  for (const preset of pgenPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'pgen', pgenPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'pgen', source: pgenPresets[2].code, step: 3 });
+  expect(readUrl('?lab=pgen&code=' + 'a'.repeat(2001)).source).toBe(pgenPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { pgen: '用工具生成语法分析器' }, completed: ['pgen'] }))
+    .toEqual({ version: 1, notes: { pgen: '用工具生成语法分析器' }, completed: ['pgen'] });
 });

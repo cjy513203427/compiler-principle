@@ -65,6 +65,7 @@ import { objectsLesson } from './objects';
 import { lazyevalLesson } from './lazyeval';
 import { sqlqueryLesson } from './sqlquery';
 import { levelsLesson } from './levels';
+import { pgenLesson } from './pgen';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -123,6 +124,11 @@ export const chapters = [
     number: '15',
     title: T('Java JIT编译器（三）：探究内联和逃逸分析的算法原理'),
     file: '15 Java JIT编译器（三）：探究内联和逃逸分析的算法原理.md',
+  },
+  {
+    number: '17',
+    title: T('Python编译器（一）：如何用工具生成编译器？'),
+    file: '17 Python编译器（一）：如何用工具生成编译器？.md',
   },
   {
     number: '20',
@@ -1128,6 +1134,7 @@ export const lessons: Lesson[] = [
   lazyevalLesson,
   sqlqueryLesson,
   levelsLesson,
+  pgenLesson,
 ];
 export const flowPresets = [
   {

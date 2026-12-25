@@ -132,6 +132,7 @@ async function labs() {
     lazyeval: (await import('../compiler/lazyeval')).analyzeLazyEval,
     sqlquery: (await import('../compiler/sqlquery')).analyzeSqlQuery,
     levels: (await import('../compiler/levels')).analyzeLevels,
+    pgen: (await import('../compiler/pgen')).analyzePgen,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -205,6 +206,7 @@ async function labs() {
     ['lazyeval', (await import('./lazyeval')).lazyevalPresets, own.lazyeval],
     ['sqlquery', (await import('./sqlquery')).sqlqueryPresets, own.sqlquery],
     ['levels', (await import('./levels')).levelsPresets, own.levels],
+    ['pgen', (await import('./pgen')).pgenPresets, own.pgen],
   ];
   return lists;
 }
@@ -276,6 +278,7 @@ const CONTENT = {
   lazyeval: () => import('./lazyeval'),
   sqlquery: () => import('./sqlquery'),
   levels: () => import('./levels'),
+  pgen: () => import('./pgen'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

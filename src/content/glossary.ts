@@ -557,4 +557,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'levels', step: 8, term: T('结构恢复'), english: 'Control-flow structuring', definition: T('从跳转里重新认出 if、循环和 &&、||。') },
   { lab: 'levels', step: 8, term: T('反编译器'), english: 'Decompiler', definition: T('把字节码或机器码变回高级语言的程序。结果意思相同，但不一定是原来的写法。') },
   { lab: 'levels', step: 9, term: T('阶段次序问题'), english: 'Phase-ordering problem', definition: T('几种优化谁先做、谁后做，结果会不同，没有一种次序对所有程序都最好。') },
+  { lab: 'pgen', step: 1, term: T('语法分析器生成器'), english: 'Parser generator', definition: T('读一份文法，写出能分析这种语言的程序或表的工具，例如 yacc、ANTLR 和 pgen。') },
+  { lab: 'pgen', step: 1, term: T('自举'), english: 'Self-hosting', definition: T('一种语言的编译器用这种语言自己来写。第一个版本要先用别的语言写，或用旧版本编译。') },
+  { lab: 'pgen', step: 2, term: T('越位规则'), english: 'Off-side rule', definition: T('用缩进的深浅表示代码块从哪里开始、到哪里结束，不写花括号。Python 就是这样。') },
+  { lab: 'pgen', step: 7, term: T('具体语法树'), english: 'Concrete syntax tree (CST)', definition: T('照原样记下推导过程的树：每用一次规则就有一个节点，括号和标点也都在。也叫解析树。') },
+  { lab: 'pgen', step: 8, term: T('抽象语法描述语言'), english: 'Abstract syntax description language (ASDL)', definition: T('专门描述抽象语法树有哪些节点、每个节点有哪些部分的小语言，数据结构可以由它生成。') },
 ];

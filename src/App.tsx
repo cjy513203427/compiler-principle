@@ -215,6 +215,7 @@ import { analyzeObjects } from './compiler/cppobjects';
 import { analyzeLazyEval } from './compiler/lazyeval';
 import { analyzeSqlQuery } from './compiler/sqlquery';
 import { analyzeLevels } from './compiler/levels';
+import { analyzePgen } from './compiler/pgen';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -282,6 +283,7 @@ import { OBJECTS_ABI, OBJECTS_GO, OBJECTS_ITABLE, objectsPresets } from './conte
 import { LAZYEVAL_DEMAND, LAZYEVAL_GC, LAZYEVAL_STG, lazyevalPresets } from './content/lazyeval';
 import { SQLQUERY_JIT, SQLQUERY_NEUMANN, SQLQUERY_SELINGER, SQLQUERY_WHERE, sqlqueryPresets } from './content/sqlquery';
 import { LEVELS_CHOW, LEVELS_MAPLE, LEVELS_MLIR, LEVELS_RAMSEY, levelsPresets } from './content/levels';
+import { PGEN_ASDL, PGEN_PEP339, PGEN_PEP617, pgenPresets } from './content/pgen';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -294,6 +296,7 @@ import { ObjectsView } from './components/ObjectsView';
 import { LazyEvalView } from './components/LazyEvalView';
 import { SqlQueryView } from './components/SqlQueryView';
 import { LevelsView } from './components/LevelsView';
+import { PgenView } from './components/PgenView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -418,13 +421,14 @@ const stageNames: Record<Stage, string> = {
   lazyeval: T('延迟求值'),
   sqlquery: T('编译一条 SQL 查询'),
   levels: T('一种 IR，从高到低'),
+  pgen: T('用工具生成语法分析器'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -630,6 +634,11 @@ const inputCopy = {
     title: T('一段 Java 程序'), format: 'class C { … }   static int f(int[] a) { … }   print(…);', custom: T('自定义程序'), file: 'Main.java',
     field: T('Java 程序'), run: T('逐级降低'), dirty: T('程序已修改。重新执行后更新右侧结果。'),
     presets: levelsPresets,
+  },
+  pgen: {
+    title: T('文法和程序'), format: 'add: mul (\'+\' mul)* … %% 2 + 3 %% add: fold', custom: T('自定义文法'), file: 'Grammar',
+    field: T('文法和程序'), run: T('生成并分析'), dirty: T('文法或程序已修改。重新执行后更新右侧结果。'),
+    presets: pgenPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -975,7 +984,11 @@ export default function App() {
     () => (inputKind === 'levels' ? analyzeLevels(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult;
+  const pgenResult = useMemo(
+    () => (inputKind === 'pgen' ? analyzePgen(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1040,6 +1053,7 @@ export default function App() {
     lazyeval: { source: lazyevalPresets[0].code, draft: lazyevalPresets[0].code },
     sqlquery: { source: sqlqueryPresets[0].code, draft: sqlqueryPresets[0].code },
     levels: { source: levelsPresets[0].code, draft: levelsPresets[0].code },
+    pgen: { source: pgenPresets[0].code, draft: pgenPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2092,6 +2106,12 @@ export default function App() {
                           <p>{T('写一个或几个 class，可以有 extends、abstract、final、字段、普通方法和 static 方法，程序从 static void main() 开始执行。类型有 int、boolean、类和它们的数组。语句有声明、赋值、if / else、while、do、for、break、continue、return 和 print(…);。')}</p>
                           <p>{T('&& 和 || 可以用在条件里，对象用 new C()，数组用 new int[5] 或 {1, 2, 3}。没有构造方法、重载、字符串、接口、异常处理和条件表达式。最多 10 个类，每个类 12 个成员，方法最多 4 个参数，一共 160 条语句。')}</p>
                         </details>
+                      ) : inputKind === 'pgen' ? (
+                        <details className="language-help">
+                          <summary>{T('文法和程序怎么写？')}</summary>
+                          <p>{T('先写文法，每行一条规则：名字: 右边。单引号里是关键字或运算符，NAME、NUMBER、STRING、NEWLINE、INDENT、DEDENT、ENDMARKER 是词法分析器给的种类，其余的是规则的名字。[ ] 里的可有可无，* + | 和括号同正则表达式。第一条规则是开始规则。# 开头为注释。')}</p>
+                          <p>{T('单独一行 %% 以后写程序，词法照 Python。文法里没有提到 NEWLINE、INDENT、DEDENT 或 ENDMARKER，它们就不交给分析程序。再写一行 %% 可以规定树怎么变，例如 add mul: fold；可以写 fold、chain、unary 和 inner。最多 100 条规则。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2155,7 +2175,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'levels' ? (
+                        {inputKind === 'pgen' ? (
+                          pgenResult?.ok && <PgenView key={source} analysis={pgenResult.analysis} step={currentStep} />
+                        ) : inputKind === 'levels' ? (
                           levelsResult?.ok && <LevelsView key={source} analysis={levelsResult.analysis} step={currentStep} />
                         ) : inputKind === 'sqlquery' ? (
                           sqlqueryResult?.ok && <SqlQueryView key={source} analysis={sqlqueryResult.analysis} step={currentStep} />
@@ -2964,6 +2986,10 @@ export default function App() {
                   <a href={LEVELS_CHOW} target="_blank" rel="noreferrer">Chow · The increasing significance of intermediate representations in compilers (2013) ↗</a>
                   <a href={LEVELS_MLIR} target="_blank" rel="noreferrer">Lattner et al. · MLIR (2020) ↗</a>
                   <a href={LEVELS_RAMSEY} target="_blank" rel="noreferrer">Ramsey · Beyond Relooper (2022) ↗</a>
+                  <p>{T('第 75 个实验于 2026-12-25 编写，来自第 17 讲。自动机、FIRST 集合和语法树与 Python 3.8.1 附带的 pgen2 对照过，动作记录与调试版的 python -d 对照过。三篇资料只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={PGEN_PEP617} target="_blank" rel="noreferrer">PEP 617 · New PEG parser for CPython ↗</a>
+                  <a href={PGEN_PEP339} target="_blank" rel="noreferrer">PEP 339 · Design of the CPython Compiler ↗</a>
+                  <a href={PGEN_ASDL} target="_blank" rel="noreferrer">Wang et al. · The Zephyr Abstract Syntax Description Language (1997) ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3233,6 +3259,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'pgen'
+                              ? T('规则变成自动机 / FIRST 集合 / DFA 的栈 / 两种树')
                               : item.id === 'levels'
                               ? T('四个层次 / 从字节码来 / 恢复结构 / 高层与低层优化')
                               : item.id === 'sqlquery'
@@ -3470,7 +3498,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3719,6 +3747,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'pgen' && (
+          <>
+            <small>{T('概念来源：2026-12-25 单页读取原书第 17 讲，这一页讲其中的：pgen 和它读的文法文件，规则怎样变成 NFA 和 DFA，LL(1) 分析时的 DFA 栈，具体语法树和抽象语法树，ASDL。自动机、FIRST 集合和树与 Python 3.8.1 的 pgen2 对照过。下面三篇资料这次没有打开原文，只看到检索摘要，列出供查阅。')}</small>
+            <a href={PGEN_PEP617} target="_blank" rel="noreferrer">PEP 617 · New PEG parser for CPython ↗</a>
+            <a href={PGEN_PEP339} target="_blank" rel="noreferrer">PEP 339 · Design of the CPython Compiler ↗</a>
+            <a href={PGEN_ASDL} target="_blank" rel="noreferrer">Wang et al. · The Zephyr Abstract Syntax Description Language (1997) ↗</a>
           </>
         )}
         {lesson.id === 'levels' && (

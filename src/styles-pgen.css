@@ -1,0 +1,56 @@
+/* Lab 75 reuses the cards of lab 25. */
+.pg-status { background: #e7eff9; border-color: #b9cde6; }
+.pg-status span { color: #2c4a73; }
+.pg-status.failed { background: #f9ebe8; border-color: #e2bdb5; }
+.pg-status.failed span { color: #8a3527; }
+.pg-view > .lcm-pick { margin: 12px 0 0; }
+.pg-view .loopopt-table td { white-space: normal; vertical-align: top; }
+.pg-view .loopopt-table th { white-space: normal; vertical-align: bottom; }
+.pg-view .loopopt-table tbody th { vertical-align: top; text-align: left; }
+.pg-view td:first-child code, .pg-view tbody th code { white-space: nowrap; }
+.pg-rules td:nth-child(2) { min-width: 9em; }
+.pg-rules td:nth-child(2) code { white-space: normal; overflow-wrap: anywhere; }
+.pg-rules td:nth-child(3) { min-width: 12em; }
+.pg-labels { display: flex; flex-wrap: wrap; gap: 3px 10px; min-width: 9em; }
+.pg-labels > span { white-space: nowrap; }
+.pg-view code.keyword { padding: 0 4px; border-radius: 3px; background: #f3e6c8; color: #6b4708; font-weight: 700; }
+.pg-view code.sign { padding: 0 4px; border-radius: 3px; background: #e7eff9; color: #22406b; }
+.pg-tokens tr.keyword td { background: #fdf7e8; }
+.pg-states tr.gone td { color: #6a6f78; background: #f2f3f5; }
+.pg-first tr.broken td { background: #fbeeea; }
+.pg-picture { overflow-x: auto; margin: 0 0 10px; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; }
+.pg-picture svg { display: block; margin: 0 auto; }
+.pg-picture path { fill: none; stroke: #6d82a0; stroke-width: 1.4; }
+.pg-picture path.tip { fill: #6d82a0; stroke: none; }
+.pg-picture text { fill: #22314a; font: 12px var(--mono); white-space: pre; }
+.pg-picture circle { fill: #fff; stroke: #3c5f92; stroke-width: 1.5; }
+.pg-picture circle.inner { fill: none; }
+.pg-picture g.state.now circle:first-child { fill: #ffe3a8; stroke: #9a6200; }
+.pg-picture g.now > path { stroke: #b06a00; stroke-width: 2.4; }
+.pg-picture g.now > path.tip { fill: #b06a00; stroke: none; }
+.pg-picture text.label { stroke: #f8fafd; stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
+.pg-picture g.now > text, .pg-picture text.label.now { font-weight: 700; }
+.pg-picture .tree line { stroke: #a9b6c8; stroke-width: 1.3; }
+.pg-picture .tree rect { fill: #e7eff9; stroke: #9db4d2; }
+.pg-picture .tree .token rect { fill: #fff; stroke: #8f9aab; }
+.pg-picture .tree .operator rect { fill: #e2f2ea; stroke: #7fb59b; }
+.pg-picture .tree .now rect { fill: #3c5f92; stroke: #27446f; }
+.pg-picture .tree .now text { fill: #fff; }
+.pg-picture .tree text.note { fill: #4c5d75; font-size: 11px; }
+.pg-tree-list { max-height: 420px; overflow: auto; margin: 0 0 10px; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; }
+.pg-tree-list ul { width: max-content; min-width: 100%; margin: 0; padding: 6px 0; list-style: none; }
+.pg-tree-list li { padding: 0 10px; font-size: 13px; line-height: 1.65; white-space: nowrap; }
+.pg-tree-list li.rule code { color: #2c4a73; font-weight: 700; }
+.pg-tree-list li.operator code { color: #1d6345; font-weight: 700; }
+.pg-tree-list li.now { background: #dbe7f6; }
+.pg-tree-list li small { margin-left: 10px; color: #4c5d75; font: 12px var(--mono); }
+.pg-strip { position: relative; display: flex; gap: 5px; margin: 0 0 8px; padding: 4px 2px 8px; overflow-x: auto; list-style: none; }
+.pg-strip li { flex: none; padding: 1px 8px; border: 1px solid #c9d5e4; border-radius: 5px; background: #fff; }
+.pg-strip li.done { background: #eceff3; color: #59616d; }
+.pg-strip li.now { border-color: #9a6200; background: #ffe3a8; }
+.pg-strip li.bad { border-color: #a5412f; background: #f9ddd6; }
+.pg-log { margin: 0; overflow-wrap: anywhere; }
+.pg-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 16px; align-items: start; }
+.pg-two > * { min-width: 0; }
+.pg-trace { max-height: 320px; overflow: auto; margin: 0; padding: 6px 10px; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; font-size: 13px; }
+.pg-trace code { white-space: pre-wrap; }
