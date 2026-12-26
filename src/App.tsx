@@ -223,6 +223,7 @@ import { analyzeSymtab } from './compiler/symtab';
 import { analyzeExceptions } from './compiler/exceptions';
 import { analyzeRewrite } from './compiler/rewrite';
 import { analyzeNullsafe } from './compiler/nullsafe';
+import { analyzeLinking } from './compiler/linking';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -298,6 +299,7 @@ import { SYMTAB_JLS, SYMTAB_OVERVIEW, SYMTAB_PROCESSOR, symtabPresets } from './
 import { EXCEPTIONS_ITANIUM, EXCEPTIONS_JLS, EXCEPTIONS_JVMS, exceptionsPresets } from './content/exceptions';
 import { REWRITE_CROCUS, REWRITE_RULES, REWRITE_SSA, rewritePresets } from './content/rewrite';
 import { NULLSAFE_DOCS, NULLSAFE_HOARE, NULLSAFE_SPEC, nullsafePresets } from './content/nullsafe';
+import { LINKING_LD, LINKING_LLD, LINKING_START, linkingPresets } from './content/linking';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -318,6 +320,7 @@ import { SymtabView } from './components/SymtabView';
 import { ExceptionsView } from './components/ExceptionsView';
 import { RewriteView } from './components/RewriteView';
 import { NullsafeView } from './components/NullsafeView';
+import { LinkingView } from './components/LinkingView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -450,13 +453,14 @@ const stageNames: Record<Stage, string> = {
   exceptions: T('异常：从检查到执行'),
   rewrite: T('用规则改写 SSA'),
   nullsafe: T('Null 安全：检查过的值换一个类型'),
+  linking: T('从汇编到进程：汇编、链接和启动'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -702,6 +706,11 @@ const inputCopy = {
     title: T('要检查 null 的程序'), format: 'class T(val a: String?) fun f(x: T?) { if (x != null) println(x.a?.length) } fun main() { … }', custom: T('自定义程序'), file: 'main.kt',
     field: T('要检查 null 的程序'), run: T('检查并执行'), dirty: T('程序已修改。重新检查并执行后更新右侧结果。'),
     presets: nullsafePresets,
+  },
+  linking: {
+    title: T('要链接的汇编文件'), format: '%% main.s … call print … %% libmini.a: print.s … %% run world', custom: T('自定义文件'), file: 'program.s',
+    field: T('要链接的汇编文件'), run: T('汇编、链接并执行'), dirty: T('文件已修改。重新汇编、链接并执行后更新右侧结果。'),
+    presets: linkingPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1079,7 +1088,11 @@ export default function App() {
     () => (inputKind === 'nullsafe' ? analyzeNullsafe(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult;
+  const linkingResult = useMemo(
+    () => (inputKind === 'linking' ? analyzeLinking(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1152,6 +1165,7 @@ export default function App() {
     exceptions: { source: exceptionsPresets[0].code, draft: exceptionsPresets[0].code },
     rewrite: { source: rewritePresets[0].code, draft: rewritePresets[0].code },
     nullsafe: { source: nullsafePresets[0].code, draft: nullsafePresets[0].code },
+    linking: { source: linkingPresets[0].code, draft: linkingPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2253,6 +2267,12 @@ export default function App() {
                           <p>{T('Kotlin 的一个小子集：类写成 class Teacher(val name: String?)，只有构造函数里的属性，可以是 val 或 var；函数写成 fun size(x: String?): Int { … }，从没有参数的 fun main() 开始执行。最多 2000 个字符。')}</p>
                           <p>{T('类型有 Int、Boolean、String 和自己写的类，后面加 ? 表示可以是 null。语句有 val、var、赋值、if、while、return；式子里可以用 ?.、?:、!!、==、!=、<、>、&&、||、!、加减乘除、if … else …，以及 println(…) 和 length。声明变量时要给初值。')}</p>
                         </details>
+                      ) : inputKind === 'linking' ? (
+                        <details className="language-help">
+                          <summary>{T('这里的文件怎么写？')}</summary>
+                          <p>{T('几个汇编文件写在一起，每个文件用一行 %% main.s 开头；%% libmini.a: print.s 表示它是库 libmini.a 里的一个文件，同一个库的文件要写在一起。文件的先后就是链接器命令行上的先后。最后一行 %% run one two 是运行时的参数，可以不写。最多 2000 个字符，8 个文件。')}</p>
+                          <p>{T('指令用 GNU 的写法，结果写在右边：mov $1, %eax。寄存器有 64 位、32 位和 8 位三种，例如 %rax、%eax、%al。可以用 mov、lea、add、sub、imul、idiv、cmp、test、and、or、xor、shl、shr、sar、push、pop、call、ret、jmp、je 一类的跳转，以及 syscall。数据用 .byte、.long、.quad、.ascii、.string、.zero 和 .align，段用 .text、.data、.bss 和 .section .rodata。# 后面是注释。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2316,7 +2336,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'nullsafe' ? (
+                        {inputKind === 'linking' ? (
+                          linkingResult?.ok && <LinkingView key={source} analysis={linkingResult.analysis} step={currentStep} />
+                        ) : inputKind === 'nullsafe' ? (
                           nullsafeResult?.ok && <NullsafeView key={source} analysis={nullsafeResult.analysis} step={currentStep} />
                         ) : inputKind === 'rewrite' ? (
                           rewriteResult?.ok && <RewriteView key={source} analysis={rewriteResult.analysis} step={currentStep} />
@@ -3173,6 +3195,10 @@ export default function App() {
                   <a href={NULLSAFE_DOCS} target="_blank" rel="noreferrer">Kotlin documentation · Null safety ↗</a>
                   <a href={NULLSAFE_SPEC} target="_blank" rel="noreferrer">Kotlin language specification · Type inference and smart casts ↗</a>
                   <a href={NULLSAFE_HOARE} target="_blank" rel="noreferrer">Tony Hoare · Null References: The Billion Dollar Mistake (QCon London 2009) ↗</a>
+                  <p>{T('第 83 个实验于 2026-12-26 编写，对应第 1 讲讲到的汇编、链接、加载，以及第 31 讲的 crt0.s 和三类库。机器码、布局、报错和执行结果用随机程序与 GNU as、GNU ld 和真的处理器对照过。三篇资料只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={LINKING_LD} target="_blank" rel="noreferrer">GNU ld manual · Command line options ↗</a>
+                  <a href={LINKING_LLD} target="_blank" rel="noreferrer">LLVM lld · Warn backrefs ↗</a>
+                  <a href={LINKING_START} target="_blank" rel="noreferrer">Ian Wienand · Computer Science from the Bottom Up, Starting a process ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3442,6 +3468,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'linking'
+                              ? T('机器码 / 重定位表和符号表 / 找齐名字的过程 / 每一段的地址 / 进程的内存、栈和寄存器 / 输出和退出码')
                               : item.id === 'nullsafe'
                               ? T('带可空标记的类型 / 每一步知道了什么 / 错误和警告 / 每一处要不要检查 / 执行结果')
                               : item.id === 'rewrite'
@@ -3695,7 +3723,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -3944,6 +3972,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'linking' && (
+          <>
+            <small>{T('概念来源：2026-12-26 单页读取原书第 1 讲和第 31 讲。书里给出 foo 的汇编代码和 crt0.s，并把库分成三类；汇编器、链接器和加载器怎样工作是本站补的，与 GNU as、GNU ld 2.42 和 x86-64 处理器对照过。下面三篇资料这次没有打开原文，只看到检索摘要，列出供查阅。')}</small>
+            <a href={LINKING_LD} target="_blank" rel="noreferrer">GNU ld manual · Command line options ↗</a>
+            <a href={LINKING_LLD} target="_blank" rel="noreferrer">LLVM lld · Warn backrefs ↗</a>
+            <a href={LINKING_START} target="_blank" rel="noreferrer">Ian Wienand · Computer Science from the Bottom Up, Starting a process ↗</a>
           </>
         )}
         {lesson.id === 'nullsafe' && (

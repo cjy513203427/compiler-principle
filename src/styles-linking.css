@@ -1,0 +1,29 @@
+/* Lab 83: bytes, tables of the linker and the memory of the process. */
+.lk-view .loopopt-table th { color: #42536a; }
+.lk-view .loopopt-table td, .lk-view .loopopt-table tbody th { padding-block: 4px; color: #1f2937; }
+.lk-view .loopopt-table code { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lk-view .lk-code code, .lk-view .lk-wide code, .lk-view .lk-files th code { white-space: nowrap; }
+.lk-view .lk-code td:last-child code { white-space: pre; }
+.lk-view .loopopt-table tbody th { background: transparent; }
+.lk-view .lk-code td { white-space: nowrap; }
+.lk-view .loopopt-table tr.lk-section th, .lk-view .loopopt-table tr.lk-section td { padding-top: 9px; border-bottom: 1px solid #a9bcd6; background: #f0f5fc; color: #23344f; font-weight: 700; text-align: left; }
+.lk-view .loopopt-table tr.now td, .lk-view .loopopt-table tr.now th { background: #dbe7f7; color: #17335c; }
+.lk-view .loopopt-table tr.later td, .lk-view .loopopt-table tr.later th { color: #5b6573; }
+.lk-view .loopopt-table tr.open td { background: #fdf0dc; color: #6b4305; }
+.lk-view tr.label td:last-child { font-weight: 700; }
+.lk-view .lk-code tr:not(.label) td:last-child { padding-left: 18px; }
+.lk-view mark.open { padding: 0 2px; border-radius: 3px; background: #fbd9a5; color: #5a3703; }
+.lk-view mark.filled { padding: 0 2px; border-radius: 3px; background: #bfe5d2; color: #0d3f2e; }
+.lk-view .lk-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; }
+.lk-view .lk-missing code { padding: 1px 8px; border: 1px solid #dfb574; border-radius: 5px; background: #fdf0dc; color: #6b4305; }
+.lk-registers { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; margin: 0; }
+.lk-registers > div { display: flex; min-width: 0; border: 1px solid #c9d5e4; border-radius: 5px; background: #f8fafd; font: 13px/1.6 var(--mono); }
+.lk-view .lk-registers + p { margin-top: 8px; }
+.lk-view .lk-wide td { min-width: 3.4em; }
+.lk-registers dt { flex: 0 0 3.4em; padding: 2px 6px; border-right: 1px solid #c9d5e4; color: #42536a; }
+.lk-registers dd { min-width: 0; margin: 0; padding: 2px 6px; color: #1f2937; overflow-wrap: anywhere; }
+.lk-registers > div.now { border-color: #8aaad6; background: #dbe7f7; }
+.lk-registers > div.now dd, .lk-registers > div.now dt { color: #17335c; }
+.lk-view .lk-output { margin: 0; padding: 8px 10px; border: 1px solid #d3dbe5; border-radius: 6px; background: #f8fafd; color: #1f2937; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.lk-view .lk-stack td:last-child { min-width: 150px; }
+@media (max-width: 520px) { .lk-view .loopopt-table td, .lk-view .loopopt-table th { padding-left: 6px; padding-right: 6px; } .lk-view .lk-code td, .lk-view .lk-code code { font-size: 12px; } }

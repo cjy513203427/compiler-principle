@@ -69,6 +69,7 @@ import { symtabPresets } from './content/symtab';
 import { exceptionsPresets } from './content/exceptions';
 import { rewritePresets } from './content/rewrite';
 import { nullsafePresets } from './content/nullsafe';
+import { linkingPresets } from './content/linking';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -728,4 +729,13 @@ it('opens the lab on null safety with flow-sensitive types with its preset and a
   expect(readUrl('?lab=nullsafe&code=' + 'a'.repeat(2001)).source).toBe(nullsafePresets[0].code);
   expect(validateNotebook({ version: 1, notes: { nullsafe: 'Null 安全：检查过的值换一个类型' }, completed: ['nullsafe'] }))
     .toEqual({ version: 1, notes: { nullsafe: 'Null 安全：检查过的值换一个类型' }, completed: ['nullsafe'] });
+});
+it('opens the lab on assembling, linking and starting a program with its preset and a bounded program', () => {
+  expect(readUrl('?lab=linking')).toMatchObject({ route: 'linking', source: linkingPresets[0].code });
+  for (const preset of linkingPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'linking', linkingPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'linking', source: linkingPresets[2].code, step: 3 });
+  expect(readUrl('?lab=linking&code=' + 'a'.repeat(2001)).source).toBe(linkingPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { linking: '从汇编到进程：汇编、链接和启动' }, completed: ['linking'] }))
+    .toEqual({ version: 1, notes: { linking: '从汇编到进程：汇编、链接和启动' }, completed: ['linking'] });
 });

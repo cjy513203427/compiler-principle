@@ -84,6 +84,7 @@ const LABS = [
   'exceptions',
   'rewrite',
   'nullsafe',
+  'linking',
 ];
 const NAMES = {
   en: {

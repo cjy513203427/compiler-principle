@@ -80,7 +80,8 @@ export type Stage =
   | 'symtab'
   | 'exceptions'
   | 'rewrite'
-  | 'nullsafe';
+  | 'nullsafe'
+  | 'linking';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

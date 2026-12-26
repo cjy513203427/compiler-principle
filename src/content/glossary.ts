@@ -592,4 +592,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'nullsafe', step: 2, term: T('可空类型'), english: 'Nullable type', definition: T('取值里包括 null 的类型。Kotlin 写成类型名加问号，例如 String?；不加问号的类型不能是 null。') },
   { lab: 'nullsafe', step: 3, term: T('安全调用'), english: 'Safe call', definition: T('写成 ?. 的取值或赋值：左边是 null，就跳过后面的部分，整个式子的结果是 null。') },
   { lab: 'nullsafe', step: 4, term: T('智能转换'), english: 'Smart cast', definition: T('程序查过一个值以后，编译器在能确定的范围里把它当作更窄的类型，不用写转换。') },
+  { lab: 'linking', step: 1, term: T('目标文件'), english: 'Object file', definition: T('一个源文件单独编译、汇编以后的结果：里面是机器码和数据，用到别的文件的地方还空着。') },
+  { lab: 'linking', step: 1, term: T('链接器'), english: 'Linker', definition: T('把很多目标文件连成一个可执行文件的程序：找齐名字，定下地址，再把空着的地方填上。') },
+  { lab: 'linking', step: 3, term: T('重定位'), english: 'Relocation', definition: T('目标文件里的一条记录：哪个位置、按什么办法、用哪个名字的地址填上。链接器定下地址以后照着填。') },
+  { lab: 'linking', step: 4, term: T('静态库'), english: 'Static library', definition: T('把很多目标文件收在一起的一个文件，链接时只取出用得到的那几个。') },
+  { lab: 'linking', step: 7, term: T('加载器'), english: 'Loader', definition: T('操作系统里启动程序的部分：把可执行文件的各段放进内存，准备好栈和参数，再跳到入口。') },
+  { lab: 'linking', step: 8, term: T('系统调用'), english: 'System call', definition: T('程序用一条特殊的指令请操作系统做事，例如写文件、结束进程。') },
 ];

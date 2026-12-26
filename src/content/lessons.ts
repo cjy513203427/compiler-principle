@@ -73,6 +73,7 @@ import { symtabLesson } from './symtab';
 import { exceptionsLesson } from './exceptions';
 import { rewriteLesson } from './rewrite';
 import { nullsafeLesson } from './nullsafe';
+import { linkingLesson } from './linking';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -201,6 +202,11 @@ export const chapters = [
     number: '28',
     title: T('前端总结：语言设计也有人机工程学'),
     file: '28 前端总结：语言设计也有人机工程学.md',
+  },
+  {
+    number: '31',
+    title: T('运行时（一）：从0到语言级的虚拟化'),
+    file: '31 运行时（一）：从0到语言级的虚拟化.md',
   },
   {
     number: '32',
@@ -1178,6 +1184,7 @@ export const lessons: Lesson[] = [
   exceptionsLesson,
   rewriteLesson,
   nullsafeLesson,
+  linkingLesson,
 ];
 export const flowPresets = [
   {

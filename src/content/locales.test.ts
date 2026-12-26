@@ -141,6 +141,7 @@ async function labs() {
     exceptions: (await import('../compiler/exceptions')).analyzeExceptions,
     rewrite: (await import('../compiler/rewrite')).analyzeRewrite,
     nullsafe: (await import('../compiler/nullsafe')).analyzeNullsafe,
+    linking: (await import('../compiler/linking')).analyzeLinking,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -222,6 +223,7 @@ async function labs() {
     ['exceptions', (await import('./exceptions')).exceptionsPresets, own.exceptions],
     ['rewrite', (await import('./rewrite')).rewritePresets, own.rewrite],
     ['nullsafe', (await import('./nullsafe')).nullsafePresets, own.nullsafe],
+    ['linking', (await import('./linking')).linkingPresets, own.linking],
   ];
   return lists;
 }
@@ -301,6 +303,7 @@ const CONTENT = {
   exceptions: () => import('./exceptions'),
   rewrite: () => import('./rewrite'),
   nullsafe: () => import('./nullsafe'),
+  linking: () => import('./linking'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
