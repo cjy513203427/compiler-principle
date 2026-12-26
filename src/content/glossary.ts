@@ -611,4 +611,9 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'gosched', step: 4, term: T('工作窃取'), english: 'Work stealing', definition: T('自己的队列空了，就去别的处理器的队列里拿走一半，不让任何一个闲着。') },
   { lab: 'gosched', step: 5, term: T('网络轮询器'), english: 'Network poller', definition: T('替所有等网络的 goroutine 向操作系统登记，哪一个的数据到了，就把它放回队列。') },
   { lab: 'gosched', step: 7, term: T('时间片'), english: 'Time slice', definition: T('一次最多连续运行多久；用完了还没有停下来，就被叫停，换别的先运行。') },
+  { lab: 'ownership', step: 1, term: T('所有权'), english: 'Ownership', definition: T('每个值只归一个变量或字段所有；主人离开作用域，值就被丢弃。') },
+  { lab: 'ownership', step: 2, term: T('移动语义'), english: 'Move semantics', definition: T('把值交给别人以后，旧变量当作没有值，不能再读，也不再负责丢弃。') },
+  { lab: 'ownership', step: 4, term: T('丢弃标志'), english: 'Drop flag', definition: T('编译器加的布尔变量，记住一个变量在运行时还有没有值，离开作用域时据此决定要不要丢弃。') },
+  { lab: 'ownership', step: 8, term: T('仿射类型'), english: 'Affine type', definition: T('值最多用一次、不用也可以的类型；Rust 里不能 Copy 的类型都是这样。') },
+  { lab: 'ownership', step: 8, term: T('线性类型'), english: 'Linear type', definition: T('值必须正好用一次的类型，不能悄悄丢弃；Rattle 的 struct 默认如此。') },
 ];

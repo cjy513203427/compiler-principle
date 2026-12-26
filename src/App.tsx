@@ -228,6 +228,7 @@ import { analyzeLookahead } from './compiler/lookahead';
 import { analyzeLineends } from './compiler/lineends';
 import { analyzeTiles } from './compiler/tiles';
 import { analyzeGo } from './compiler/gosched';
+import { analyzeOwnership } from './compiler/ownership';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -308,6 +309,7 @@ import { LOOKAHEAD_JLS, LOOKAHEAD_LLSTAR, LOOKAHEAD_MAIL, lookaheadPresets } fro
 import { LINEENDS_ECMA, LINEENDS_GO, LINEENDS_KOTLIN, lineendsPresets } from './content/lineends';
 import { TILES_DAG, TILES_IBURG, TILES_PPCI, tilesPresets } from './content/tiles';
 import { GOSCHED_DESIGN, GOSCHED_PREEMPT, GOSCHED_STACKS, goschedPresets } from './content/gosched';
+import { OWNERSHIP_ELABORATION, OWNERSHIP_RATTLE, OWNERSHIP_RFC, ownershipPresets } from './content/ownership';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -333,6 +335,7 @@ import { LookaheadView } from './components/LookaheadView';
 import { LineendsView } from './components/LineendsView';
 import { TilesView } from './components/TilesView';
 import { GoschedView } from './components/GoschedView';
+import { OwnershipView } from './components/OwnershipView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -470,13 +473,14 @@ const stageNames: Record<Stage, string> = {
   lineends: T('行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则'),
   tiles: T('自己写一张指令表：贪婪地选，还是算清楚再选'),
   gosched: T('goroutine 怎样排队：通道、调度器和线程'),
+  ownership: T('谁来丢弃：Rust 和 Rattle 的所有权'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends' | 'tiles' | 'gosched';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends' | 'tiles' | 'gosched' | 'ownership';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' || route === 'tiles' || route === 'gosched' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' || route === 'tiles' || route === 'gosched' || route === 'ownership' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -747,6 +751,11 @@ const inputCopy = {
     title: T('一小段 Go 程序'), format: '// GOMAXPROCS=2 slice=10 ⏎ func main() { c := make(chan int); go f(c); println(<-c) }', custom: T('自定义 Go 程序'), file: 'program.go',
     field: T('要运行的 Go 程序'), run: T('运行程序'), dirty: T('程序已修改。重新运行后更新右侧结果。'),
     presets: goschedPresets,
+  },
+  ownership: {
+    title: T('一小段 Rust 程序'), format: '// ask = 1 0 ⏎ struct File(&\'static str); ⏎ fn main() { let f = File("a"); if ask() { drop(f); } }', custom: T('自定义 Rust 程序'), file: 'program.rs',
+    field: T('要检查的 Rust 程序'), run: T('检查并运行'), dirty: T('程序已修改。重新运行后更新右侧结果。'),
+    presets: ownershipPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1144,7 +1153,11 @@ export default function App() {
     () => (inputKind === 'gosched' ? analyzeGo(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult || tilesResult || goschedResult;
+  const ownershipResult = useMemo(
+    () => (inputKind === 'ownership' ? analyzeOwnership(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult || tilesResult || goschedResult || ownershipResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1222,6 +1235,7 @@ export default function App() {
     lineends: { source: lineendsPresets[0].code, draft: lineendsPresets[0].code },
     tiles: { source: tilesPresets[0].code, draft: tilesPresets[0].code },
     gosched: { source: goschedPresets[0].code, draft: goschedPresets[0].code },
+    ownership: { source: ownershipPresets[0].code, draft: ownershipPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2354,6 +2368,13 @@ export default function App() {
                           <p>{T('语句可以写：:=、=、+=、-=、*=、++、--、if、for（三种写法）、for x := range 通道、go f(x)、c <- x、x := <-c、x, ok := <-c、close(c)、println、return、break 和 continue；通道用 make(chan int) 或 make(chan int, 3) 创建。')}</p>
                           <p>{T('work(3) 计算 3 个时刻，fetch(6) 等网络 6 个时刻，syscall(6) 让线程停 6 个时刻，Gosched() 让别人先走。别的语句都不花时间。没有用到的变量会被拒绝，和 Go 一样。最多 2000 个字符。')}</p>
                         </details>
+                      ) : inputKind === 'ownership' ? (
+                        <details className="language-help">
+                          <summary>{T('这里能写哪些 Rust？')}</summary>
+                          <p>{T('第一行可以写 // ask = 1 0 1：程序每次调用 ask() 就照次序拿一个回答，拿完以后都是 false。程序由 struct、impl Drop for 类型 和函数组成，要有一个 main。类型有 i32、bool、&\'static str 和自己声明的 struct；参数还可以是 &类型。')}</p>
+                          <p>{T('语句可以写：let、let mut、let x;（以后再给值）、用模式拆开的 let Pair { a, b: _ } = p;、赋值、if、while、loop、break、continue、return 和 println!。if 可以当值用，写在 let、等号右边、return 后面或者一块代码的末尾。drop(x) 当场丢弃。没有方法、泛型、枚举和闭包。')}</p>
+                          <p>{T('#[derive(Drop)] 是 Rattle 的写法，表示这个 struct 可以自动丢弃；Rust 的 struct 本来就这样，不用写。最多 2000 个字符。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2417,7 +2438,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'gosched' ? (
+                        {inputKind === 'ownership' ? (
+                          ownershipResult?.ok && <OwnershipView key={source} analysis={ownershipResult.analysis} step={currentStep} />
+                        ) : inputKind === 'gosched' ? (
                           goschedResult?.ok && <GoschedView key={source} analysis={goschedResult.analysis} step={currentStep} />
                         ) : inputKind === 'tiles' ? (
                           tilesResult?.ok && <TilesView key={source} analysis={tilesResult.analysis} step={currentStep} />
@@ -2999,7 +3022,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('原书 40 讲都读过了，能动手做的机制做成了实验；第 27 讲是导读，没有对应的实验。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、运算符优先级解析、手写解析器的预读、行尾的分号、解析器生成器、快速扫描与懒解析、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、子类型与型变、泛型的几种编译办法、空值安全、语法糖、宏、多遍建立的符号表、受检异常与异常表、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、节点之海、改写规则、按参数类型特化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、可以改的指令表、逐层降低的 IR、汇编与链接、栈机与寄存器机。运行时：调用栈、活动记录、对象布局与多重继承、隐藏类与内联缓存、多重分派、分层编译与栈上替换、协程与 goroutine 的调度、线程与内存模型、Actor、惰性求值、Python 的对象协议、SQL 查询的执行、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有做成实验：反射、元类和改写字节码只写在笔记里；各真实编译器（javac、Graal、V8、Go 等）怎样构建、调试和组织代码也没有讲。')}
+                    {T('原书 40 讲都读过了，能动手做的机制做成了实验；第 27 讲是导读，没有对应的实验。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、运算符优先级解析、手写解析器的预读、行尾的分号、解析器生成器、快速扫描与懒解析、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、子类型与型变、泛型的几种编译办法、空值安全、语法糖、宏、多遍建立的符号表、受检异常与异常表、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、节点之海、改写规则、按参数类型特化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、可以改的指令表、逐层降低的 IR、汇编与链接、栈机与寄存器机。运行时：调用栈、活动记录、对象布局与多重继承、隐藏类与内联缓存、多重分派、分层编译与栈上替换、协程与 goroutine 的调度、线程与内存模型、Actor、惰性求值、Python 的对象协议、SQL 查询的执行、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。原书以外：Rust 的移动与丢弃，Rattle 的线性类型。还没有做成实验：反射、元类和改写字节码只写在笔记里；各真实编译器（javac、Graal、V8、Go 等）怎样构建、调试和组织代码也没有讲。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -3304,6 +3327,10 @@ export default function App() {
                   <a href={GOSCHED_DESIGN} target="_blank" rel="noreferrer">Dmitry Vyukov · Scalable Go Scheduler Design Doc (2012) ↗</a>
                   <a href={GOSCHED_PREEMPT} target="_blank" rel="noreferrer">Austin Clements · Proposal: Non-cooperative goroutine preemption ↗</a>
                   <a href={GOSCHED_STACKS} target="_blank" rel="noreferrer">Daniel Morsing · How Stacks are Handled in Go ↗</a>
+                  <p>{T('第 88 个实验于 2026-12-26 编写，主题不在原书里，接着第 32 讲往下讲。跟踪移动、决定丢弃的规则照 rustc 1.97 写成，用 8710 个随机程序和它对照过；线性类型的规则来自 Rattle 仓库里的手册和 compiler/elaborate 的源码与测试。程序和图形由本站编写，没有复制别人的代码。')}</p>
+                  <a href={OWNERSHIP_RATTLE} target="_blank" rel="noreferrer">Rattle · Guide (Anthropic, 2026) ↗</a>
+                  <a href={OWNERSHIP_ELABORATION} target="_blank" rel="noreferrer">Rust Compiler Development Guide · Drop elaboration ↗</a>
+                  <a href={OWNERSHIP_RFC} target="_blank" rel="noreferrer">Rust RFC 320 · Non-zeroing dynamic drops ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3573,6 +3600,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'ownership'
+                              ? T('每一行后面补上的 drop / 每个变量是有值、移走了还是说不准 / 哪些丢弃要看标志 / Rust 和 Rattle 各接受不接受')
                               : item.id === 'gosched'
                               ? T('每个 P 正在运行谁、队列里有谁 / 通道的缓冲和等待名单 / 每个 goroutine 的时间图 / 三种办法的时间和线程数')
                               : item.id === 'tiles'
@@ -3836,7 +3865,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends' || lesson.id === 'tiles' || lesson.id === 'gosched'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends' || lesson.id === 'tiles' || lesson.id === 'gosched' || lesson.id === 'ownership'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -4085,6 +4114,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'ownership' && (
+          <>
+            <small>{T('概念来源：原书第 32 讲讲了释放内存的几种办法，没有讲所有权；Rust 的部分照 rustc 1.97 的行为写，并和它对照过。Rattle 的部分来自 Anthropic 公开的仓库（2026-12-17 的版本）里的手册、编译器源码和测试，它的编译器没有在这里运行过。后两份资料这次只看到检索摘要。')}</small>
+            <a href={OWNERSHIP_RATTLE} target="_blank" rel="noreferrer">Rattle · Guide (Anthropic, 2026) ↗</a>
+            <a href={OWNERSHIP_ELABORATION} target="_blank" rel="noreferrer">Rust Compiler Development Guide · Drop elaboration ↗</a>
+            <a href={OWNERSHIP_RFC} target="_blank" rel="noreferrer">Rust RFC 320 · Non-zeroing dynamic drops ↗</a>
           </>
         )}
         {lesson.id === 'gosched' && (

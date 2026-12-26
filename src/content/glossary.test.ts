@@ -56,6 +56,7 @@ import { analyzeLookahead } from '../compiler/lookahead';
 import { analyzeLineends } from '../compiler/lineends';
 import { analyzeTiles } from '../compiler/tiles';
 import { analyzeGo } from '../compiler/gosched';
+import { analyzeOwnership } from '../compiler/ownership';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -118,6 +119,7 @@ import { lookaheadPresets } from './lookahead';
 import { lineendsPresets } from './lineends';
 import { tilesPresets } from './tiles';
 import { goschedPresets } from './gosched';
+import { ownershipPresets } from './ownership';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -236,6 +238,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['lineends', lineendsPresets, analyzeLineends],
   ['tiles', tilesPresets, analyzeTiles],
   ['gosched', goschedPresets, analyzeGo],
+  ['ownership', ownershipPresets, analyzeOwnership],
 ];
 
 /**
@@ -358,6 +361,7 @@ const panelFiles: Record<string, string> = {
   'LineendsView.tsx': 'lineends',
   'TilesView.tsx': 'tiles',
   'GoschedView.tsx': 'gosched',
+  'OwnershipView.tsx': 'ownership',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

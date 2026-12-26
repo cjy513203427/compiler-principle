@@ -37,6 +37,12 @@ export const learningRoutes: LearningRoute[] = [
     ),
     stages: ['cse', 'loopopt', 'ivelim', 'reassoc', 'flowopt', 'pre', 'lcm', 'regalloc', 'schedule', 'vectorize', 'slp', 'bounds', 'alias', 'memssa', 'seanodes', 'codegen', 'burs', 'tiles', 'rewrite', 'tailcall', 'linking', 'gc', 'escape', 'refcount', 'gengc', 'safepoint', 'concurrent', 'locks', 'memmodel', 'actors', 'gosched', 'speculate', 'tiered', 'devirt', 'objects', 'pyobject', 'shapes', 'ignition', 'dispatch', 'specialize', 'sqlquery', 'levels'],
   },
+  {
+    id: 'guarantees',
+    title: T('Rust 与 Rattle：编译时作保证'),
+    description: T('原书以外的一条线：Rust 和 Rattle 把越来越多的检查放进编译器。先跟踪每个值归谁、在哪里丢弃，再看一个值必须用掉的语言怎样检查。'),
+    stages: ['ownership'],
+  },
 ];
 
 // Suggestions are navigation aids, not gates. New labs must declare their connections here.
@@ -113,6 +119,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   lineends: { before: ['lex', 'parse', 'lookahead'], after: ['recovery', 'nullsafe', 'lazy'] },
   tiles: { before: ['codegen', 'burs'], after: ['rewrite', 'regalloc', 'schedule'] },
   gosched: { before: ['coroutine', 'memmodel', 'actors'], after: ['locks', 'safepoint', 'activation'] },
+  ownership: { before: ['dataflow', 'gc', 'refcount'], after: ['exceptions', 'nullsafe', 'locks'] },
   seanodes: { before: ['pdg', 'lcm', 'memssa'], after: ['schedule', 'escape', 'speculate'] },
   memmodel: { before: ['locks', 'schedule', 'loopopt'], after: ['actors', 'concurrent', 'coroutine'] },
   actors: { before: ['memmodel', 'tailcall', 'gengc'], after: ['coroutine', 'safepoint', 'closure'] },

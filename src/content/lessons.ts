@@ -78,6 +78,7 @@ import { lookaheadLesson } from './lookahead';
 import { lineendsLesson } from './lineends';
 import { tilesLesson } from './tiles';
 import { goschedLesson } from './gosched';
+import { ownershipLesson } from './ownership';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1203,6 +1204,7 @@ export const lessons: Lesson[] = [
   lineendsLesson,
   tilesLesson,
   goschedLesson,
+  ownershipLesson,
 ];
 export const flowPresets = [
   {

@@ -89,6 +89,7 @@ const LABS = [
   'lineends',
   'tiles',
   'gosched',
+  'ownership',
 ];
 const NAMES = {
   en: {

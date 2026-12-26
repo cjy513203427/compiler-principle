@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  ownership: ['Scope', 'Basic block', 'Dataflow analysis', 'Fixed point', 'Forward analysis', 'Garbage collection (GC)', 'Reference counting', 'Middle-level IR (MIR)'],
   gosched: ['Asynchronous preemption', 'Coroutine', 'Stackful coroutine', 'Async function', 'Run queue', 'Cooperative scheduling', 'Preemptive scheduling', 'System call'],
   tiles: ['Operand', 'Register', 'Maximal munch', 'Directed acyclic graph (DAG)', 'Tree covering', 'Dynamic programming', 'Bottom-up rewrite system (BURS)'],
   lineends: ['Lexical analysis', 'Token', 'Identifier', 'Finite automaton', 'Expression', 'Statement', 'Bytecode'],
