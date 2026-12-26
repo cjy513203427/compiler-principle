@@ -79,6 +79,7 @@ import { rewritePresets } from './content/rewrite';
 import { nullsafePresets } from './content/nullsafe';
 import { linkingPresets } from './content/linking';
 import { lookaheadPresets } from './content/lookahead';
+import { lineendsPresets } from './content/lineends';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -211,6 +212,8 @@ export function readUrl(search: string) {
         ? linkingPresets[0].code
         : route === 'lookahead'
         ? lookaheadPresets[0].code
+        : route === 'lineends'
+        ? lineendsPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

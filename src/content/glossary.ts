@@ -601,4 +601,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lookahead', step: 4, term: 'LL(k)', english: 'LL(k)', definition: T('从左往右读、总是先展开最左边、最多往后看 k 个 Token 来选择规则的分析方法。k 等于 1 时就是 LL(1)。') },
   { lab: 'lookahead', step: 6, term: T('方法引用'), english: 'Method reference', definition: T('写成 String::length 的值：直接拿一个已有的方法当函数用。') },
   { lab: 'lookahead', step: 8, term: T('上下文关键字'), english: 'Contextual keyword', definition: T('只在特定位置才有特殊含义的单词，在别处仍然可以当名字，例如 Java 的 yield 和 var。') },
+  { lab: 'lineends', step: 1, term: T('分号推断'), english: 'Semicolon inference', definition: T('允许不写分号，由编译器根据换行判断语句到哪里结束。') },
+  { lab: 'lineends', step: 6, term: T('自动补分号'), english: 'Automatic semicolon insertion (ASI)', definition: T('JavaScript 的规则：下一个 Token 接不上，而它前面有换行，或者它是右大括号，就在它前面补一个分号。') },
+  { lab: 'lineends', step: 7, term: T('受限产生式'), english: 'Restricted production', definition: T('规则里写明某个位置不许换行，例如 return 和它的值之间。') },
 ];

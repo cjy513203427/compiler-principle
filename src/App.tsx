@@ -225,6 +225,7 @@ import { analyzeRewrite } from './compiler/rewrite';
 import { analyzeNullsafe } from './compiler/nullsafe';
 import { analyzeLinking } from './compiler/linking';
 import { analyzeLookahead } from './compiler/lookahead';
+import { analyzeLineends } from './compiler/lineends';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -302,6 +303,7 @@ import { REWRITE_CROCUS, REWRITE_RULES, REWRITE_SSA, rewritePresets } from './co
 import { NULLSAFE_DOCS, NULLSAFE_HOARE, NULLSAFE_SPEC, nullsafePresets } from './content/nullsafe';
 import { LINKING_LD, LINKING_LLD, LINKING_START, linkingPresets } from './content/linking';
 import { LOOKAHEAD_JLS, LOOKAHEAD_LLSTAR, LOOKAHEAD_MAIL, lookaheadPresets } from './content/lookahead';
+import { LINEENDS_ECMA, LINEENDS_GO, LINEENDS_KOTLIN, lineendsPresets } from './content/lineends';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -324,6 +326,7 @@ import { RewriteView } from './components/RewriteView';
 import { NullsafeView } from './components/NullsafeView';
 import { LinkingView } from './components/LinkingView';
 import { LookaheadView } from './components/LookaheadView';
+import { LineendsView } from './components/LineendsView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -458,13 +461,14 @@ const stageNames: Record<Stage, string> = {
   nullsafe: T('Null 安全：检查过的值换一个类型'),
   linking: T('从汇编到进程：汇编、链接和启动'),
   lookahead: T('往后看几个 Token：手写的语法分析器怎样选路'),
+  lineends: T('行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -720,6 +724,11 @@ const inputCopy = {
     title: T('要分析的 Java 语句'), format: 'a = (x) + 1; b = (x) y; c = (x) -> y; Map<String, List<A>> m; yield x;', custom: T('自定义语句'), file: 'Statements.java',
     field: T('要分析的 Java 语句'), run: T('分析语句'), dirty: T('语句已修改。重新分析后更新右侧结果。'),
     presets: lookaheadPresets,
+  },
+  lineends: {
+    title: T('要读的语句'), format: 'total = price ⏎ - discount ⏎ if (ready) { start() }', custom: T('自定义语句'), file: 'statements.txt',
+    field: T('要读的语句'), run: T('读语句'), dirty: T('语句已修改。重新读取后更新右侧结果。'),
+    presets: lineendsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1105,7 +1114,11 @@ export default function App() {
     () => (inputKind === 'lookahead' ? analyzeLookahead(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult;
+  const lineendsResult = useMemo(
+    () => (inputKind === 'lineends' ? analyzeLineends(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1180,6 +1193,7 @@ export default function App() {
     nullsafe: { source: nullsafePresets[0].code, draft: nullsafePresets[0].code },
     linking: { source: linkingPresets[0].code, draft: linkingPresets[0].code },
     lookahead: { source: lookaheadPresets[0].code, draft: lookaheadPresets[0].code },
+    lineends: { source: lineendsPresets[0].code, draft: lineendsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2293,6 +2307,12 @@ export default function App() {
                           <p>{T('直接写 Java 语句，不用写类和方法。可以用：变量声明、赋值、调用、if、while、两种 for、return、break、continue、标签、yield 和大括号；最多 2000 个字符，400 个 Token。')}</p>
                           <p>{T('表达式里可以用：四则、比较、移位、位运算、&&、||、? :、instanceof、++ 和 --、数组下标、new、强制转换、lambda、方法引用，以及带类型参数和问号的泛型类型。变量不用先声明。')}</p>
                         </details>
+                      ) : inputKind === 'lineends' ? (
+                        <details className="language-help">
+                          <summary>{T('这里能写哪些语句？')}</summary>
+                          <p>{T('写三种语言都有的语句：赋值（包括 +=、-= 这几种）、调用、取成员、取下标、++、--、if 和 else、return；最多 2000 个字符，300 个 Token。if 的条件要加圆括号，大括号只能写在 if 的条件和 else 后面。')}</p>
+                          <p>{T('表达式里可以用：+、-、*、/、%、==、!=、<=、>=、&&、||、!、圆括号、整数和小数、双引号的字符串、true 和 false；JavaScript 还认得方括号的列表和逗号。名字可以用中文和希腊字母。注释写成 // 或 /* */。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2356,7 +2376,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'lookahead' ? (
+                        {inputKind === 'lineends' ? (
+                          lineendsResult?.ok && <LineendsView key={source} analysis={lineendsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'lookahead' ? (
                           lookaheadResult?.ok && <LookaheadView key={source} analysis={lookaheadResult.analysis} step={currentStep} />
                         ) : inputKind === 'linking' ? (
                           linkingResult?.ok && <LinkingView key={source} analysis={linkingResult.analysis} step={currentStep} />
@@ -3225,6 +3247,10 @@ export default function App() {
                   <a href={LOOKAHEAD_LLSTAR} target="_blank" rel="noreferrer">Terence Parr, Kathleen Fisher · LL(*): The Foundation of the ANTLR Parser Generator (PLDI 2011) ↗</a>
                   <a href={LOOKAHEAD_JLS} target="_blank" rel="noreferrer">Java Language Specification SE 21 · Chapter 3, contextual keywords ↗</a>
                   <a href={LOOKAHEAD_MAIL} target="_blank" rel="noreferrer">OpenJDK lambda-dev, 2013 · Cast vs Boolean Expression ↗</a>
+                  <p>{T('第 85 个实验于 2026-12-26 编写，从第 28 讲的“分号推断”讲起，这一讲的嵌套注释、Unicode 标识符、多行字符串、单例对象、数据类和“一切都是对象”写在笔记里。规则用随机程序与 go/parser、Kotlin 编译器和 acorn 对照过。三份规范只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={LINEENDS_GO} target="_blank" rel="noreferrer">The Go Programming Language Specification · Semicolons ↗</a>
+                  <a href={LINEENDS_ECMA} target="_blank" rel="noreferrer">ECMAScript Language Specification · Automatic Semicolon Insertion ↗</a>
+                  <a href={LINEENDS_KOTLIN} target="_blank" rel="noreferrer">Kotlin language specification · Syntax and grammar ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3494,6 +3520,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'lineends'
+                              ? T('每处换行的决定和理由 / 三种语言各自读出的语句 / 没有用到的值 / 三种规则对照')
                               : item.id === 'lookahead'
                               ? T('Token / 每个决定看过的 Token / 逐个排除的读法 / 语法树 / 往后看的次数和距离')
                               : item.id === 'linking'
@@ -3751,7 +3779,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -4000,6 +4028,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'lineends' && (
+          <>
+            <small>{T('概念来源：2026-12-26 单页读取原书第 28 讲。书里只说 Kotlin 这样的语言可以省略分号，三种语言各自的规则是本站补的，照 Go 1.24、Kotlin 2.5 和 JavaScript 的真实分析器写成，并和它们对照过。下面三份规范这次没有打开原文，只看到检索摘要，列出供查阅。')}</small>
+            <a href={LINEENDS_GO} target="_blank" rel="noreferrer">The Go Programming Language Specification · Semicolons ↗</a>
+            <a href={LINEENDS_ECMA} target="_blank" rel="noreferrer">ECMAScript Language Specification · Automatic Semicolon Insertion ↗</a>
+            <a href={LINEENDS_KOTLIN} target="_blank" rel="noreferrer">Kotlin language specification · Syntax and grammar ↗</a>
           </>
         )}
         {lesson.id === 'lookahead' && (

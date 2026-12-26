@@ -86,6 +86,7 @@ const LABS = [
   'nullsafe',
   'linking',
   'lookahead',
+  'lineends',
 ];
 const NAMES = {
   en: {

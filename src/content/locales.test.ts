@@ -143,6 +143,7 @@ async function labs() {
     nullsafe: (await import('../compiler/nullsafe')).analyzeNullsafe,
     linking: (await import('../compiler/linking')).analyzeLinking,
     lookahead: (await import('../compiler/lookahead')).analyzeLookahead,
+    lineends: (await import('../compiler/lineends')).analyzeLineends,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -226,6 +227,7 @@ async function labs() {
     ['nullsafe', (await import('./nullsafe')).nullsafePresets, own.nullsafe],
     ['linking', (await import('./linking')).linkingPresets, own.linking],
     ['lookahead', (await import('./lookahead')).lookaheadPresets, own.lookahead],
+    ['lineends', (await import('./lineends')).lineendsPresets, own.lineends],
   ];
   return lists;
 }
@@ -307,6 +309,7 @@ const CONTENT = {
   nullsafe: () => import('./nullsafe'),
   linking: () => import('./linking'),
   lookahead: () => import('./lookahead'),
+  lineends: () => import('./lineends'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

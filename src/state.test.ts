@@ -71,6 +71,7 @@ import { rewritePresets } from './content/rewrite';
 import { nullsafePresets } from './content/nullsafe';
 import { linkingPresets } from './content/linking';
 import { lookaheadPresets } from './content/lookahead';
+import { lineendsPresets } from './content/lineends';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -748,4 +749,13 @@ it('opens the lab on how many Tokens a hand-written parser looks ahead with its 
   expect(readUrl('?lab=lookahead&code=' + 'a'.repeat(2001)).source).toBe(lookaheadPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { lookahead: '往后看几个 Token：手写的语法分析器怎样选路' }, completed: ['lookahead'] }))
     .toEqual({ version: 1, notes: { lookahead: '往后看几个 Token：手写的语法分析器怎样选路' }, completed: ['lookahead'] });
+});
+it('opens the lab on line ends that finish a statement with its preset and a bounded program', () => {
+  expect(readUrl('?lab=lineends')).toMatchObject({ route: 'lineends', source: lineendsPresets[0].code });
+  for (const preset of lineendsPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'lineends', lineendsPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'lineends', source: lineendsPresets[2].code, step: 3 });
+  expect(readUrl('?lab=lineends&code=' + 'a'.repeat(2001)).source).toBe(lineendsPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { lineends: '行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则' }, completed: ['lineends'] }))
+    .toEqual({ version: 1, notes: { lineends: '行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则' }, completed: ['lineends'] });
 });
