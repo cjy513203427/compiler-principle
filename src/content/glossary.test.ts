@@ -52,6 +52,7 @@ import { analyzeExceptions } from '../compiler/exceptions';
 import { analyzeRewrite } from '../compiler/rewrite';
 import { analyzeNullsafe } from '../compiler/nullsafe';
 import { analyzeLinking } from '../compiler/linking';
+import { analyzeLookahead } from '../compiler/lookahead';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -110,6 +111,7 @@ import { exceptionsPresets } from './exceptions';
 import { rewritePresets } from './rewrite';
 import { nullsafePresets } from './nullsafe';
 import { linkingPresets } from './linking';
+import { lookaheadPresets } from './lookahead';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -224,6 +226,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['rewrite', rewritePresets, analyzeRewrite],
   ['nullsafe', nullsafePresets, analyzeNullsafe],
   ['linking', linkingPresets, analyzeLinking],
+  ['lookahead', lookaheadPresets, analyzeLookahead],
 ];
 
 /**
@@ -342,6 +345,7 @@ const panelFiles: Record<string, string> = {
   'RewriteView.tsx': 'rewrite',
   'NullsafeView.tsx': 'nullsafe',
   'LinkingView.tsx': 'linking',
+  'LookaheadView.tsx': 'lookahead',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

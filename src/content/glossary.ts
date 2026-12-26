@@ -598,4 +598,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'linking', step: 4, term: T('静态库'), english: 'Static library', definition: T('把很多目标文件收在一起的一个文件，链接时只取出用得到的那几个。') },
   { lab: 'linking', step: 7, term: T('加载器'), english: 'Loader', definition: T('操作系统里启动程序的部分：把可执行文件的各段放进内存，准备好栈和参数，再跳到入口。') },
   { lab: 'linking', step: 8, term: T('系统调用'), english: 'System call', definition: T('程序用一条特殊的指令请操作系统做事，例如写文件、结束进程。') },
+  { lab: 'lookahead', step: 4, term: 'LL(k)', english: 'LL(k)', definition: T('从左往右读、总是先展开最左边、最多往后看 k 个 Token 来选择规则的分析方法。k 等于 1 时就是 LL(1)。') },
+  { lab: 'lookahead', step: 6, term: T('方法引用'), english: 'Method reference', definition: T('写成 String::length 的值：直接拿一个已有的方法当函数用。') },
+  { lab: 'lookahead', step: 8, term: T('上下文关键字'), english: 'Contextual keyword', definition: T('只在特定位置才有特殊含义的单词，在别处仍然可以当名字，例如 Java 的 yield 和 var。') },
 ];

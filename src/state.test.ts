@@ -70,6 +70,7 @@ import { exceptionsPresets } from './content/exceptions';
 import { rewritePresets } from './content/rewrite';
 import { nullsafePresets } from './content/nullsafe';
 import { linkingPresets } from './content/linking';
+import { lookaheadPresets } from './content/lookahead';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -738,4 +739,13 @@ it('opens the lab on assembling, linking and starting a program with its preset 
   expect(readUrl('?lab=linking&code=' + 'a'.repeat(2001)).source).toBe(linkingPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { linking: '从汇编到进程：汇编、链接和启动' }, completed: ['linking'] }))
     .toEqual({ version: 1, notes: { linking: '从汇编到进程：汇编、链接和启动' }, completed: ['linking'] });
+});
+it('opens the lab on how many Tokens a hand-written parser looks ahead with its preset and a bounded program', () => {
+  expect(readUrl('?lab=lookahead')).toMatchObject({ route: 'lookahead', source: lookaheadPresets[0].code });
+  for (const preset of lookaheadPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'lookahead', lookaheadPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'lookahead', source: lookaheadPresets[2].code, step: 3 });
+  expect(readUrl('?lab=lookahead&code=' + 'a'.repeat(2001)).source).toBe(lookaheadPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { lookahead: '往后看几个 Token：手写的语法分析器怎样选路' }, completed: ['lookahead'] }))
+    .toEqual({ version: 1, notes: { lookahead: '往后看几个 Token：手写的语法分析器怎样选路' }, completed: ['lookahead'] });
 });

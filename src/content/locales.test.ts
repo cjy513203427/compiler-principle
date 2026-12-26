@@ -142,6 +142,7 @@ async function labs() {
     rewrite: (await import('../compiler/rewrite')).analyzeRewrite,
     nullsafe: (await import('../compiler/nullsafe')).analyzeNullsafe,
     linking: (await import('../compiler/linking')).analyzeLinking,
+    lookahead: (await import('../compiler/lookahead')).analyzeLookahead,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -224,6 +225,7 @@ async function labs() {
     ['rewrite', (await import('./rewrite')).rewritePresets, own.rewrite],
     ['nullsafe', (await import('./nullsafe')).nullsafePresets, own.nullsafe],
     ['linking', (await import('./linking')).linkingPresets, own.linking],
+    ['lookahead', (await import('./lookahead')).lookaheadPresets, own.lookahead],
   ];
   return lists;
 }
@@ -304,6 +306,7 @@ const CONTENT = {
   rewrite: () => import('./rewrite'),
   nullsafe: () => import('./nullsafe'),
   linking: () => import('./linking'),
+  lookahead: () => import('./lookahead'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

@@ -74,6 +74,7 @@ import { exceptionsLesson } from './exceptions';
 import { rewriteLesson } from './rewrite';
 import { nullsafeLesson } from './nullsafe';
 import { linkingLesson } from './linking';
+import { lookaheadLesson } from './lookahead';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -117,6 +118,11 @@ export const chapters = [
     number: '08',
     title: T('代码生成：如何实现机器相关的优化？'),
     file: '08 代码生成：如何实现机器相关的优化？.md',
+  },
+  {
+    number: '09',
+    title: T('Java编译器（一）：手写的编译器有什么优势？'),
+    file: '09 Java编译器（一）：手写的编译器有什么优势？.md',
   },
   {
     number: '10',
@@ -1185,6 +1191,7 @@ export const lessons: Lesson[] = [
   rewriteLesson,
   nullsafeLesson,
   linkingLesson,
+  lookaheadLesson,
 ];
 export const flowPresets = [
   {
