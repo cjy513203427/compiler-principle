@@ -60,6 +60,7 @@ import { analyzeOwnership } from '../compiler/ownership';
 import { analyzeBorrows } from '../compiler/borrowck';
 import { analyzeMatching } from '../compiler/matching';
 import { analyzeContracts } from '../compiler/contracts';
+import { analyzeProven } from '../compiler/proven';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -126,6 +127,7 @@ import { ownershipPresets } from './ownership';
 import { borrowckPresets } from './borrowck';
 import { matchingPresets } from './matching';
 import { contractsPresets } from './contracts';
+import { provenPresets } from './proven';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -248,6 +250,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['borrowck', borrowckPresets, analyzeBorrows],
   ['matching', matchingPresets, analyzeMatching],
   ['contracts', contractsPresets, analyzeContracts],
+  ['proven', provenPresets, analyzeProven],
 ];
 
 /**
@@ -374,6 +377,7 @@ const panelFiles: Record<string, string> = {
   'BorrowckView.tsx': 'borrowck',
   'MatchingView.tsx': 'matching',
   'ContractsView.tsx': 'contracts',
+  'ProvenView.tsx': 'proven',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

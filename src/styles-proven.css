@@ -1,0 +1,38 @@
+/* Lab 92: rules of a small compiler with what the proof says about each, one rule run on unknown numbers, and a real run. The rest comes from the styles of labs 88 and 91. */
+.ow-view .pv-code li { grid-template-columns: 2.4em 16px max-content; }
+.ow-view .pv-code li > code { grid-row: 1; grid-column: 3; white-space: pre; }
+.pv-code li > em { grid-row: 1; grid-column: 2; padding: 0; border: 0; background: none; }
+.ct-mark.never { border-radius: 3px; background: #5b6573; }
+.pv-view .pv-missing code { margin: 0 5px 0 0; padding: 1px 7px; border: 1px solid #c9d5e4; border-radius: 4px; background: #f8fafd; color: #1f2937; font: 12.5px/1.9 var(--mono); white-space: nowrap; }
+.pv-view .ct-model dl div { align-items: baseline; }
+.pv-view .ct-model p > code { margin: 0; padding: 0; background: none; }
+.pv-view .pv-table td, .pv-view .pv-table thead th { text-align: left; vertical-align: top; }
+.pv-view .pv-table tbody th { width: 2.6em; min-width: 2.6em; text-align: right; vertical-align: top; }
+.pv-view .pv-table td { min-width: 4.4em; max-width: 19em; }
+.pv-view .pv-table td:nth-child(2) { min-width: 9.5em; }
+.pv-view .pv-table td:last-child { min-width: 9em; }
+.pv-view .pv-table td > code { display: inline-block; box-sizing: border-box; width: max-content; max-width: 17em; padding: 0; background: none; color: #1f2937; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-view .pv-table td:nth-child(2) > code { white-space: pre; }
+.pv-view .pv-table td.changed { background: #dfeaf8; }
+.pv-view .pv-table td.changed > code { color: #10294d; font-weight: 600; }
+.pv-view .pv-table tr.visit td:nth-child(2) > span { padding: 1px 8px; border: 1px dashed #7f93ad; border-radius: 4px; color: #17335c; font-size: 13px; }
+.pv-view .pv-table td small { display: block; margin-top: 2px; color: #6b4305; font-size: 12px; line-height: 1.45; }
+.pv-view .pv-run td:first-child { min-width: 3em; color: #5b6573; }
+.pv-view .pv-run td:first-child > code { white-space: nowrap; overflow-wrap: normal; }
+.pv-view .ct-question ul.pv-claims li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; padding: 0; border: 0; }
+.pv-view .ct-question ul.pv-claims li span { display: inline; color: #1f2937; font-size: 13.5px; }
+.pv-view .pv-claims b { color: #42536a; font-size: 12.5px; font-weight: 600; }
+.pv-view .ct-question .ct-model dl > p { margin: 0; }
+.pv-view .ct-question .pv-open { grid-column: 1 / -1; padding: 10px 14px; border: 1px solid #dcb98a; border-left: 4px solid #b35c00; border-radius: 6px; background: #fff9f1; }
+.pv-view .ct-question .pv-open p { margin: 0; color: #4f3606; }
+.pv-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pv-pick button { min-height: 36px; padding: 5px 13px; border: 1px solid #b7c5d8; border-radius: 6px; background: #fff; color: #17335c; font: inherit; font-size: 13.5px; cursor: pointer; }
+.pv-pick button[aria-pressed='true'] { border-color: #17335c; background: #17335c; color: #fff; }
+.pv-pick button:focus-visible { outline: 3px solid #f0a63a; outline-offset: 2px; }
+.pv-view .pv-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.pv-view .pv-result code { font-weight: 600; overflow-wrap: anywhere; }
+.pv-view .pv-compare td, .pv-view .pv-compare thead th { min-width: 8em; text-align: left; vertical-align: top; }
+.pv-view .pv-compare tbody th { min-width: 8.5em; max-width: 15em; vertical-align: top; white-space: normal; }
+.pv-view .pv-compare td:last-child { min-width: 14em; }
+.pv-view .pg-status strong code { padding: 0; background: none; color: inherit; font: inherit; font-family: var(--mono); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .pv-pick button { min-height: 44px; } }

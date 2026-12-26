@@ -93,6 +93,7 @@ const LABS = [
   'borrowck',
   'matching',
   'contracts',
+  'proven',
 ];
 const NAMES = {
   en: {

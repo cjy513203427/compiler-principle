@@ -640,4 +640,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'contracts', step: 9, term: T('部分正确'), english: 'Partial correctness', definition: T('如果返回，结果就对；不保证一定会返回。') },
   { lab: 'contracts', step: 9, term: T('度量'), english: 'Measure', definition: T('每一轮循环或每一次递归都变小的自然数，用来证明会停。') },
   { lab: 'contracts', step: 10, term: T('归纳假设'), english: 'Induction hypothesis', definition: T('证明一个情况时，可以先用更小的情况已经成立。') },
+  { lab: 'proven', step: 1, term: T('编译正确性'), english: 'Compiler correctness', definition: T('编译得出来，机器运行的结果就是源程序的意思。') },
+  { lab: 'proven', step: 4, term: T('结构归纳法'), english: 'Structural induction', definition: T('假如更小的部分都对，证明拼起来的整体也对；用来证明语法树上的事。') },
+  { lab: 'proven', step: 6, term: T('霍尔三元组'), english: 'Hoare triple', definition: T('写清一段代码运行以前、代码本身、运行以后三样东西的一句话。') },
+  { lab: 'proven', step: 7, term: T('符号执行'), english: 'Symbolic execution', definition: T('让变量和寄存器装着式子而不是数来运行代码，一次看清所有的数。') },
+  { lab: 'proven', step: 8, term: T('位向量'), english: 'Bit vector', definition: T('固定长度的一串 0 和 1；机器里的整数就是这样，放不下的高位会丢掉。') },
+  { lab: 'proven', step: 8, term: T('二元决策图'), english: 'Binary decision diagram', definition: T('用共享结点的图表示一个是非函数；同一个函数总是同一张图，便于比较。') },
+  { lab: 'proven', step: 12, term: T('翻译验证'), english: 'Translation validation', definition: T('不证明编译器，每编译一次就检查这一次的输入和输出是不是一个意思。') },
+  { lab: 'proven', step: 13, term: T('可信计算基'), english: 'Trusted computing base', definition: T('证明了以后仍然只能相信的那些部分。') },
 ];

@@ -78,6 +78,7 @@ import { ownershipPresets } from './content/ownership';
 import { borrowckPresets } from './content/borrowck';
 import { matchingPresets } from './content/matching';
 import { contractsPresets } from './content/contracts';
+import { provenPresets } from './content/proven';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -818,4 +819,13 @@ it('opens the lab on contracts with its preset and a bounded program', () => {
   expect(readUrl('?lab=contracts&code=' + 'a'.repeat(2001)).source).toBe(contractsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { contracts: '先证明，再编译：契约与证明义务' }, completed: ['contracts'] }))
     .toEqual({ version: 1, notes: { contracts: '先证明，再编译：契约与证明义务' }, completed: ['contracts'] });
+});
+it('opens the lab on proving a compiler with its preset and a bounded program', () => {
+  expect(readUrl('?lab=proven')).toMatchObject({ route: 'proven', source: provenPresets[0].code });
+  for (const preset of provenPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'proven', provenPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'proven', source: provenPresets[2].code, step: 3 });
+  expect(readUrl('?lab=proven&code=' + 'a'.repeat(2001)).source).toBe(provenPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { proven: '编译器自己对不对：逐条证明编译规则' }, completed: ['proven'] }))
+    .toEqual({ version: 1, notes: { proven: '编译器自己对不对：逐条证明编译规则' }, completed: ['proven'] });
 });
