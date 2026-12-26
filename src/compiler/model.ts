@@ -83,7 +83,8 @@ export type Stage =
   | 'nullsafe'
   | 'linking'
   | 'lookahead'
-  | 'lineends';
+  | 'lineends'
+  | 'tiles';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

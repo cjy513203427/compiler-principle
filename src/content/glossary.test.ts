@@ -54,6 +54,7 @@ import { analyzeNullsafe } from '../compiler/nullsafe';
 import { analyzeLinking } from '../compiler/linking';
 import { analyzeLookahead } from '../compiler/lookahead';
 import { analyzeLineends } from '../compiler/lineends';
+import { analyzeTiles } from '../compiler/tiles';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -114,6 +115,7 @@ import { nullsafePresets } from './nullsafe';
 import { linkingPresets } from './linking';
 import { lookaheadPresets } from './lookahead';
 import { lineendsPresets } from './lineends';
+import { tilesPresets } from './tiles';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -230,6 +232,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['linking', linkingPresets, analyzeLinking],
   ['lookahead', lookaheadPresets, analyzeLookahead],
   ['lineends', lineendsPresets, analyzeLineends],
+  ['tiles', tilesPresets, analyzeTiles],
 ];
 
 /**
@@ -350,6 +353,7 @@ const panelFiles: Record<string, string> = {
   'LinkingView.tsx': 'linking',
   'LookaheadView.tsx': 'lookahead',
   'LineendsView.tsx': 'lineends',
+  'TilesView.tsx': 'tiles',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

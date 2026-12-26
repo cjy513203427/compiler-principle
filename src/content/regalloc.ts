@@ -47,4 +47,7 @@ export const regallocPresets = [
   { id: 'ra-nested', label: T('寄存器分配 · 嵌套循环与溢出代价'),
     code: 'int i = 0;\nint total = 0;\nint unused = 42;\nwhile (i < 3) {\n  int j = 0;\n  while (j < 3) {\n    total = total + i * j;\n    j = j + 1;\n  }\n  i = i + 1;\n}\nprint(total);\nprint(unused);',
     prediction: T('内层循环的值代价乘 100。K = 3 时，图着色会溢出 unused 和哪个外层值？线性扫描的内存访问多多少？') },
+  { id: 'ra-seven', label: T('原书第 30 讲 · 七个变量，四个寄存器'),
+    code: 'int a = 1;\nint b = 2;\nint c = 3;\nint d = 4;\nint e = a + 5;\nint f = c + e;\nprint(b);\nint g = e + f;\nprint(d);\nprint(g);',
+    prediction: T('把 K 调成 4，算法换成线性扫描：a 的寄存器接着给谁用，c 的呢？再把 K 调回 3，看哪些变量被溢出。') },
 ];

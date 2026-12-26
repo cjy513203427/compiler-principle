@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  tiles: ['Operand', 'Register', 'Maximal munch', 'Directed acyclic graph (DAG)', 'Tree covering', 'Dynamic programming', 'Bottom-up rewrite system (BURS)'],
   lineends: ['Lexical analysis', 'Token', 'Identifier', 'Finite automaton', 'Expression', 'Statement', 'Bytecode'],
   lookahead: ['Token', 'Recursive descent', 'Backtracking', 'LL(1)', 'Left factoring', 'Longest match'],
   linking: ['Symbol table', 'Register', 'Assembly', 'Calling convention'],

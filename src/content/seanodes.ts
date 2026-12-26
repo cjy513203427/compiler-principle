@@ -77,4 +77,7 @@ export const seaNodesPresets = [
   { id: 'sn-nested', label: T('两层循环'),
     code: 'int sum(int w, int h, int k) {\n  int s = 0;\n  for (int y = 0; y < h; y++) {\n    for (int x = 0; x < w; x++) {\n      s = s + (y * w + x) * (k * k);\n    }\n  }\n  return s;\n}\n\nsum(4, 3, 2);',
     prediction: T('y * w 和 k * k 都写在最里面。它们各能往外挪几层？') },
+  { id: 'sn-copy', label: T('原书第 29 讲的 foo'),
+    code: 'int foo(int b) {\n  int a = b;\n  int c = a + b;\n  c = b;\n  int d = a + b;\n  int e = a + b;\n  return e;\n}\n\nfoo(4);\nfoo(-3);',
+    prediction: T('五次赋值，三次写到 a + b。图里会剩下几个加法节点？') },
 ];

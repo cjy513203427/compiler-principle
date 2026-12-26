@@ -72,6 +72,7 @@ import { nullsafePresets } from './content/nullsafe';
 import { linkingPresets } from './content/linking';
 import { lookaheadPresets } from './content/lookahead';
 import { lineendsPresets } from './content/lineends';
+import { tilesPresets } from './content/tiles';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -758,4 +759,13 @@ it('opens the lab on line ends that finish a statement with its preset and a bou
   expect(readUrl('?lab=lineends&code=' + 'a'.repeat(2001)).source).toBe(lineendsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { lineends: '行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则' }, completed: ['lineends'] }))
     .toEqual({ version: 1, notes: { lineends: '行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则' }, completed: ['lineends'] });
+});
+it('opens the lab on writing an instruction table with its preset and a bounded program', () => {
+  expect(readUrl('?lab=tiles')).toMatchObject({ route: 'tiles', source: tilesPresets[0].code });
+  for (const preset of tilesPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'tiles', tilesPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'tiles', source: tilesPresets[2].code, step: 3 });
+  expect(readUrl('?lab=tiles&code=' + 'a'.repeat(2001)).source).toBe(tilesPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { tiles: '自己写一张指令表：贪婪地选，还是算清楚再选' }, completed: ['tiles'] }))
+    .toEqual({ version: 1, notes: { tiles: '自己写一张指令表：贪婪地选，还是算清楚再选' }, completed: ['tiles'] });
 });

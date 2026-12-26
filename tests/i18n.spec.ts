@@ -87,6 +87,7 @@ const LABS = [
   'linking',
   'lookahead',
   'lineends',
+  'tiles',
 ];
 const NAMES = {
   en: {

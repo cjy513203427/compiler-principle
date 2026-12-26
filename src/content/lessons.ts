@@ -76,6 +76,7 @@ import { nullsafeLesson } from './nullsafe';
 import { linkingLesson } from './linking';
 import { lookaheadLesson } from './lookahead';
 import { lineendsLesson } from './lineends';
+import { tilesLesson } from './tiles';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -209,6 +210,11 @@ export const chapters = [
     number: '28',
     title: T('前端总结：语言设计也有人机工程学'),
     file: '28 前端总结：语言设计也有人机工程学.md',
+  },
+  {
+    number: '30',
+    title: T('后端总结：充分发挥硬件的能力'),
+    file: '30 后端总结：充分发挥硬件的能力.md',
   },
   {
     number: '31',
@@ -1194,6 +1200,7 @@ export const lessons: Lesson[] = [
   linkingLesson,
   lookaheadLesson,
   lineendsLesson,
+  tilesLesson,
 ];
 export const flowPresets = [
   {

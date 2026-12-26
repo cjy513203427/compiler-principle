@@ -158,6 +158,12 @@ describe('operator-precedence parsing', () => {
     expect(analyze('# table\nleft -  # minus\nprefix -\n%%\n1 - -2 # three').runs[1].value).toEqual({ value: 3 });
   });
 
+  it('answers the question of lecture 09', () => {
+    const analysis = analyze(preset('java'));
+    for (const { id } of analysis.runs) expect(result(analysis, id), id).toBe('a > ((b * 2) + 3)');
+    const steps = analysis.frames.map((frame) => frame.message);
+    expect(steps).toContain('先算栈里的，弹出来合成 b * 2。+ 放进运算符栈，等右边的运算数。');
+  });
   it('stays inside its limits with the largest table and a long expression', () => {
     const wide = Array.from({ length: 16 }, (_, k) => `${k % 2 ? 'right' : 'left'} a${k} b${k}`).join('\n');
     const analysis = verify(`${wide}\n%%\n${Array.from({ length: 30 }, (_, k) => `${k} a${(k * 7) % 16}`).join(' ').replace(/ a\d+$/, '')}`);

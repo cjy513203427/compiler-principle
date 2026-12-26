@@ -1,0 +1,81 @@
+import type { Lesson } from './lessons';
+import { TI_LIMITS } from '../compiler/tiles';
+import { T } from '../i18n';
+
+export const TILES_IBURG = 'https://cwf.github.io/pro/Fraser,%20Hanson,%20and%20Proebsting.%20Engineering%20a%20simple,%20efficient%20code-generator%20generator.pdf';
+export const TILES_DAG = 'https://llvm.org/pubs/2008-CGO-DagISel.html';
+export const TILES_PPCI = 'https://ppci.readthedocs.io/en/latest/reference/codegen/instructionselection.html';
+
+export const tilesLesson: Lesson = {
+  id: 'tiles', number: '86', title: T('自己写一张指令表：贪婪地选，还是算清楚再选'), english: 'Write your own instruction table: greedy choice or dynamic programming',
+  question: T('手里有一张指令表，每条指令都标了代价。怎样选，翻译一条语句才最便宜？'),
+  intro: T('原书第 30 讲专门设计了一套小指令集，用 a[i] = b 一条语句比较三种选指令的办法，代价依次是 19、18、17。实验 48 用 x86 和 ARM 两张固定的表讲过同样的道理；这一页把指令表交给你：指令叫什么、盖住怎样的一小块树、要多少代价，都写在输入框里。改一行，三种办法马上重新铺一遍，写出的指令也真的执行一次。'),
+  chapter: '30', minutes: 24, icon: '🧩', color: 'orange',
+  walkthrough: [
+    { title: T('一条指令，一棵小树'),
+      body: T('a[i] = b 要先算地址。数组的一个元素占 4 个字节，所以这条语句就是 *(a + 4 * i) = b，写成树有 7 个节点。每条指令也画成一棵小树，叫模式树（Pattern tree），标明它能算什么：Add_Reg 是一个加号，下面两个洞；洞里写着 reg，意思是操作数要先放进寄存器。mem 是放在内存里的变量，const 是常数。Lea 的模式里有加、乘和常数 4，一条指令盖住 3 个节点。翻译一条语句，就是用这些小树把大树不重叠地铺满，也就是实验 48 讲的树覆盖。'),
+      example: 'Load_Const 1: reg <- const\nLoad_Mem   3: reg <- mem\nStore      4: *reg = reg\nAdd_Reg    1: reg <- reg + reg\nLea        4: reg <- reg + 4 * reg', exampleLanguage: 'text' },
+    { title: T('办法一：每次用最小的一块'),
+      body: T('最省事的办法是不挑：一个节点用一条指令。先把 a、4、i 分别放进寄存器，乘一次，加一次，再把 b 放进寄存器，最后写进内存。原书叫它比较幼稚的算法。它总能写出对的结果，只是 7 个节点就要 7 条指令，代价 19。'),
+      example: 'R1 <- Load_Mem a          3\nR2 <- Load_Const 4        1\nR3 <- Load_Mem i          3\nR2 <- Mul_Reg R2, R3      4\nR1 <- Add_Reg R1, R2      1\nR2 <- Load_Mem b          3\nStore R1, R2              4     total 19', exampleLanguage: 'asm' },
+    { title: T('办法二：每次咬最大的一口'),
+      body: T('实验 22 用过最大吞进：从树根开始，哪条指令盖的节点最多就用哪条，剩下的部分再照样做。每一步只看眼前，挑当时最好的，不回头，这叫贪婪策略（Greedy strategy）。在树根上，Store_Offset 连加号一起盖住，比 Store 多一个节点，于是选它；到了乘号，Mul_Mem 连变量 i 一起盖住。一共 5 条指令，代价 18。Graal 编译器选指令用的就是这类办法。'),
+      example: 'R1 <- Load_Mem a          3\nR2 <- Load_Const 4        1\nR2 <- Mul_Mem R2, i       6\nR3 <- Load_Mem b          3\nStore_Offset R1, R2, R3   5     total 18', exampleLanguage: 'asm' },
+    { title: T('还有更便宜的铺法'),
+      body: T('在树根上只用普通的 Store，把加号留给 Lea，代价是 17，比刚才少 1。两种铺法都是 5 条指令，差别只在选了哪几条。选 Store_Offset 的时候，眼前确实多盖了一个节点，可是也断了后面用 Lea 的路。要保证最便宜，可以把所有铺法都列出来比：这棵树只有 5 种。可是树一大，铺法会成倍增加，“铺法有多少种”那个例子里，7 个乘积加起来就有 1458 种。'),
+      example: 'R1 <- Load_Mem a          3\nR2 <- Load_Mem i          3\nR1 <- Lea R1, R2          4\nR2 <- Load_Mem b          3\nStore R1, R2              4     total 17', exampleLanguage: 'asm' },
+    { title: T('换成凑钱的问题'),
+      body: T('原书用凑钱来说明贪婪为什么会选错。假设只有 1 元、5 元、11 元三种纸币，要凑 15 元。贪婪地先拿 11 元，剩下 4 元只好用 4 张 1 元，一共 5 张；三张 5 元就够了。这个问题和铺树是同一件事：预设“凑 15 元”里，One、Five、Eleven 三条指令各能盖住 1、5、11 次加 1，代价都是 1，于是代价就是纸币的张数。换成 1、5、10 元，贪婪拿 10 元和 5 元，又恰好是最好的。'),
+      example: '15 = 11 + 1 + 1 + 1 + 1     5 notes, greedy\n15 = 5 + 5 + 5              3 notes, best\n\nwith 1, 5 and 10:\n15 = 10 + 5                 2 notes, greedy and best', exampleLanguage: 'text' },
+    { title: T('大问题的答案，用小问题的答案拼'),
+      body: T('用 f(n) 表示凑 n 元最少要几张。第一张只有三种拿法，所以 f(15) 就是 f(14)、f(10)、f(4) 里最小的再加 1。铺树也一样：树根用 Store，代价是 4 加上铺好加号那一支和 b 的最低代价；用 Store_Offset，是 5 加上铺好 a、乘号和 b 的最低代价，两个数里取小的。能这样拼，是因为大问题最好的铺法里，每一支也必定是那一支最好的铺法，这个性质叫最优子结构（Optimal substructure）。每个小问题的答案记下来，后面直接用，这就是实验 48 讲过的动态规划。'),
+      example: 'f(15) = 1 + min(f(14), f(10), f(4))\n      = 1 + min(4, 2, 4) = 3\n\nf(=) = min(4 + f(+) + f(b),\n           5 + f(a) + f(*) + f(b))\n     = min(4 + 10 + 3, 5 + 3 + 7 + 3) = 17', exampleLanguage: 'text' },
+    { title: T('办法三：走三遍'),
+      body: T('原书说 BURS 要扫描三遍，本页照着演示。第一遍从叶子往上，给每个节点算出放进寄存器的最低代价，并记住用的是哪条指令。第二遍从树根往下，按记下的选择把指令一条一条取出来：树根是 Store，它的洞里是加号，加号记的是 Lea，于是乘号和 4 已经盖住，直接去看 a 和 i。第三遍又从下往上，先写操作数的指令，再写用到它们的指令。每个节点只在第一遍试几条指令，所以花的时间和节点数成正比。'),
+      example: 'pass 1   f(a) = 3, f(4) = 1, f(i) = 3, f(b) = 3\n         f(*) = 7    Mul_Mem\n         f(+) = 10   Lea\n         f(=) = 17   Store\npass 2   Store, Lea, Load_Mem, Load_Mem, Load_Mem\npass 3   writes the instructions', exampleLanguage: 'text' },
+    { title: T('指令表是写给编译器的说明书'),
+      body: T('铺树的三种办法都不认识具体的指令，它们只读表。换一台机器，换一张表就行。原书说各家编译器都有这样一门小语言（DSL）来描述硬件：Graal 用 Java 注解写模式，Go 把规则写在单独的文件里（实验 81），LLVM 也有自己的一套。表里不能缺少最基本的指令：每种节点都得有办法单独盖住，否则有的语句怎样也铺不满。预设“缺一条乘法指令”会告诉你停在哪个节点；“吃得太大”里动态规划铺得满，最大吞进却停在半路。'),
+      example: 'Shift 1: reg <- 4 * reg     covers 4 * i\n\na[i * 3] = b                nothing covers i * 3', exampleLanguage: 'text' },
+  ],
+  note: [
+    { title: T('一课一思：动态规划还能用在哪里'), body: T('原书这一讲的思考题问，动态规划还可以解决哪些问题。编译器和它的邻居里就有不少：报错时猜你想写的是哪个名字，要算两个单词最少改几个字母才相同；用 CYK 算法解析有歧义的文法，要记下每一段输入能归约成什么；数据库决定几张表按什么次序连接，也常用它。它们有两个共同点：最好的答案由几个小问题最好的答案拼成，而且同一个小问题会反复遇到。') },
+    { title: T('贪婪什么时候够用'), body: T('指令都很小的时候，贪婪和动态规划往往打成平手：没有几块大的可挑，也就没有机会挑错。预设“凑 15 元 · 1、5、10”也是这样，每种纸币都是前一种的整数倍。贪婪不用记每个节点的代价，写起来简单，编译也快一点，所以边运行边编译的编译器愿意用它。原书的例子里，19 和 17 只差大约一成；真实的指令集里差距会大得多，看这张表和这条语句。') },
+    { title: T('树上铺，还是图上铺'), body: T('同一个结果用了两次，程序其实是一张图，不是树。原书说 LLVM 就在有向无环图（DAG，见实验 28）上选指令，少算了重复的部分。代价是保证不了最省：图上求最便宜的铺法是 NP 完全问题，没有像树上这样走一遍就保证最省的办法，通常先把图拆成几棵树，或者用快但不保证最省的算法。') },
+    { title: T('原书的表里少了一条'), body: T('书里的指令从 1 号编到 9 号，正文说到了 8 条的名字和代价，第 6 条只画在图里，这里没有抓取图片，所以没有补。按名字的规律，它多半是 Add_Mem：一个操作数直接用内存里的变量。加上它会怎样，留在挑战题里。') },
+    { title: T('怎样知道结果是对的'), body: T('写出的指令会在一台小机器上执行。它只看指令表里的模式和写下来的操作数，不知道原来的树；执行的结果要和直接算这条语句一样。最低代价另外查了两遍：单元测试把所有铺法一一列出来，最便宜的必须和动态规划一样，种数也要一样；开发时还和 Python 写的编译器 ppci 里的树匹配器对照过：29979 组随机的指令表和语句，21587 组最低代价相同，另外 8392 组两边都说铺不满。') },
+  ],
+  misconception: T('“指令条数最少，代价就最低”：最大吞进和动态规划在这里都用 5 条指令，代价却是 18 和 17。反过来也不能说贪婪一定更差：换一张表，它常常也是最省的，只是没有保证。'),
+  limit: T('只翻译一条语句，没有分支和循环；每个变量都在内存里，操作数只能是寄存器、变量或常数，没有实验 48 里“只读”和“可以改写”的区别。模式按写的样子匹配，加法和乘法不会自动交换左右，两种次序都要用就写两行。每个数组元素按 4 个字节算。寄存器不限个数，用完就还。执行时变量取固定的几个数，没有写过的内存读出来也是按地址定好的数。最多 {#0} 条指令，语句的树最多 {#1} 个节点。', TI_LIMITS.rules, TI_LIMITS.nodes),
+  challenge: T('在书里的表上加一条 Add_Mem，模式写成 reg <- mem + reg。它的代价最多是多少，动态规划才会放弃 Lea 改用它？'),
+  answer: T('最多是 2。用 Add_Mem 的铺法是 Load_Const 1、Mul_Mem 6、Add_Mem、Load_Mem 3、Store 4，除了 Add_Mem 自己一共 14；用 Lea 的是 17。Add_Mem 是 3 的时候正好打平，表里写在前面的先用；是 2 的时候总代价 16，只要 5 条指令。最大吞进不受影响：它在树根上已经选了 Store_Offset，加号早就盖住了。'),
+  quiz: { question: T('为什么最大吞进在 a[i] = b 上多花了 1？'),
+    options: [T('它用的指令条数更多'), T('它在树根选了盖得多的 Store_Offset，后面就用不上 Lea 了'), T('它漏掉了一个节点')], correct: 1,
+    explain: T('两种铺法都是 5 条指令，也都铺满了。Store_Offset 把加号一起盖住，加号就不能再和乘号合成一条 Lea。贪婪策略选的时候只比较盖住几个节点，看不到这个后果。') },
+};
+
+export const tilesPresets = [
+  { id: 'tl-book', label: T('原书的指令表 · a[i] = b'),
+    code: 'Load_Const   1: reg <- const\nLoad_Mem     3: reg <- mem\nStore        4: *reg = reg\nStore_Offset 5: *(reg + reg) = reg\nAdd_Reg      1: reg <- reg + reg\nMul_Mem      6: reg <- reg * mem\nMul_Reg      4: reg <- reg * reg\nLea          4: reg <- reg + 4 * reg\n%%\n*(a + 4 * i) = b',
+    prediction: T('一个节点一条指令，代价是 19。每次挑最大的一块，能降到多少？还能更低吗？') },
+  { id: 'tl-coins', label: T('凑 15 元 · 1、5、11'),
+    code: 'Load_Mem 0: reg <- mem\nStore    0: mem = reg\nOne      1: reg <- reg + 1\nFive     1: reg <- reg + 1 + 1 + 1 + 1 + 1\nEleven   1: reg <- reg + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1\n%%\np = a + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1',
+    prediction: T('加 15 次 1，每条指令能顶 1、5 或 11 次，代价都是 1。最少要几条加法指令？') },
+  { id: 'tl-yuan', label: T('凑 15 元 · 1、5、10'),
+    code: 'Load_Mem 0: reg <- mem\nStore    0: mem = reg\nOne      1: reg <- reg + 1\nFive     1: reg <- reg + 1 + 1 + 1 + 1 + 1\nTen      1: reg <- reg + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1\n%%\np = a + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1',
+    prediction: T('只把 11 换成 10。这一次贪婪还会多花吗？') },
+  { id: 'tl-x86', label: T('像 x86 那样 · 一条指令写进 a[i]'),
+    code: 'mov_imm   1: reg <- const\nmov_load  3: reg <- mem\nlea       1: reg <- reg + 4 * reg\nadd       1: reg <- reg + reg\nimul      3: reg <- reg * reg\nmov       4: *reg = reg\nmov_index 4: *(reg + 4 * reg) = reg\n%%\na[i] = b',
+    prediction: T('mov_index 一条就能算地址再写内存。现在要几条指令？') },
+  { id: 'tl-stuck', label: T('吃得太大 · 最大吞进停在半路'),
+    code: 'Load  3: reg <- mem\nStore 4: *reg = reg\nAdd   1: reg <- reg + reg\nShift 1: reg <- 4 * reg\nMul   4: reg <- reg * reg\nMla   4: reg <- reg + reg * reg\n%%\na[i] = b',
+    prediction: T('表里没有把常数放进寄存器的指令。哪种办法还能铺满？') },
+  { id: 'tl-missing', label: T('缺一条乘法指令'),
+    code: 'Load   3: reg <- mem\nStore  4: *reg = reg\nAdd    1: reg <- reg + reg\nShift  1: reg <- 4 * reg\n%%\na[i * 3] = b',
+    prediction: T('这张表只会乘 4。a[i * 3] = b 会停在哪个节点？') },
+  { id: 'tl-field', label: T('对象的成员 · 地址加一个常数'),
+    code: 'Load_Const   1: reg <- const\nLoad_Mem     3: reg <- mem\nStore        4: *reg = reg\nStore_Offset 5: *(reg + reg) = reg\nAdd_Reg      1: reg <- reg + reg\nMul_Mem      6: reg <- reg * mem\nMul_Reg      4: reg <- reg * reg\nLea          4: reg <- reg + 4 * reg\nStore_Field  4: *(reg + const) = reg\nLoad_Field   4: reg <- *(reg + const)\nStore_Var    4: mem = reg\n%%\n*(p + 8) = *(q + 8) + 1',
+    prediction: T('p + 8 和 q + 8 是两个成员的地址。专门给成员准备的两条指令，各省掉了什么？') },
+  { id: 'tl-many', label: T('铺法有多少种'),
+    code: 'Load_Const 1: reg <- const\nLoad_Mem   3: reg <- mem\nStore_Var  4: mem = reg\nAdd_Reg    1: reg <- reg + reg\nMul_Reg    4: reg <- reg * reg\nMul_Mem    6: reg <- reg * mem\nMla_Mem    7: reg <- reg + reg * mem\n%%\ns = a * b + c * d + e * f + g * h + k * m + n * p + q * r',
+    prediction: T('7 个乘积加在一起。先猜一共有几种铺法，再看动态规划试了几次。') },
+];

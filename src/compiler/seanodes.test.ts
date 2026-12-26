@@ -133,6 +133,11 @@ describe('sea of nodes', () => {
     expect(depths).toContainEqual(['v6 × v1', 1]);
     expect(depths).toContainEqual(['v3 × v3', 0]);
     expect(operations(nested)).toEqual([94, 88, 94, 74]);
+
+    // Lecture 29: three times a + b, but only one node, found while the graph is built and numbered.
+    const copy = analyze(preset('sn-copy'));
+    expect([...copy.graph.nodes.values()].filter((node) => node.op === '+').length).toBe(1);
+    expect(operations(copy)).toEqual([6, 2, 2, 2]);
   });
 
   it('answers the challenge and the quiz', () => {

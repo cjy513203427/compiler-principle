@@ -78,4 +78,7 @@ export const precedencePresets = [
   { id: 'prec-words', label: T('用单词当运算符 · or、not、and'),
     code: 'left or\nleft and\nprefix not\nnonassoc = <\nleft + -\n%%\na or not b = 1 and c',
     prediction: T('not 比 = 松、比 and 紧。它管到哪里为止？') },
+  { id: 'prec-java', label: T('原书第 9 讲的一课一思 · a > b * 2 + 3'),
+    code: 'nonassoc < <= > >=\nleft + -\nleft * /\n%%\na > b * 2 + 3',
+    prediction: T('看两个栈的做法：读到 + 的时候，运算数栈和运算符栈里各有什么？哪两个先合成？') },
 ];

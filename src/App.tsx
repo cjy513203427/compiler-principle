@@ -226,6 +226,7 @@ import { analyzeNullsafe } from './compiler/nullsafe';
 import { analyzeLinking } from './compiler/linking';
 import { analyzeLookahead } from './compiler/lookahead';
 import { analyzeLineends } from './compiler/lineends';
+import { analyzeTiles } from './compiler/tiles';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -304,6 +305,7 @@ import { NULLSAFE_DOCS, NULLSAFE_HOARE, NULLSAFE_SPEC, nullsafePresets } from '.
 import { LINKING_LD, LINKING_LLD, LINKING_START, linkingPresets } from './content/linking';
 import { LOOKAHEAD_JLS, LOOKAHEAD_LLSTAR, LOOKAHEAD_MAIL, lookaheadPresets } from './content/lookahead';
 import { LINEENDS_ECMA, LINEENDS_GO, LINEENDS_KOTLIN, lineendsPresets } from './content/lineends';
+import { TILES_DAG, TILES_IBURG, TILES_PPCI, tilesPresets } from './content/tiles';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -327,6 +329,7 @@ import { NullsafeView } from './components/NullsafeView';
 import { LinkingView } from './components/LinkingView';
 import { LookaheadView } from './components/LookaheadView';
 import { LineendsView } from './components/LineendsView';
+import { TilesView } from './components/TilesView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -462,13 +465,14 @@ const stageNames: Record<Stage, string> = {
   linking: T('从汇编到进程：汇编、链接和启动'),
   lookahead: T('往后看几个 Token：手写的语法分析器怎样选路'),
   lineends: T('行尾要不要分号：Go、Kotlin 和 JavaScript 的三种规则'),
+  tiles: T('自己写一张指令表：贪婪地选，还是算清楚再选'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends' | 'tiles';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' || route === 'tiles' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -729,6 +733,11 @@ const inputCopy = {
     title: T('要读的语句'), format: 'total = price ⏎ - discount ⏎ if (ready) { start() }', custom: T('自定义语句'), file: 'statements.txt',
     field: T('要读的语句'), run: T('读语句'), dirty: T('语句已修改。重新读取后更新右侧结果。'),
     presets: lineendsPresets,
+  },
+  tiles: {
+    title: T('指令表和一条语句'), format: 'Lea 4: reg <- reg + 4 * reg ⏎ … ⏎ %% ⏎ a[i] = b', custom: T('自定义指令表'), file: 'instructions.txt',
+    field: T('指令表和要翻译的语句'), run: T('选指令'), dirty: T('指令表或语句已修改。重新选指令后更新右侧结果。'),
+    presets: tilesPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1118,7 +1127,11 @@ export default function App() {
     () => (inputKind === 'lineends' ? analyzeLineends(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult;
+  const tilesResult = useMemo(
+    () => (inputKind === 'tiles' ? analyzeTiles(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult || tilesResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1194,6 +1207,7 @@ export default function App() {
     linking: { source: linkingPresets[0].code, draft: linkingPresets[0].code },
     lookahead: { source: lookaheadPresets[0].code, draft: lookaheadPresets[0].code },
     lineends: { source: lineendsPresets[0].code, draft: lineendsPresets[0].code },
+    tiles: { source: tilesPresets[0].code, draft: tilesPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2313,6 +2327,12 @@ export default function App() {
                           <p>{T('写三种语言都有的语句：赋值（包括 +=、-= 这几种）、调用、取成员、取下标、++、--、if 和 else、return；最多 2000 个字符，300 个 Token。if 的条件要加圆括号，大括号只能写在 if 的条件和 else 后面。')}</p>
                           <p>{T('表达式里可以用：+、-、*、/、%、==、!=、<=、>=、&&、||、!、圆括号、整数和小数、双引号的字符串、true 和 false；JavaScript 还认得方括号的列表和逗号。名字可以用中文和希腊字母。注释写成 // 或 /* */。')}</p>
                         </details>
+                      ) : inputKind === 'tiles' ? (
+                        <details className="language-help">
+                          <summary>{T('指令表怎样写？')}</summary>
+                          <p>{T('每条指令一行：名字、代价、冒号、模式，例如 Lea 4: reg <- reg + 4 * reg。箭头左边只能是 reg；写内存的指令没有箭头，写成 *reg = reg，写变量写成 mem = reg。模式里可以用 reg、mem、const、写死的常数、+、-、* 和圆括号，前面加一个 * 表示读内存。')}</p>
+                          <p>{T('表写完用一行 %% 隔开，下面写一条语句：变量 = 表达式、a[i] = 表达式或者 *地址 = 表达式。# 后面是注释。最多 2000 个字符、24 条指令，语句的树最多 40 个节点。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2376,7 +2396,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'lineends' ? (
+                        {inputKind === 'tiles' ? (
+                          tilesResult?.ok && <TilesView key={source} analysis={tilesResult.analysis} step={currentStep} />
+                        ) : inputKind === 'lineends' ? (
                           lineendsResult?.ok && <LineendsView key={source} analysis={lineendsResult.analysis} step={currentStep} />
                         ) : inputKind === 'lookahead' ? (
                           lookaheadResult?.ok && <LookaheadView key={source} analysis={lookaheadResult.analysis} step={currentStep} />
@@ -2954,7 +2976,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('本版覆盖原书第 02–08 讲的编译器主干，以及第 15 讲（内联、虚方法、逃逸分析、推测优化）和第 32 讲（垃圾收集、引用计数、安全点与并发收集）的部分内容。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、栈机与寄存器机。运行时：调用栈、活动记录、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有覆盖：各真实编译器（javac、Graal、V8、Go 等）的工程实现。')}
+                    {T('原书 40 讲都读过了，能动手做的机制做成了实验；第 27 讲是导读，没有对应的实验。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、运算符优先级解析、手写解析器的预读、行尾的分号、解析器生成器、快速扫描与懒解析、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、子类型与型变、泛型的几种编译办法、空值安全、语法糖、宏、多遍建立的符号表、受检异常与异常表、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、节点之海、改写规则、按参数类型特化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、可以改的指令表、逐层降低的 IR、汇编与链接、栈机与寄存器机。运行时：调用栈、活动记录、对象布局与多重继承、隐藏类与内联缓存、多重分派、分层编译与栈上替换、协程、线程与内存模型、Actor、惰性求值、Python 的对象协议、SQL 查询的执行、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。还没有做成实验：协程怎样和通道、调度器、异步 IO 配合；反射、元类和改写字节码只写在笔记里；各真实编译器（javac、Graal、V8、Go 等）怎样构建、调试和组织代码也没有讲。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -3251,6 +3273,10 @@ export default function App() {
                   <a href={LINEENDS_GO} target="_blank" rel="noreferrer">The Go Programming Language Specification · Semicolons ↗</a>
                   <a href={LINEENDS_ECMA} target="_blank" rel="noreferrer">ECMAScript Language Specification · Automatic Semicolon Insertion ↗</a>
                   <a href={LINEENDS_KOTLIN} target="_blank" rel="noreferrer">Kotlin language specification · Syntax and grammar ↗</a>
+                  <p>{T('第 86 个实验于 2026-12-26 编写，来自第 30 讲的指令选择一节：书里的指令表、a[i] = b 的三种铺法、用 1、5、11 元凑 15 元的例子和 BURS 的三遍扫描。第 6 条指令只画在图里，没有补。最低代价和 ppci 的树匹配器用随机的指令表对照过。图形由本站编写，没有复制原书的图。')}</p>
+                  <a href={TILES_IBURG} target="_blank" rel="noreferrer">Fraser, Hanson & Proebsting · Engineering a Simple, Efficient Code Generator Generator (iburg) ↗</a>
+                  <a href={TILES_DAG} target="_blank" rel="noreferrer">Koes & Goldstein · Near-Optimal Instruction Selection on DAGs (CGO 2008) ↗</a>
+                  <a href={TILES_PPCI} target="_blank" rel="noreferrer">ppci documentation · Instruction selection ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3520,6 +3546,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'tiles'
+                              ? T('三种办法各铺了哪些指令 / 每个节点的最低代价 / 写出的指令和执行结果 / 铺法的种数')
                               : item.id === 'lineends'
                               ? T('每处换行的决定和理由 / 三种语言各自读出的语句 / 没有用到的值 / 三种规则对照')
                               : item.id === 'lookahead'
@@ -3779,7 +3807,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends' || lesson.id === 'tiles'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -4028,6 +4056,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'tiles' && (
+          <>
+            <small>{T('概念来源：2026-12-26 单页读取原书第 30 讲的指令选择一节。八条指令的名字和代价、三种办法的结果 19、18、17 和凑钱的例子都来自书里；输入的写法、铺不满的情况、铺法的种数和执行核对是本站补的。iburg 论文是实验 48 用过的；另外两份这次只看到检索摘要，列出供查阅，ppci 的代码在开发时用来对照。')}</small>
+            <a href={TILES_IBURG} target="_blank" rel="noreferrer">Fraser, Hanson & Proebsting · Engineering a Simple, Efficient Code Generator Generator (iburg) ↗</a>
+            <a href={TILES_DAG} target="_blank" rel="noreferrer">Koes & Goldstein · Near-Optimal Instruction Selection on DAGs (CGO 2008) ↗</a>
+            <a href={TILES_PPCI} target="_blank" rel="noreferrer">ppci documentation · Instruction selection ↗</a>
           </>
         )}
         {lesson.id === 'lineends' && (

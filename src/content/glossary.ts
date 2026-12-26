@@ -604,4 +604,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'lineends', step: 1, term: T('分号推断'), english: 'Semicolon inference', definition: T('允许不写分号，由编译器根据换行判断语句到哪里结束。') },
   { lab: 'lineends', step: 6, term: T('自动补分号'), english: 'Automatic semicolon insertion (ASI)', definition: T('JavaScript 的规则：下一个 Token 接不上，而它前面有换行，或者它是右大括号，就在它前面补一个分号。') },
   { lab: 'lineends', step: 7, term: T('受限产生式'), english: 'Restricted production', definition: T('规则里写明某个位置不许换行，例如 return 和它的值之间。') },
+  { lab: 'tiles', step: 1, term: T('模式树'), english: 'Pattern tree', definition: T('一条指令能盖住的那一小块树：节点是它做的运算，洞是它要的操作数。') },
+  { lab: 'tiles', step: 3, term: T('贪婪策略'), english: 'Greedy strategy', definition: T('每一步都挑眼前最好的，不回头；快，但不保证总的结果最好。') },
+  { lab: 'tiles', step: 6, term: T('最优子结构'), english: 'Optimal substructure', definition: T('大问题最好的答案里，每一部分也是那个小问题最好的答案；有这个性质才能用动态规划。') },
 ];

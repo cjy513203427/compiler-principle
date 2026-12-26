@@ -99,7 +99,7 @@ test('lab 81 fits a phone, has its place on the route and says where its materia
   const button = route.getByRole('button', { name });
   await expect(button).toBeVisible();
   const names = await route.getByRole('button', { name: /^打开实验/ }).evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label') ?? ''));
-  expect(names.indexOf(name)).toBe(names.findIndex((item) => item.startsWith('打开实验 48 ')) + 1);
+  expect(names.indexOf(name)).toBe(names.findIndex((item) => item.startsWith('打开实验 86 ')) + 1);
   await button.click();
   await expect(page).toHaveURL(/lab=rewrite/);
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();

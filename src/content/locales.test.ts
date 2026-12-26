@@ -144,6 +144,7 @@ async function labs() {
     linking: (await import('../compiler/linking')).analyzeLinking,
     lookahead: (await import('../compiler/lookahead')).analyzeLookahead,
     lineends: (await import('../compiler/lineends')).analyzeLineends,
+    tiles: (await import('../compiler/tiles')).analyzeTiles,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -228,6 +229,7 @@ async function labs() {
     ['linking', (await import('./linking')).linkingPresets, own.linking],
     ['lookahead', (await import('./lookahead')).lookaheadPresets, own.lookahead],
     ['lineends', (await import('./lineends')).lineendsPresets, own.lineends],
+    ['tiles', (await import('./tiles')).tilesPresets, own.tiles],
   ];
   return lists;
 }
@@ -310,6 +312,7 @@ const CONTENT = {
   linking: () => import('./linking'),
   lookahead: () => import('./lookahead'),
   lineends: () => import('./lineends'),
+  tiles: () => import('./tiles'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

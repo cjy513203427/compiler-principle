@@ -129,6 +129,14 @@ describe('teaching claims hold for the presets', () => {
     expect(allocation.execution!.error?.message).toBe(result.baseline!.error?.message);
   });
 
+  it('shares four registers among the seven variables of lecture 30', () => {
+    const { allocation } = allocate(preset('ra-seven'), 4, 'linear');
+    const of = (name: string) => Object.entries(allocation.assignment).find(([key]) => key.endsWith(`_${name}`))![1];
+    expect(new Set(['a', 'b', 'c', 'd'].map(of)).size).toBe(4);
+    expect([of('e'), of('f'), of('g')]).toEqual([of('a'), of('c'), of('e')]);
+    expect(allocation.rounds).toHaveLength(1);
+    expect(allocate(preset('ra-seven'), 3, 'linear').allocation.rounds.length).toBeGreaterThan(1);
+  });
   it('weights spill cost by loop depth', () => {
     const { allocation } = allocate(preset('ra-nested'), 3, 'color');
     const costs = allocation.rounds[0].costs;
