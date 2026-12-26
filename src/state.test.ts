@@ -67,6 +67,7 @@ import { pyobjectPresets } from './content/pyobject';
 import { tieredPresets } from './content/tiered';
 import { symtabPresets } from './content/symtab';
 import { exceptionsPresets } from './content/exceptions';
+import { rewritePresets } from './content/rewrite';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -708,4 +709,13 @@ it('opens the lab on exceptions, from the check to the machine with its preset a
   expect(readUrl('?lab=exceptions&code=' + 'a'.repeat(2001)).source).toBe(exceptionsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { exceptions: '异常：从检查到执行' }, completed: ['exceptions'] }))
     .toEqual({ version: 1, notes: { exceptions: '异常：从检查到执行' }, completed: ['exceptions'] });
+});
+it('opens the lab on rewriting SSA with rules with its preset and a bounded program', () => {
+  expect(readUrl('?lab=rewrite')).toMatchObject({ route: 'rewrite', source: rewritePresets[0].code });
+  for (const preset of rewritePresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'rewrite', rewritePresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'rewrite', source: rewritePresets[2].code, step: 3 });
+  expect(readUrl('?lab=rewrite&code=' + 'a'.repeat(2001)).source).toBe(rewritePresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { rewrite: '用规则改写 SSA' }, completed: ['rewrite'] }))
+    .toEqual({ version: 1, notes: { rewrite: '用规则改写 SSA' }, completed: ['rewrite'] });
 });

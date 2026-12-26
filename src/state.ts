@@ -75,6 +75,7 @@ import { pyobjectPresets } from './content/pyobject';
 import { tieredPresets } from './content/tiered';
 import { symtabPresets } from './content/symtab';
 import { exceptionsPresets } from './content/exceptions';
+import { rewritePresets } from './content/rewrite';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -199,6 +200,8 @@ export function readUrl(search: string) {
         ? symtabPresets[0].code
         : route === 'exceptions'
         ? exceptionsPresets[0].code
+        : route === 'rewrite'
+        ? rewritePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

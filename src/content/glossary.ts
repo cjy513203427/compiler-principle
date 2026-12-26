@@ -584,4 +584,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'exceptions', step: 6, term: T('异常表'), english: 'Exception table', definition: T('放在方法旁边的一张表，每行写着：从哪条指令到哪条指令，出了哪一类异常，跳到哪里。') },
   { lab: 'exceptions', step: 7, term: T('栈展开'), english: 'Stack unwinding', definition: T('异常抛出以后，一层一层退出还没返回的调用，直到找到接它的地方。') },
   { lab: 'exceptions', step: 7, term: T('栈轨迹'), english: 'Stack trace', definition: T('异常对象里记下的调用路线：从哪个方法的哪一行，一层一层调用到出事的地方。') },
+  { lab: 'rewrite', step: 1, term: T('重写规则'), english: 'Rewrite rule', definition: T('写成“看到什么样子，就换成什么样子”的规则；编译器拿它们一条条去比中间代码，对得上就改。') },
+  { lab: 'rewrite', step: 4, term: T('使用次数'), english: 'Use count', definition: T('一个 SSA 值被别的值或基本块的结尾用到几次；数到 0 就可以删掉。') },
+  { lab: 'rewrite', step: 6, term: T('规范形式'), english: 'Canonical form', definition: T('同一个意思有几种写法时约定只用的那一种，例如常数总放在左边；后面的规则只要认这一种。') },
+  { lab: 'rewrite', step: 7, term: T('终止性'), english: 'Termination', definition: T('不管从什么输入开始，过程都会在有限步以后停下来。') },
 ];

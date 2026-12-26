@@ -30,12 +30,13 @@ const chinese = (pairs: [string, string][]) =>
  * Chinese needs no space between sentences, English and German do, so join them with
  * sentences() from src/i18n. Words that start with a quote, a single letter and a dot, or contain
  * @ are names such as „Symbol.Attribut“, p.Feld or f@1.Parameter; links are skipped too, and so are
- * the wide forms of V8's bytecode, LdaSmi.Wide and LdaSmi.ExtraWide, and the classes java.lang.X and Outer.X of lab 79.
+ * the wide forms of V8's bytecode, LdaSmi.Wide and LdaSmi.ExtraWide, the classes java.lang.X and Outer.X of lab 79,
+ * and names of Go code in lab 81, such as v_0.Op and typ.UInt64.
  */
 const JOINED = /\S*[a-z0-9)\]”’%äöüß][.!?][A-ZÄÖÜ]\S*/g;
 const joined = (pairs: [string, string][]) =>
   pairs.flatMap(([path, text]) =>
-    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\/|^\w+\.(Extra)?Wide$|^(java\.lang|Outer)\.\w+[),.;]*$/.test(word)).map(([word]) => `${path}: ${word}`),
+    [...text.matchAll(JOINED)].filter(([word]) => !/^[„“"‘'(`]|^[A-Za-z][.]|@|:\/\/|^\w+\.(Extra)?Wide$|^(java\.lang|Outer)\.\w+[),.;]*$|\b(types?|typ|cond|[a-z][\d_]*|Func|Config)\.(Op|Args|AuxInt|Type|TypeFlags|Types|Config|Uses|Pos|Block|AddArg\d?|U?Int\d+|Bool)\b/.test(word)).map(([word]) => `${path}: ${word}`),
   );
 
 /** Numbers and booleans of a result in walk order: everything a translation must not change. */
@@ -138,6 +139,7 @@ async function labs() {
     tiered: (await import('../compiler/tiered')).analyzeTiered,
     symtab: (await import('../compiler/symtab')).analyzeSymtab,
     exceptions: (await import('../compiler/exceptions')).analyzeExceptions,
+    rewrite: (await import('../compiler/rewrite')).analyzeRewrite,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -217,6 +219,7 @@ async function labs() {
     ['tiered', (await import('./tiered')).tieredPresets, own.tiered],
     ['symtab', (await import('./symtab')).symtabPresets, own.symtab],
     ['exceptions', (await import('./exceptions')).exceptionsPresets, own.exceptions],
+    ['rewrite', (await import('./rewrite')).rewritePresets, own.rewrite],
   ];
   return lists;
 }
@@ -294,6 +297,7 @@ const CONTENT = {
   tiered: () => import('./tiered'),
   symtab: () => import('./symtab'),
   exceptions: () => import('./exceptions'),
+  rewrite: () => import('./rewrite'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

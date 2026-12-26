@@ -71,6 +71,7 @@ import { pyobjectLesson } from './pyobject';
 import { tieredLesson } from './tiered';
 import { symtabLesson } from './symtab';
 import { exceptionsLesson } from './exceptions';
+import { rewriteLesson } from './rewrite';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -179,6 +180,11 @@ export const chapters = [
     number: '23',
     title: T('Julia编译器（二）：如何利用LLVM的优化和后端功能？'),
     file: '23 Julia编译器（二）：如何利用LLVM的优化和后端功能？.md',
+  },
+  {
+    number: '24',
+    title: T('Go语言编译器：把它当作教科书吧'),
+    file: '24 Go语言编译器：把它当作教科书吧.md',
   },
   {
     number: '25',
@@ -1164,6 +1170,7 @@ export const lessons: Lesson[] = [
   tieredLesson,
   symtabLesson,
   exceptionsLesson,
+  rewriteLesson,
 ];
 export const flowPresets = [
   {

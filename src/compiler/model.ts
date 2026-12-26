@@ -78,7 +78,8 @@ export type Stage =
   | 'pyobject'
   | 'tiered'
   | 'symtab'
-  | 'exceptions';
+  | 'exceptions'
+  | 'rewrite';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

@@ -82,6 +82,7 @@ const LABS = [
   'tiered',
   'symtab',
   'exceptions',
+  'rewrite',
 ];
 const NAMES = {
   en: {

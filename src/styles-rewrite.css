@@ -1,0 +1,28 @@
+/* Lab 81 reuses the cards and the program listing of lab 79; generated code and SSA values are its own. */
+.rw-view .sy-source { max-height: none; }
+.rw-code { margin: 0; padding: 9px 11px; border: 1px solid #d3dbe5; border-radius: 6px; background: #f8fafd; color: #4c5d75; font: 13px/1.6 var(--mono); white-space: pre; }
+.rw-code .own { color: #17335c; background: #e4ecf8; }
+.rw-view .rw-rule code { display: block; padding: 7px 10px; border-left: 3px solid #3c5f92; background: #eef3fa; color: #17335c; overflow-wrap: anywhere; }
+.rw-names { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; }
+.rw-view .rw-names code { padding: 1px 7px; border: 1px solid #c9d5e4; border-radius: 5px; background: #f8fafd; color: #1f2937; }
+.rw-change { display: grid; gap: 6px; margin: 8px 0 0; }
+.rw-change > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.rw-change dt { color: #4c5d75; font-size: 13px; }
+.rw-change dd { display: grid; gap: 3px; margin: 0; font-size: 13px; }
+.rw-view .rw-change code { color: #1f2937; overflow-wrap: anywhere; }
+.rw-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rw-block { min-width: 0; }
+.rw-view .rw-block h4 { display: flex; gap: 10px; align-items: baseline; margin: 0 0 4px; }
+.rw-block small { color: #4c5d75; font-weight: 400; }
+.rw-view .loopopt-table th { color: #42536a; }
+.rw-view .loopopt-table td { padding-block: 4px; color: #1f2937; }
+.rw-view .loopopt-table code { color: inherit; }
+.rw-view .rw-values td:nth-child(2) { min-width: 230px; }
+.rw-view .rw-values tfoot td { border-top: 2px solid #c9d5e4; }
+.rw-view .rw-values .unused td { color: #5b6573; }
+.rw-view .rw-values .now td { background: #ffe9bd; color: #4d3708; font-weight: 700; }
+.rw-view .rw-values .fresh td { background: #d5f1e6; color: #0d3f2e; }
+.rw-view .rw-verdicts td:last-child { min-width: 88px; }
+.rw-view .rw-verdicts td:nth-child(2) { min-width: 250px; overflow-wrap: anywhere; }
+.rw-view .rw-verdicts .wrong td, .rw-view .rw-results td.wrong { background: #fde2dd; color: #7a1c0e; }
+.rw-view .rw-results td { font-variant-numeric: tabular-nums; }
