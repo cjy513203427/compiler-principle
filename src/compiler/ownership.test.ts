@@ -102,6 +102,12 @@ describe('moves and drops', () => {
     expect(verdict('let v = Pair { a: File("a"), b: File("b") };\nsend(v.a);\nlet Pair { a: x, b: _ } = v;')).toBe('E0382@8');
   });
 
+  it('needs mut for every way to write a field', () => {
+    // rustc 1.97 answers E0594 for each of them. Lab 88 first saw only the +=.
+    const verdict = (text: string, mut = '') => codes(analyze(`struct P { a: i32, b: bool }\nfn main() {\nlet ${mut}p = P { a: 1, b: true };\n${text}\n}`).rust);
+    for (const text of ['p.a = 2;', 'p.a = 1 + 1;', 'p.a += 1;', 'p.b = ask();', 'p.b = ask() && ask();', 'p.a = if ask() { 1 } else { 2 };']) { expect([text, verdict(text)]).toEqual([text, 'E0594@4']); expect(verdict(text, 'mut ')).toBe(''); }
+  });
+
   it('closes every file exactly once in random programs', () => {
     let ran = 0;
     let flagged = 0;

@@ -1,5 +1,5 @@
 import { T } from '../i18n';
-import { isCopy, placeKey, placeName, placeType, readRust, typeName, type RsBlock, type RsFunction, type RsIssue, type RsOperand, type RsPlace, type RsProgram, type RsRvalue, type RsSpan, type RsStatement, type RsStruct, type RsType, type RsValue } from './minirust';
+import { isCopy, needsDrop, placeKey, placeName, placeType, readRust, typeName, type RsBlock, type RsFunction, type RsIssue, type RsOperand, type RsPlace, type RsProgram, type RsRvalue, type RsSpan, type RsStatement, type RsStruct, type RsType, type RsValue } from './minirust';
 
 /**
  * Lab 88: who has to drop a value. The checker follows moves over the control flow graph, as rustc's borrow checker does on
@@ -42,11 +42,6 @@ export const OWN_LIMITS = { frames: 300, steps: 20_000, depth: 40, output: 200 }
 
 /* ------------------------------------------------------------------- types */
 
-export function needsDrop(structs: Map<string, RsStruct>, type: RsType): boolean {
-  if (type.kind !== 'struct') return false;
-  const struct = structs.get(type.name)!;
-  return struct.hasDrop || struct.fields.some((field) => needsDrop(structs, field.type));
-}
 /** In Rattle a struct has to be used up unless it derives or implements `Drop`. */
 export function isLinear(structs: Map<string, RsStruct>, type: RsType) {
   if (type.kind !== 'struct') return false;
@@ -56,7 +51,7 @@ export function isLinear(structs: Map<string, RsStruct>, type: RsType) {
 
 /* ------------------------------------------------------------- move paths */
 
-function rvaluePlaces(value: RsRvalue): { operand?: RsOperand; place?: RsPlace }[] {
+export function rvaluePlaces(value: RsRvalue): { operand?: RsOperand; place?: RsPlace }[] {
   switch (value.kind) {
     case 'ref': return [{ place: value.of }];
     case 'struct': return value.fields.map((operand) => ({ operand }));
@@ -65,7 +60,7 @@ function rvaluePlaces(value: RsRvalue): { operand?: RsOperand; place?: RsPlace }
   }
 }
 /** The operands of a statement in the order in which they are read. */
-function operandsOf(statement: RsStatement): RsOperand[] {
+export function operandsOf(statement: RsStatement): RsOperand[] {
   if (statement.kind === 'assign') return rvaluePlaces(statement.value).flatMap(({ operand }) => operand ?? []);
   return statement.kind === 'call' || statement.kind === 'print' ? statement.args : [];
 }
@@ -112,7 +107,7 @@ class Paths {
 type Flow = Uint8Array;
 /** What has to be there before a field or the target of a reference can be written. */
 const holder = (place: RsPlace): RsPlace => ({ local: place.local, path: place.path.includes('*') ? place.path.slice(0, place.path.indexOf('*')) : place.path.slice(0, -1) });
-class Checker {
+export class Checker {
   readonly paths: Paths;
   readonly before: Flow[][] = [];
   private entries: (Flow | undefined)[];

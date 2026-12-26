@@ -147,6 +147,7 @@ async function labs() {
     tiles: (await import('../compiler/tiles')).analyzeTiles,
     gosched: (await import('../compiler/gosched')).analyzeGo,
     ownership: (await import('../compiler/ownership')).analyzeOwnership,
+    borrowck: (await import('../compiler/borrowck')).analyzeBorrows,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -234,6 +235,7 @@ async function labs() {
     ['tiles', (await import('./tiles')).tilesPresets, own.tiles],
     ['gosched', (await import('./gosched')).goschedPresets, own.gosched],
     ['ownership', (await import('./ownership')).ownershipPresets, own.ownership],
+    ['borrowck', (await import('./borrowck')).borrowckPresets, own.borrowck],
   ];
   return lists;
 }
@@ -319,6 +321,7 @@ const CONTENT = {
   tiles: () => import('./tiles'),
   gosched: () => import('./gosched'),
   ownership: () => import('./ownership'),
+  borrowck: () => import('./borrowck'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

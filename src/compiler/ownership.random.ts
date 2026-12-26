@@ -24,7 +24,7 @@ const FIELDS: Record<Type, [name: string, type: Type][]> = {
 const TYPES: Type[] = ['File', 'File', 'File', 'Pair', 'Pair', 'Note', 'Mixed', 'Deep', 'Own'];
 
 /** Random small Rust programs for the tests of lab 88 and for comparing it with rustc. Every File has a label of its own. */
-export function randomRust(seed: number, size: number): string {
+export function randomRust(seed: number, size: number, { numbers = false } = {}): string {
   const random = seededRandom(seed);
   for (let skip = 0; skip < 5; skip++) random(2);
   const chance = (percent: number) => random(100) < percent;
@@ -66,6 +66,11 @@ export function randomRust(seed: number, size: number): string {
     const inner = (inLoop: boolean) => block(variables, depth + 1, inLoop, 1 + random(3), `${indent}    `);
     const mut = (percent: number) => (chance(percent) ? 'mut ' : '');
     const statement = (): boolean => {
+      if (numbers && variables.some(({ type }) => type === 'Mixed') && chance(20)) {
+        const { name } = pick(variables.filter(({ type }) => type === 'Mixed'));
+        lines.push(pick([() => `${name}.n = ${random(9)};`, () => `${name}.n += ${random(9)};`, () => `${name}.n = if ${test(variables)} { ${random(9)} } else { ${name}.n };`, () => `println!("{}", ${name}.n);`])());
+        return true;
+      }
       const kind = variables.length ? random(100) : 0;
       if (kind < 28) {
         const variable: Variable = { name: `v${names++}`, type: pick(TYPES) };

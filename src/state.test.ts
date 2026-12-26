@@ -75,6 +75,7 @@ import { lineendsPresets } from './content/lineends';
 import { tilesPresets } from './content/tiles';
 import { goschedPresets } from './content/gosched';
 import { ownershipPresets } from './content/ownership';
+import { borrowckPresets } from './content/borrowck';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -788,4 +789,13 @@ it('opens the lab on ownership, moves and drops with its preset and a bounded pr
   expect(readUrl('?lab=ownership&code=' + 'a'.repeat(2001)).source).toBe(ownershipPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { ownership: '谁来丢弃：Rust 和 Rattle 的所有权' }, completed: ['ownership'] }))
     .toEqual({ version: 1, notes: { ownership: '谁来丢弃：Rust 和 Rattle 的所有权' }, completed: ['ownership'] });
+});
+it('opens the lab on borrow checking with its preset and a bounded program', () => {
+  expect(readUrl('?lab=borrowck')).toMatchObject({ route: 'borrowck', source: borrowckPresets[0].code });
+  for (const preset of borrowckPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'borrowck', borrowckPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'borrowck', source: borrowckPresets[2].code, step: 3 });
+  expect(readUrl('?lab=borrowck&code=' + 'a'.repeat(2001)).source).toBe(borrowckPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { borrowck: '借出去多久：Rust 和 Rattle 的借用检查' }, completed: ['borrowck'] }))
+    .toEqual({ version: 1, notes: { borrowck: '借出去多久：Rust 和 Rattle 的借用检查' }, completed: ['borrowck'] });
 });

@@ -57,6 +57,7 @@ import { analyzeLineends } from '../compiler/lineends';
 import { analyzeTiles } from '../compiler/tiles';
 import { analyzeGo } from '../compiler/gosched';
 import { analyzeOwnership } from '../compiler/ownership';
+import { analyzeBorrows } from '../compiler/borrowck';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -120,6 +121,7 @@ import { lineendsPresets } from './lineends';
 import { tilesPresets } from './tiles';
 import { goschedPresets } from './gosched';
 import { ownershipPresets } from './ownership';
+import { borrowckPresets } from './borrowck';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -239,6 +241,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['tiles', tilesPresets, analyzeTiles],
   ['gosched', goschedPresets, analyzeGo],
   ['ownership', ownershipPresets, analyzeOwnership],
+  ['borrowck', borrowckPresets, analyzeBorrows],
 ];
 
 /**
@@ -362,6 +365,7 @@ const panelFiles: Record<string, string> = {
   'TilesView.tsx': 'tiles',
   'GoschedView.tsx': 'gosched',
   'OwnershipView.tsx': 'ownership',
+  'BorrowckView.tsx': 'borrowck',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -475,7 +479,7 @@ describe('glossary', () => {
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,
   // a code or bytecode generator: 代码生成器, something that stays the same: 循环不变代码,
   // the seam in 类型变成).
-  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突', '优先级', '生成器', '不变', '型变']);
+  const everydayWords = new Set(['根', '引用', '项目', '对象', '函数', '冲突', '优先级', '生成器', '不变', '型变', '借用', '来源']);
   // The abbreviation in an English name, e.g. AST in Abstract syntax tree (AST), belongs to that term's lab.
   const abbreviations = glossary.flatMap((entry) =>
     [...entry.english.matchAll(/\(([A-Z]{2,})\)/g)].map((match) => ({ lab: entry.lab, term: match[1] })),

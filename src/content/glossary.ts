@@ -616,4 +616,10 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'ownership', step: 4, term: T('丢弃标志'), english: 'Drop flag', definition: T('编译器加的布尔变量，记住一个变量在运行时还有没有值，离开作用域时据此决定要不要丢弃。') },
   { lab: 'ownership', step: 8, term: T('仿射类型'), english: 'Affine type', definition: T('值最多用一次、不用也可以的类型；Rust 里不能 Copy 的类型都是这样。') },
   { lab: 'ownership', step: 8, term: T('线性类型'), english: 'Linear type', definition: T('值必须正好用一次的类型，不能悄悄丢弃；Rattle 的 struct 默认如此。') },
+  { lab: 'borrowck', step: 1, term: T('借用'), english: 'Borrowing', definition: T('用引用临时使用一个值，不换主人；同时可以有许多只读的引用，或者只有一个可变的引用。') },
+  { lab: 'borrowck', step: 2, term: T('借用检查'), english: 'Borrow checking', definition: T('编译时算出每次借用活到哪里，拒绝在这期间动了借出去的东西的程序。') },
+  { lab: 'borrowck', step: 3, term: T('非词法生命周期'), english: 'Non-lexical lifetimes (NLL)', definition: T('借用到最后一次可能的使用为止，不看花括号；稳定版 rustc 从 2018 年起用的规则。') },
+  { lab: 'borrowck', step: 5, term: T('来源'), english: 'Origin', definition: T('引用类型里的编号，代表这个引用可能来自哪些借用；赋值、传参和返回让来源之间有了流向。') },
+  { lab: 'borrowck', step: 6, term: T('生命周期参数'), english: 'Lifetime parameter', definition: T('签名里像 \'a 这样的名字，写明返回的引用和哪些参数有关。') },
+  { lab: 'borrowck', step: 9, term: T('两段借用'), english: 'Two-phase borrow', definition: T('编译器为调用自动补上的可变借用先占位，调用开始时才生效，之间还许别人读。') },
 ];

@@ -83,6 +83,7 @@ import { lineendsPresets } from './content/lineends';
 import { tilesPresets } from './content/tiles';
 import { goschedPresets } from './content/gosched';
 import { ownershipPresets } from './content/ownership';
+import { borrowckPresets } from './content/borrowck';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -223,6 +224,8 @@ export function readUrl(search: string) {
         ? goschedPresets[0].code
         : route === 'ownership'
         ? ownershipPresets[0].code
+        : route === 'borrowck'
+        ? borrowckPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

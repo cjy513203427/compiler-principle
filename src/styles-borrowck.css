@@ -1,0 +1,24 @@
+/* Lab 89: how long each borrow lives under three rules. The rest comes from the styles of lab 88. */
+.bk-source { max-height: 560px; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; }
+.bk-view .bk-source .ow-code { max-height: none; overflow: visible; border: 0; background: none; padding-top: 0; }
+.bk-view .bk-source .ow-code li { gap: 0; }
+.bk-source .ow-code li > code { margin-left: 12px; }
+.bk-head { display: flex; position: sticky; top: 0; z-index: 1; width: max-content; min-width: 100%; box-sizing: border-box; padding-left: 4px; border-bottom: 1px solid #e2e8f0; background: #f8fafd; }
+.bk-head > span { flex: none; width: calc(2.4em * 12 / 13 + 1px); font-size: 13px; }
+.bk-head > b { flex: none; width: 28px; color: #5b6573; font: 600 11px/22px var(--mono); text-align: center; }
+.bk-head > b.now { color: #17335c; text-decoration: underline; }
+.bk-source .ow-code li > span { margin-right: 0; }
+.bk-bar { position: relative; flex: none; display: inline-block; width: 28px; height: 24px; }
+.bk-bar::before { position: absolute; top: 0; bottom: 0; left: 10px; box-sizing: border-box; width: 8px; content: ''; }
+.bk-bar.paths::before, .bk-bar.start::before { background: #2f5d9b; }
+.bk-bar.start::before { top: 4px; left: 7px; width: 14px; border-radius: 7px 7px 0 0; }
+.bk-bar.points::before { background: repeating-linear-gradient(45deg, #b35c00 0 2px, #fff 2px 5px); outline: 1px solid #b35c00; outline-offset: -1px; }
+.bk-bar.scope::before { border: solid #7d8590; border-width: 0 1px; background: #fff; }
+.bk-bar.paths.now::before, .bk-bar.start.now::before { background: #12294a; }
+.bk-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; color: #42536a; font-size: 13px; list-style: none; }
+.bk-view .bk-legend li { display: flex; align-items: center; margin: 0; }
+.bk-legend .bk-bar { height: 16px; }
+.bk-view .ow-verdicts p { margin: 0 0 8px; color: #42536a; }
+.bk-view .bk-loans td { white-space: nowrap; }
+.bk-view .bk-loans thead th { hyphens: auto; }
+.ow-mir code.bk-now { background: #dfeaf8; box-shadow: -8px 0 0 #dfeaf8, 8px 0 0 #dfeaf8; }

@@ -90,6 +90,7 @@ const LABS = [
   'tiles',
   'gosched',
   'ownership',
+  'borrowck',
 ];
 const NAMES = {
   en: {

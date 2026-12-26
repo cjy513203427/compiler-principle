@@ -21,10 +21,10 @@ export type RsStruct = RsSpan & {
 /** A step is the number of a field, or `*` for what a reference points to. */
 export type RsPlace = { local: number; path: (number | '*')[] };
 export type RsValue = number | boolean | string | null;
-export type RsOperand = RsSpan & ({ kind: 'copy' | 'move'; place: RsPlace } | { kind: 'const'; value: RsValue; type: RsType });
+export type RsOperand = RsSpan & ({ kind: 'copy' | 'move'; place: RsPlace; /** A `&T` that is lent on: only what it points to is read. */ lent?: boolean } | { kind: 'const'; value: RsValue; type: RsType });
 export type RsRvalue =
   | { kind: 'use'; of: RsOperand }
-  | { kind: 'ref'; mutable: boolean; of: RsPlace; /** Written by the compiler, as for an argument `p` of type `&mut T`. */ implicit?: boolean }
+  | { kind: 'ref'; mutable: boolean; of: RsPlace; /** Written by the compiler, as for an argument `p` of type `&mut T`. */ implicit?: boolean; /** Lent to an argument like that, a `&mut` counts as lent for reading until the call. */ reserved?: boolean }
   | { kind: 'struct'; name: string; fields: RsOperand[] }
   | { kind: 'binary'; op: string; left: RsOperand; right: RsOperand }
   | { kind: 'not' | 'negate'; of: RsOperand };
@@ -37,6 +37,8 @@ export type RsStatement = RsSpan & (
   /** A pattern that names every field takes the struct apart. In Rattle that uses the struct up. */
   | { kind: 'unpack'; place: RsPlace }
   | { kind: 'live'; local: number }
+  /** After `let x = if .. { .. } else { .. }` the value has to be good, even if nothing uses it. */
+  | { kind: 'seen'; local: number }
   | { kind: 'dead'; local: number; exit?: boolean });
 export type RsEnd = RsSpan & (
   | { kind: 'goto'; to: number; /** Written for `return`, `break` or `continue`. */ exit?: boolean }
@@ -44,7 +46,7 @@ export type RsEnd = RsSpan & (
   | { kind: 'return' }
   | { kind: 'stop' });
 export type RsBlock = { statements: RsStatement[]; end: RsEnd };
-export type RsLocal = RsSpan & { name: string; label: string; type: RsType; mutable: boolean; role: 'result' | 'parameter' | 'variable' | 'temporary' };
+export type RsLocal = RsSpan & { name: string; label: string; type: RsType; mutable: boolean; role: 'result' | 'parameter' | 'variable' | 'temporary'; /** Its lifetimes are written in the program. */ declared?: boolean; /** A constant that is lent lives in the data of the program. */ fixed?: boolean; /** A temporary that `let r = &mut f();` keeps as long as r: the number of r. */ keeper?: number };
 /** What is wrong whatever the paths look like. */
 export type RsFault = RsSpan & { local: number; code: 'E0505' | 'E0507' | 'E0509' | 'E0594' | 'E0596'; place: string; type?: string };
 export type RsFunction = RsSpan & {
@@ -119,7 +121,7 @@ type Statement = RsSpan & (
   | { kind: 'return'; value?: Expr }
   | { kind: 'break' | 'continue' });
 type Block = RsSpan & { statements: Statement[]; tail?: Expr };
-type Item = RsSpan & { name: string; regions: string[]; outlives: [string, string][]; params: { name: string; mutable: boolean; type: RsType; at: RsSpan }[]; result: RsType; body: Block; owner?: string };
+type Item = RsSpan & { name: string; at: RsSpan; regions: string[]; outlives: [string, string][]; params: { name: string; mutable: boolean; type: RsType; at: RsSpan }[]; result: RsType; body: Block; owner?: string };
 
 const INT: RsType = { kind: 'int' };
 const BOOL: RsType = { kind: 'bool' };
@@ -134,6 +136,7 @@ class Parser {
   readonly structs = new Map<string, RsStruct>();
   readonly items: Item[] = [];
   private written: { name: string; at: RsSpan; regions: number }[] = [];
+  private lifetimes: { name: string; at: RsSpan }[] = [];
   constructor(private tokens: Token[]) {}
 
   private get next() { return this.tokens[this.at]!; }
@@ -170,6 +173,11 @@ class Parser {
       const found = this.structs.get(name);
       if (!found) refuse(T('没有叫 {#0} 的类型。这里能写 i32、bool、&\'static str、引用和自己声明的 struct。', name), at);
       else if (regions && regions !== found.regions.length) refuse(T('{#0} 的生命周期参数个数不对。', name), at);
+    }
+    for (const struct of this.structs.values()) for (const { name, type } of struct.fields) if (positions(this.structs, type).includes('')) refuse(T('字段 {#0} 里的引用要写出生命周期，例如 struct {#1}<\'a>。', name, struct.name), struct);
+    for (const { name, params, result, at } of this.items) {
+      const lent = params.flatMap(({ type }) => positions(this.structs, type));
+      if (positions(this.structs, result).includes('') && lent.length !== 1) refuse(T('{#0} 返回的引用从哪里借来？参数里不是正好有一个生命周期，要写出来。', name), at);
     }
   }
 
@@ -220,6 +228,7 @@ class Parser {
       if (this.accept('(')) this.list(')', () => { fields.push({ name: String(fields.length), type: this.type() }); });
       this.expect(';');
     }
+    this.known(regions);
     this.structs.set(name.text, { ...this.span(from), name: name.text, tuple, regions, fields, derives, hasDrop: false });
   }
   private impl() {
@@ -245,7 +254,8 @@ class Parser {
     const body = this.block();
     this.expect('}');
     type.hasDrop = true;
-    this.items.push({ ...this.span(from), name: `${token.text}::drop`, regions: [], outlives: [], result: UNIT, body, owner: token.text,
+    this.known(type.regions);
+    this.items.push({ ...this.span(from), at: token, name: `${token.text}::drop`, regions: [], outlives: [], result: UNIT, body, owner: token.text,
       params: [{ name: 'self', mutable: false, at: self, type: { kind: 'ref', mutable: true, region: '', to: { kind: 'struct', name: token.text, regions: type.regions.map(() => '') } } }] });
   }
   private function() {
@@ -264,13 +274,28 @@ class Parser {
       params.push({ name: at.text, mutable, at, type: this.type() });
     });
     const result = this.accept('->') ? this.type() : UNIT;
-    this.items.push({ ...this.span(from), name: name.text, regions, outlives, params, result, body: this.block() });
+    const body = this.block();
+    this.known(regions);
+    this.items.push({ ...this.span(from), at: name, name: name.text, regions, outlives, params, result, body });
+  }
+  /** Every lifetime that was written since the last call has to be declared, or be 'static. */
+  private known(regions: string[]) {
+    for (const { name, at } of this.lifetimes) if (name !== "'static" && !regions.includes(name)) refuse(T('没有声明生命周期 {#0}。', name), at);
+    this.lifetimes = [];
+  }
+  /** A lifetime in a type. `'_` is the same as leaving it out. */
+  private lifetime(): string {
+    const token = this.take();
+    if (token.text === "'_") return '';
+    this.lifetimes.push({ name: token.text, at: token });
+    return token.text;
   }
   private type(): RsType {
+    this.apart();
     const token = this.next;
     if (this.accept('(')) { this.expect(')'); return UNIT; }
     if (this.accept('&')) {
-      const region = this.next.kind === 'lifetime' ? this.take().text : '';
+      const region = this.next.kind === 'lifetime' ? this.lifetime() : '';
       const mutable = this.accept('mut');
       if (!mutable && this.is('str')) { this.take(); if (region !== "'static") refuse(T('字符串的类型要写成 &\'static str。'), token); return STR; }
       return this.nested((): RsType => ({ kind: 'ref', mutable, region, to: this.type() }));
@@ -279,7 +304,7 @@ class Parser {
     if (name.text === 'i32') return INT;
     if (name.text === 'bool') return BOOL;
     const regions: string[] = [];
-    if (this.accept('<')) this.list('>', () => { if (this.next.kind !== 'lifetime') refuse(T('尖括号里只能写生命周期，例如 \'a。'), this.next); regions.push(this.take().text); });
+    if (this.accept('<')) this.list('>', () => { if (this.next.kind !== 'lifetime') refuse(T('尖括号里只能写生命周期，例如 \'a。'), this.next); regions.push(this.lifetime()); });
     this.written.push({ name: name.text, at: name, regions: regions.length });
     return { kind: 'struct', name: name.text, regions };
   }
@@ -414,10 +439,16 @@ class Parser {
     }
     return left;
   }
+  /** `&&x` borrows twice, though it is read as one sign. */
+  private apart() {
+    if (!this.is('&&')) return;
+    const { line, start, end } = this.next;
+    this.tokens.splice(this.at, 1, { line, start, end: start + 1, text: '&', kind: 'sign' }, { line, start: start + 1, end, text: '&', kind: 'sign' });
+  }
   private unary(structs: boolean): Expr {
     const from = this.next;
     return this.nested((): Expr => {
-      if (this.is('&&')) refuse(T('引用的引用请分两步写。'), from);
+      this.apart();
       if (this.accept('&')) { const mutable = this.accept('mut'); const of = this.unary(structs); return { ...this.span(from), kind: 'borrow', mutable, of }; }
       if (this.accept('*')) { const of = this.unary(structs); return { ...this.span(from), kind: 'deref', of }; }
       if (this.accept('!')) { const of = this.unary(structs); return { ...this.span(from), kind: 'not', of }; }
@@ -454,7 +485,7 @@ class Parser {
     }
     if (this.is('if', 'match', 'loop')) refuse(T('{#0} 只能写在 let 和等号右边、return 后面和一块代码的末尾。', token.text), token);
     const name = this.name(T('一个值'));
-    if (this.accept('(')) { const args = this.nested(() => this.list(')', () => this.binary(0))); return { ...this.span(token), kind: 'call', name: name.text, args }; }
+    if (this.accept('(')) { const args = this.nested(() => this.list(')', () => (this.is('{') ? this.wide() : this.binary(0)))); return { ...this.span(token), kind: 'call', name: name.text, args }; }
     if (structs && this.is('{') && /^[A-Z]/.test(name.text)) {
       this.take();
       const fields = this.nested(() => this.list('}', () => {
@@ -489,10 +520,29 @@ export function typeName(type: RsType): string {
 /** `memcpy` makes a second value of these, so reading one never moves it. */
 export const isCopy = (type: RsType) => type.kind !== 'struct' && !(type.kind === 'ref' && type.mutable);
 
+/** Whether anything happens when a value of this type is dropped. */
+export function needsDrop(structs: Map<string, RsStruct>, type: RsType): boolean {
+  if (type.kind !== 'struct') return false;
+  const struct = structs.get(type.name)!;
+  return struct.hasDrop || struct.fields.some((field) => needsDrop(structs, field.type));
+}
+
 /** The program with its answers for `ask()` taken from a first line such as `// ask = 1 0 1`. */
 function answersOf(source: string): boolean[] {
   const found = /^\s*\/\/\s*ask\s*=\s*([01 ]*)/.exec(source);
   return found ? [...found[1]!.replaceAll(' ', '')].slice(0, RS_LIMITS.answers).map((digit) => digit === '1') : [];
+}
+
+/** Every place in a type where a lifetime belongs, with its name or '' where it is left out. */
+export function positions(structs: Map<string, RsStruct>, type: RsType): string[] {
+  if (type.kind === 'ref') return [type.region, ...positions(structs, type.to)];
+  if (type.kind !== 'struct') return [];
+  return type.regions.length ? type.regions : structs.get(type.name)!.regions.map(() => '');
+}
+/** The type without the names of its lifetimes, which mean nothing in another function. */
+function bare(type: RsType): RsType {
+  if (type.kind === 'ref') return { ...type, region: '', to: bare(type.to) };
+  return type.kind === 'struct' ? { ...type, regions: [] } : type;
 }
 
 export const placeKey = (place: RsPlace) => [place.local, ...place.path].join('.');
@@ -536,11 +586,13 @@ class Builder {
   private faults: RsFault[] = [];
   /** What the arguments that are already worked out have borrowed. */
   private held: RsPlace[] = [];
+  /** Temporaries that last until a scope around their statement ends. */
+  private longer = new Map<Expr, { scope: Scope; owner: number }>();
   constructor(private item: Item, private structs: Map<string, RsStruct>, private items: Map<string, Item>) {}
 
   build(): RsFunction {
     const { item } = this;
-    this.locals.push({ ...at(item), name: '', label: T('返回值'), type: item.result, mutable: true, role: 'result' });
+    this.locals.push({ ...at(item), name: '', label: T('返回值'), type: item.result, mutable: true, role: 'result', declared: true });
     this.rooms.push({ statements: [] });
     const exit = this.room();
     this.leave = { depth: 0, block: exit, nodes: new Map(), used: false };
@@ -565,23 +617,26 @@ class Builder {
   lines = '';
 
   private room() { if (this.rooms.length >= RS_LIMITS.blocks * 2) refuse(T('这个函数的分支太多。'), this.item); return this.rooms.push({ statements: [] }) - 1; }
-  private emit(statement: RsStatement) { this.rooms[this.now]!.statements.push(statement); }
+  private emitted: RsStatement[] = [];
+  private emit(statement: RsStatement) { this.rooms[this.now]!.statements.push(statement); this.emitted.push(statement); }
   private finish(end: RsEnd) { this.rooms[this.now]!.end ??= end; }
   private local(name: string, type: RsType, mutable: boolean, role: RsLocal['role'], span: RsSpan) {
     const same = this.locals.filter((other) => other.name === name && name).length;
     const number = this.locals.length;
-    return this.locals.push({ ...at(span), name, label: name ? (same ? `${name}#${same + 1}` : name) : `_${number}`, type, mutable, role }) - 1;
+    return this.locals.push({ ...at(span), name, label: name ? (same ? `${name}#${same + 1}` : name) : `_${number}`, type, mutable, role, ...(role === 'parameter' && { declared: true }) }) - 1;
   }
   private type(place: RsPlace) { return placeType(this.structs, this.locals, place); }
+  private settle(local: number, type: RsType) { this.locals[local]!.type = bare(type); }
   private fault(code: RsFault['code'], place: RsPlace, span: RsSpan, type?: string) {
+    if (this.faults.some((other) => other.code === code && other.start === span.start && other.end === span.end)) return;
     this.faults.push({ ...at(span), local: place.local, code, place: placeName(this.structs, this.locals, place), ...(type && { type }) });
   }
 
   /* ------------------------------------------------------------- scopes */
 
-  private schedule(local: number, what: Scheduled['what']) {
+  private schedule(local: number, what: Scheduled['what'], scope = this.scopes.at(-1)!) {
     if (what === 'value' && this.locals[local]!.type.kind !== 'struct') return;
-    this.scopes.at(-1)!.drops.push({ local, what, id: this.drops++ });
+    scope.drops.push({ local, what, id: this.drops++ });
   }
   private release({ local, what, id }: Scheduled, span: RsSpan, exit = false) {
     if (what === 'storage') this.emit({ ...span, kind: 'dead', local, ...(exit && { exit }) });
@@ -701,6 +756,7 @@ class Builder {
   }
   private let(statement: Statement & { kind: 'let' }) {
     const { pattern, type, value } = statement;
+    this.keep(value, { scope: this.scopes.at(-1)!, owner: this.locals.length });
     const declare = (name: string, mutable: boolean, of: RsType, span: RsSpan) => {
       const local = this.local(name, of, mutable, 'variable', span);
       this.emit({ ...at(statement), kind: 'live', local });
@@ -708,6 +764,7 @@ class Builder {
     };
     if (pattern.kind === 'name') {
       const local = declare(pattern.name, pattern.mutable, type ?? NEVER, pattern);
+      if (type) this.locals[local]!.declared = true;
       const scope = this.scopes.at(-1)!;
       scope.drops.push({ local, what: 'storage', id: this.drops++ });
       if (value) {
@@ -715,7 +772,8 @@ class Builder {
           const found = this.into({ local, path: [] }, value, type);
           if (type) this.demand(found, type, value);
           else if (found.kind === 'never') refuse(T('这里算不出一个值。'), value);
-          else this.locals[local]!.type = found;
+          else this.settle(local, found);
+          if (value.kind === 'if' || value.kind === 'block') this.emit({ ...at(statement), kind: 'seen', local });
         });
         this.schedule(local, 'value');
       } else scope.drops.push({ local, what: 'value', id: this.drops++ });
@@ -730,8 +788,8 @@ class Builder {
         const temporary = this.temporary(value!);
         place = { local: temporary, path: [] };
         const found = this.into(place, value!, type);
-        this.locals[temporary]!.type = found;
-        this.schedule(temporary, 'value');
+        this.settle(temporary, found);
+        this.lasting(temporary);
       }
       const whole = this.type(place);
       if (type) this.demand(whole, type, value!);
@@ -748,7 +806,7 @@ class Builder {
         if (of.kind !== 'name') continue;
         const index = struct.fields.findIndex((field) => field.name === name);
         const from: RsPlace = { local: place.local, path: [...place.path, index] };
-        const local = declare(of.name, of.mutable, this.type(from), of);
+        const local = declare(of.name, of.mutable, bare(this.type(from)), of);
         this.emit({ ...at(statement), kind: 'assign', to: { local, path: [] }, value: { kind: 'use', of: this.read(from, of) } });
         if (names.some(([other]) => other === of.name)) refuse(T('{#0} 声明了两次。', of.name), of);
         names.push([of.name, local]);
@@ -768,21 +826,29 @@ class Builder {
       const fresh = known.kind === 'never' && !place.path.length;
       if (op !== '=') {
         if (known.kind !== 'int') refuse(T('{#0} 只能用在 i32 上。', op), statement);
-        const right = this.operand(value, INT);
+        let right = this.operand(value, INT);
         this.demand(this.operandType(right), INT, value);
         this.writable(place, statement);
-        this.emit({ ...at(statement), kind: 'assign', to: place, value: { kind: 'binary', op: op[0]!, left: { ...at(to), kind: 'copy', place }, right } });
+        // Numbers read the right side first, also where that goes through a reference.
+        if (right.kind !== 'const' && right.place.path.includes('*')) {
+          const read = this.temporary(value, INT);
+          this.emit({ ...at(value), kind: 'assign', to: { local: read, path: [] }, value: { kind: 'use', of: right } });
+          right = { ...at(value), kind: 'copy', place: { local: read, path: [] } };
+        }
+        this.emit({ ...at(statement), kind: 'assign', to: place, value: { kind: 'binary', op: op[0]!, left: { ...at(statement), kind: 'copy', place }, right } });
         return;
       }
-      if (isCopy(known) && !fresh) {
+      if (isCopy(known) && !fresh && value.kind !== 'if' && value.kind !== 'block') {
+        const earlier = this.emitted.length;
         const found = this.into(place, value, known, () => this.writable(place, statement));
+        for (const written of this.emitted.slice(earlier)) if ((written.kind === 'assign' || written.kind === 'call') && written.to === place) Object.assign(written, at(statement));
         this.demand(found, known, value);
         return;
       }
       const temporary = this.temporary(value);
       const found = this.into({ local: temporary, path: [] }, value, fresh ? undefined : known);
-      if (fresh) { if (found.kind === 'never') refuse(T('这里算不出一个值。'), value); this.locals[place.local]!.type = found; } else this.demand(found, known, value);
-      this.locals[temporary]!.type = found.kind === 'never' ? known : found;
+      if (fresh) { if (found.kind === 'never') refuse(T('这里算不出一个值。'), value); this.settle(place.local, found); } else this.demand(found, known, value);
+      this.settle(temporary, found.kind === 'never' ? known : found);
       this.writable(place, statement);
       const target = this.type(place);
       if (target.kind === 'struct') this.emit({ ...at(statement), kind: 'drop', place, why: 'assign', id: this.drops++ });
@@ -792,12 +858,9 @@ class Builder {
   /** Fields of a variable without `mut`, and what `&T` points to, can't be written. */
   private writable(place: RsPlace, span: RsSpan) { if (place.path.length && !this.mutable(place)) this.fault('E0594', place, span); }
   private mutable(place: RsPlace): boolean {
-    for (let index = place.path.length - 1; index >= 0; index--) {
-      if (place.path[index] !== '*') continue;
-      const type = this.type({ local: place.local, path: place.path.slice(0, index) });
-      if (type.kind === 'ref') return type.mutable;
-    }
-    return this.locals[place.local]!.mutable || this.locals[place.local]!.role === 'temporary';
+    // Behind a `&T` nothing can be written, not even through a `&mut` that lies there.
+    const through = place.path.flatMap((step, index) => { const type = step === '*' ? this.type({ local: place.local, path: place.path.slice(0, index) }) : undefined; return type?.kind === 'ref' ? [type.mutable] : []; });
+    return through.length ? through.every(Boolean) : this.locals[place.local]!.mutable || this.locals[place.local]!.role === 'temporary';
   }
 
   /* -------------------------------------------------------- expressions */
@@ -839,11 +902,45 @@ class Builder {
     return undefined;
   }
   /** Gives a new value a place of its own until the end of the statement. */
-  private spill(expr: Expr): RsPlace {
+  private spill(expr: Expr, mutable = false): RsPlace {
     const local = this.temporary(expr);
-    this.locals[local]!.type = this.into({ local, path: [] }, expr);
-    this.schedule(local, 'value');
+    this.settle(local, this.into({ local, path: [] }, expr));
+    if (!mutable && this.constant(expr) && !needsDrop(this.structs, this.locals[local]!.type)) this.locals[local]!.fixed = true;
+    else { const longer = this.longer.get(expr); this.lasting(local, longer?.scope); if (longer) this.locals[local]!.keeper = longer.owner; }
     return { local, path: [] };
+  }
+  /** Both the value and its memory go at the end of the scope. */
+  private lasting(local: number, scope = this.scopes.at(-1)!) {
+    scope.drops.push({ local, what: 'storage', id: this.drops++ });
+    this.schedule(local, 'value', scope);
+  }
+  private constant(expr: Expr): boolean {
+    switch (expr.kind) {
+      case 'const': return true;
+      case 'negate': case 'not': return this.constant(expr.of);
+      case 'binary': return this.constant(expr.left) && this.constant(expr.right);
+      case 'struct': return expr.fields.every(({ value }) => this.constant(value));
+      case 'call': return this.structs.has(expr.name) && expr.args.every((arg) => this.constant(arg));
+      case 'borrow': return !expr.mutable && this.constant(expr.of);
+      case 'name': return this.find(expr.name) === undefined;
+      default: return false;
+    }
+  }
+  /** `let r = &f();` keeps the value of f() as long as r. */
+  private keep(expr: Expr | undefined, scope: { scope: Scope; owner: number }) {
+    if (!expr) return;
+    if (expr.kind === 'borrow') {
+      let of = expr.of;
+      for (;;) {
+        this.longer.set(of, scope);
+        if (of.kind === 'borrow') { this.keep(of, scope); break; }
+        if (of.kind !== 'field' && of.kind !== 'deref') { this.keep(of, scope); break; }
+        of = of.of;
+      }
+    } else if (expr.kind === 'struct') for (const { value } of expr.fields) this.keep(value, scope);
+    else if (expr.kind === 'call' && this.structs.has(expr.name)) for (const arg of expr.args) this.keep(arg, scope);
+    else if (expr.kind === 'block') this.keep(expr.body.tail, scope);
+    else if (expr.kind === 'if') { this.keep(expr.yes.tail, scope); this.keep(expr.no?.tail, scope); }
   }
   /** Reads a place: a copy if its type allows that, a move otherwise. */
   private read(place: RsPlace, span: RsSpan): RsOperand {
@@ -881,13 +978,13 @@ class Builder {
     const local = this.temporary(expr);
     const to: RsPlace = { local, path: [] };
     const type = this.into(to, expr, want);
-    this.locals[local]!.type = type;
+    this.settle(local, type);
     return { ...at(expr), kind: isCopy(type) ? 'copy' : 'move', place: to };
   }
   private discard(expr: Expr): RsType {
     const local = this.temporary(expr);
     const type = this.into({ local, path: [] }, expr);
-    this.locals[local]!.type = type;
+    this.settle(local, type);
     this.schedule(local, 'value');
     return type;
   }
@@ -900,13 +997,14 @@ class Builder {
       const type = this.type(place);
       // Where a type is asked for, a `&mut` is lent on instead of moved.
       if (type.kind === 'ref' && want?.kind === 'ref' && type.mutable) return write({ kind: 'ref', mutable: want.mutable, of: { local: place.local, path: [...place.path, '*'] }, implicit: true }, { ...type, mutable: want.mutable });
-      return use(this.read(place, expr));
+      const read = this.read(place, expr);
+      return use(type.kind === 'ref' && want?.kind === 'ref' && !before && read.kind !== 'const' ? { ...read, lent: true } : read);
     }
     switch (expr.kind) {
       case 'const': return use({ ...at(expr), kind: 'const', value: expr.value, type: expr.type });
       case 'name': return write({ kind: 'struct', name: expr.name, fields: [] }, { kind: 'struct', name: expr.name, regions: [] });
       case 'borrow': {
-        const of = this.place(expr.of) ?? this.spill(expr.of);
+        const of = this.place(expr.of) ?? this.spill(expr.of, expr.mutable);
         const type = this.type(of);
         if (type.kind === 'never') refuse(T('这里还不知道它的类型，请在 let 里写出来。'), expr.of);
         if (expr.mutable && !this.mutable(of)) this.fault('E0596', of, expr);
@@ -917,10 +1015,21 @@ class Builder {
       case 'binary': return this.binary(to, expr, write);
       case 'struct': return this.construct(expr, expr.name, expr.fields, write);
       case 'call': return this.call(to, expr, before);
-      case 'block': return this.block(expr.body, to, want);
-      case 'if': return this.branches(to, expr, want);
+      case 'block': return this.lentOn(to, expr, () => this.block(expr.body, to, want));
+      case 'if': return this.lentOn(to, expr, () => this.branches(to, expr, want));
       default: return refuse(T('这里算不出一个值。'), expr);
     }
+  }
+  /** A `&mut` that comes out of a block is lent on when the block has ended and its temporaries are gone. */
+  private lentOn(to: RsPlace, expr: Expr, lower: () => RsType): RsType {
+    const earlier = this.emitted.length;
+    const type = lower();
+    if (type.kind !== 'ref' || !type.mutable) return type;
+    const local = this.temporary(expr);
+    this.settle(local, type);
+    for (const statement of this.emitted.slice(earlier)) if ((statement.kind === 'assign' || statement.kind === 'call') && statement.to === to) statement.to = { local, path: [] };
+    this.emit({ ...at(expr), kind: 'assign', to, value: { kind: 'ref', mutable: true, of: { local, path: ['*'] }, implicit: true } });
+    return type;
   }
   private binary(to: RsPlace, expr: Expr & { kind: 'binary' }, write: (value: RsRvalue, type: RsType) => RsType): RsType {
     const { op } = expr;
@@ -946,11 +1055,14 @@ class Builder {
     return write({ kind: 'binary', op, left, right }, ['+', '-', '*'].includes(op) ? INT : BOOL);
   }
   /** Borrows made for one argument last until the call. */
-  private operands(args: Expr[], wants: RsType[]): RsOperand[] {
+  private operands(args: Expr[], wants: RsType[], reserve: boolean): RsOperand[] {
     const before = this.held.length;
     const found = args.map((arg, index) => {
-      const operand = this.operand(arg, wants[index], args.slice(index + 1).some(changes));
+      const later = args.slice(index + 1).some((other, more) => { const want = wants[index + 1 + more]!; return changes(other) || (want.kind === 'ref' && want.mutable); });
+      const operand = this.operand(arg, wants[index], later);
       this.demand(this.operandType(operand), wants[index]!, arg);
+      const lent = this.rooms[this.now]!.statements.at(-1);
+      if (reserve && lent?.kind === 'assign' && operand.kind !== 'const' && lent.to.local === operand.place.local && lent.value.kind === 'ref' && lent.value.implicit && lent.value.mutable) lent.value.reserved = true;
       if (arg.kind === 'borrow') { const last = this.rooms[this.now]!.statements.at(-1); if (last?.kind === 'assign' && last.value.kind === 'ref') this.held.push(last.value.of); }
       return operand;
     });
@@ -965,7 +1077,7 @@ class Builder {
       if (given.findIndex((other) => other.name === field.name) !== index) refuse(T('{#0} 写了两次。', field.name), field.at);
     });
     if (given.length !== struct.fields.length) refuse(T('{#0} 有 {#1} 个字段，这里给了 {#2} 个。', name, String(struct.fields.length), String(given.length)), expr);
-    const values = this.operands(given.map(({ value }) => value), given.map((field) => struct.fields.find((other) => other.name === field.name)!.type));
+    const values = this.operands(given.map(({ value }) => value), given.map((field) => struct.fields.find((other) => other.name === field.name)!.type), expr.kind === 'call');
     return write({ kind: 'struct', name, fields: struct.fields.map((field) => values[given.findIndex((other) => other.name === field.name)]!) }, { kind: 'struct', name, regions: [] });
   }
   private call(to: RsPlace, expr: Expr & { kind: 'call' }, before?: () => void): RsType {
@@ -981,7 +1093,7 @@ class Builder {
     const item = this.items.get(name);
     if (!item || item.owner) return refuse(T('没有叫 {#0} 的函数。', name), expr);
     if (args.length !== item.params.length) refuse(T('{#0} 要 {#1} 个参数，这里给了 {#2} 个。', name, String(item.params.length), String(args.length)), expr);
-    const values = this.operands(args, item.params.map(({ type }) => type));
+    const values = this.operands(args, item.params.map(({ type }) => type), true);
     before?.();
     this.emit({ ...at(expr), kind: 'call', name, args: values, to });
     return item.result;
@@ -997,14 +1109,14 @@ class Builder {
     this.finish({ ...at(expr), kind: 'goto', to: join });
     this.now = no;
     this.dead = wasDead;
-    if (first.kind !== 'never' && this.locals[to.local]!.type.kind === 'never' && !to.path.length) this.locals[to.local]!.type = first;
+    if (first.kind !== 'never' && this.locals[to.local]!.type.kind === 'never' && !to.path.length) this.settle(to.local, first);
     const second = expr.no ? this.block(expr.no, to, want) : UNIT;
     this.finish({ ...at(expr), kind: 'goto', to: join });
     this.now = join;
     this.dead = firstDead && this.dead;
     if (first.kind === 'never') { if (!expr.no) return UNIT; return second; }
     if (!expr.no && first.kind !== 'unit') refuse(T('没有 else 的 if 不能有值，这里是 {#0}。', typeName(first)), expr.yes.tail!);
-    if (second.kind !== 'never' && !sameType(first, second)) refuse(T('两边的类型要一样：一边是 {#0}，另一边是 {#1}。', typeName(first), typeName(second)), expr.no?.tail ?? expr);
+    if (second.kind !== 'never' && !sameType(first, second) && !(first.kind === 'ref' && second.kind === 'ref' && !first.mutable && sameType(first.to, second.to))) refuse(T('两边的类型要一样：一边是 {#0}，另一边是 {#1}。', typeName(first), typeName(second)), expr.no?.tail ?? expr);
     return first;
   }
 }
@@ -1012,7 +1124,7 @@ const at = ({ line, start, end }: RsSpan): RsSpan => ({ line, start, end });
 /** Whether working the value out can write to a variable. */
 function changes(expr: Expr): boolean {
   switch (expr.kind) {
-    case 'call': return true;
+    case 'call': case 'block': case 'if': return true;
     case 'borrow': return expr.mutable || changes(expr.of);
     case 'binary': return changes(expr.left) || changes(expr.right);
     case 'struct': return expr.fields.some(({ value }) => changes(value));
