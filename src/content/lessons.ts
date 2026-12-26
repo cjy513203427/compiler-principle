@@ -72,6 +72,7 @@ import { tieredLesson } from './tiered';
 import { symtabLesson } from './symtab';
 import { exceptionsLesson } from './exceptions';
 import { rewriteLesson } from './rewrite';
+import { nullsafeLesson } from './nullsafe';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -195,6 +196,11 @@ export const chapters = [
     number: '26',
     title: T('MySQL编译器（二）：编译技术如何帮你提升数据库性能？'),
     file: '26 MySQL编译器（二）：编译技术如何帮你提升数据库性能？.md',
+  },
+  {
+    number: '28',
+    title: T('前端总结：语言设计也有人机工程学'),
+    file: '28 前端总结：语言设计也有人机工程学.md',
   },
   {
     number: '32',
@@ -1171,6 +1177,7 @@ export const lessons: Lesson[] = [
   symtabLesson,
   exceptionsLesson,
   rewriteLesson,
+  nullsafeLesson,
 ];
 export const flowPresets = [
   {

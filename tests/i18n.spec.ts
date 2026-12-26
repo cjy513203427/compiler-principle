@@ -83,6 +83,7 @@ const LABS = [
   'symtab',
   'exceptions',
   'rewrite',
+  'nullsafe',
 ];
 const NAMES = {
   en: {

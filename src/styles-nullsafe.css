@@ -1,0 +1,24 @@
+/* Lab 82 reuses the cards and the program listing of lab 79; the table of what is known is its own. */
+.ns-view .sy-source { max-height: none; }
+.ns-view .loopopt-table th { color: #42536a; }
+.ns-view .loopopt-table td { padding-block: 5px; color: #1f2937; }
+.ns-view .loopopt-table code { color: inherit; overflow-wrap: anywhere; }
+.ns-view .loopopt-table td.open { color: #8a4b08; font-weight: 700; }
+.ns-view .ns-known tr.some td { background: #e3f5ed; color: #0d3f2e; }
+.ns-view .ns-known tr.none td { background: #fbe5e5; color: #6d1a1a; }
+.ns-view .ns-places td { min-width: 70px; }
+.ns-view .ns-places td:nth-child(2), .ns-view .ns-places td:nth-child(4) { min-width: 130px; }
+.ns-view .ns-places tr.now td { background: #dbe7f7; color: #17335c; }
+.ns-view .loopopt-table tr.bad td, .ns-view .loopopt-table tr.bad th { background: #fbe5e5; color: #6d1a1a; }
+.ns-messages li code { font-size: 12px; color: #6d1a1a; overflow-wrap: anywhere; }
+.ns-messages li.warning code { color: #6b4305; }
+.ns-messages li span { display: block; }
+.ns-machine { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 4px 16px; }
+.ns-view .ns-machine h4 { margin-top: 4px; }
+.ns-variables { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ns-variables > div { display: flex; border: 1px solid #c9d5e4; border-radius: 5px; background: #f8fafd; font: 13px/1.6 var(--mono); max-width: 100%; }
+.ns-variables dt { padding: 2px 8px; border-right: 1px solid #c9d5e4; color: #42536a; }
+.ns-variables dd { margin: 0; padding: 2px 8px; color: #1f2937; overflow-wrap: anywhere; }
+.ns-variables > div.none { border-color: #dfa5a5; background: #fbe5e5; }
+.ns-variables > div.none dd { color: #6d1a1a; }
+.ns-view .ns-output { margin: 0; padding: 8px 10px; border: 1px solid #d3dbe5; border-radius: 6px; background: #f8fafd; color: #1f2937; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }

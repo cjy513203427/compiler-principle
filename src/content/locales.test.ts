@@ -140,6 +140,7 @@ async function labs() {
     symtab: (await import('../compiler/symtab')).analyzeSymtab,
     exceptions: (await import('../compiler/exceptions')).analyzeExceptions,
     rewrite: (await import('../compiler/rewrite')).analyzeRewrite,
+    nullsafe: (await import('../compiler/nullsafe')).analyzeNullsafe,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -220,6 +221,7 @@ async function labs() {
     ['symtab', (await import('./symtab')).symtabPresets, own.symtab],
     ['exceptions', (await import('./exceptions')).exceptionsPresets, own.exceptions],
     ['rewrite', (await import('./rewrite')).rewritePresets, own.rewrite],
+    ['nullsafe', (await import('./nullsafe')).nullsafePresets, own.nullsafe],
   ];
   return lists;
 }
@@ -298,6 +300,7 @@ const CONTENT = {
   symtab: () => import('./symtab'),
   exceptions: () => import('./exceptions'),
   rewrite: () => import('./rewrite'),
+  nullsafe: () => import('./nullsafe'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

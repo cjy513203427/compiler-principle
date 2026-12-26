@@ -588,4 +588,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'rewrite', step: 4, term: T('使用次数'), english: 'Use count', definition: T('一个 SSA 值被别的值或基本块的结尾用到几次；数到 0 就可以删掉。') },
   { lab: 'rewrite', step: 6, term: T('规范形式'), english: 'Canonical form', definition: T('同一个意思有几种写法时约定只用的那一种，例如常数总放在左边；后面的规则只要认这一种。') },
   { lab: 'rewrite', step: 7, term: T('终止性'), english: 'Termination', definition: T('不管从什么输入开始，过程都会在有限步以后停下来。') },
+  { lab: 'nullsafe', step: 1, term: T('空指针异常'), english: 'NullPointerException', definition: T('从 null 那里取属性或调用方法时，运行时抛出的异常。') },
+  { lab: 'nullsafe', step: 2, term: T('可空类型'), english: 'Nullable type', definition: T('取值里包括 null 的类型。Kotlin 写成类型名加问号，例如 String?；不加问号的类型不能是 null。') },
+  { lab: 'nullsafe', step: 3, term: T('安全调用'), english: 'Safe call', definition: T('写成 ?. 的取值或赋值：左边是 null，就跳过后面的部分，整个式子的结果是 null。') },
+  { lab: 'nullsafe', step: 4, term: T('智能转换'), english: 'Smart cast', definition: T('程序查过一个值以后，编译器在能确定的范围里把它当作更窄的类型，不用写转换。') },
 ];

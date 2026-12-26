@@ -50,6 +50,7 @@ import { analyzeTiered } from '../compiler/tiered';
 import { analyzeSymtab } from '../compiler/symtab';
 import { analyzeExceptions } from '../compiler/exceptions';
 import { analyzeRewrite } from '../compiler/rewrite';
+import { analyzeNullsafe } from '../compiler/nullsafe';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -106,6 +107,7 @@ import { tieredPresets } from './tiered';
 import { symtabPresets } from './symtab';
 import { exceptionsPresets } from './exceptions';
 import { rewritePresets } from './rewrite';
+import { nullsafePresets } from './nullsafe';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -218,6 +220,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['symtab', symtabPresets, analyzeSymtab],
   ['exceptions', exceptionsPresets, analyzeExceptions],
   ['rewrite', rewritePresets, analyzeRewrite],
+  ['nullsafe', nullsafePresets, analyzeNullsafe],
 ];
 
 /**
@@ -334,6 +337,7 @@ const panelFiles: Record<string, string> = {
   'SymtabView.tsx': 'symtab',
   'ExceptionsView.tsx': 'exceptions',
   'RewriteView.tsx': 'rewrite',
+  'NullsafeView.tsx': 'nullsafe',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {

@@ -76,6 +76,7 @@ import { tieredPresets } from './content/tiered';
 import { symtabPresets } from './content/symtab';
 import { exceptionsPresets } from './content/exceptions';
 import { rewritePresets } from './content/rewrite';
+import { nullsafePresets } from './content/nullsafe';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -202,6 +203,8 @@ export function readUrl(search: string) {
         ? exceptionsPresets[0].code
         : route === 'rewrite'
         ? rewritePresets[0].code
+        : route === 'nullsafe'
+        ? nullsafePresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'
