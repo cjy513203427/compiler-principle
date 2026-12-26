@@ -161,6 +161,7 @@ export function traceLength(result: Compilation, stage: Stage): number {
     case 'gosched':
     case 'ownership':
     case 'borrowck':
+    case 'matching':
     case 'gc':
       // These labs read their own input (rules / grammar); see analyzeAutomata and analyzeGrammar.
       return 0;
@@ -287,6 +288,7 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
     case 'gosched':
     case 'ownership':
     case 'borrowck':
+    case 'matching':
     case 'gc':
       return '';
   }

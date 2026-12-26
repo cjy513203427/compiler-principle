@@ -84,6 +84,7 @@ import { tilesPresets } from './content/tiles';
 import { goschedPresets } from './content/gosched';
 import { ownershipPresets } from './content/ownership';
 import { borrowckPresets } from './content/borrowck';
+import { matchingPresets } from './content/matching';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -226,6 +227,8 @@ export function readUrl(search: string) {
         ? ownershipPresets[0].code
         : route === 'borrowck'
         ? borrowckPresets[0].code
+        : route === 'matching'
+        ? matchingPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

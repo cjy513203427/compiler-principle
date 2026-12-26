@@ -622,4 +622,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'borrowck', step: 5, term: T('来源'), english: 'Origin', definition: T('引用类型里的编号，代表这个引用可能来自哪些借用；赋值、传参和返回让来源之间有了流向。') },
   { lab: 'borrowck', step: 6, term: T('生命周期参数'), english: 'Lifetime parameter', definition: T('签名里像 \'a 这样的名字，写明返回的引用和哪些参数有关。') },
   { lab: 'borrowck', step: 9, term: T('两段借用'), english: 'Two-phase borrow', definition: T('编译器为调用自动补上的可变借用先占位，调用开始时才生效，之间还许别人读。') },
+  { lab: 'matching', step: 1, term: T('模式匹配'), english: 'Pattern matching', definition: T('用写着形状的模式去对一个值：对得上就拆开它，给里面的部分起名字。') },
+  { lab: 'matching', step: 1, term: T('变体'), english: 'Variant', definition: T('枚举类型的一种可能，可以带自己的字段。') },
+  { lab: 'matching', step: 2, term: T('穷尽检查'), english: 'Exhaustiveness check', definition: T('编译时检查每种可能的值都有分支接，漏了就不编译。') },
+  { lab: 'matching', step: 5, term: T('见证'), english: 'Witness', definition: T('编译器算出来的、没有分支接的值，用来说明漏在哪里。') },
+  { lab: 'matching', step: 6, term: T('有用性'), english: 'Usefulness', definition: T('有没有一个值，前面的分支都不接，而这个分支能接；没有就是多余的分支。') },
+  { lab: 'matching', step: 7, term: T('匹配守卫'), english: 'Match guard', definition: T('写在模式后面的条件，对上模式以后才算；编译器检查有没有漏时不看它的内容。') },
+  { lab: 'matching', step: 8, term: T('空类型'), english: 'Empty type', definition: T('一个值也没有的类型，例如没有变体的枚举。') },
+  { lab: 'matching', step: 10, term: T('决策树'), english: 'Decision tree', definition: T('把 match 编译成一层一层的判断，一条路上同一处最多看一次。') },
 ];

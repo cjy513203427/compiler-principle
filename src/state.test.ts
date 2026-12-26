@@ -76,6 +76,7 @@ import { tilesPresets } from './content/tiles';
 import { goschedPresets } from './content/gosched';
 import { ownershipPresets } from './content/ownership';
 import { borrowckPresets } from './content/borrowck';
+import { matchingPresets } from './content/matching';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -798,4 +799,13 @@ it('opens the lab on borrow checking with its preset and a bounded program', () 
   expect(readUrl('?lab=borrowck&code=' + 'a'.repeat(2001)).source).toBe(borrowckPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { borrowck: '借出去多久：Rust 和 Rattle 的借用检查' }, completed: ['borrowck'] }))
     .toEqual({ version: 1, notes: { borrowck: '借出去多久：Rust 和 Rattle 的借用检查' }, completed: ['borrowck'] });
+});
+it('opens the lab on pattern matching with its preset and a bounded program', () => {
+  expect(readUrl('?lab=matching')).toMatchObject({ route: 'matching', source: matchingPresets[0].code });
+  for (const preset of matchingPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'matching', matchingPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'matching', source: matchingPresets[2].code, step: 3 });
+  expect(readUrl('?lab=matching&code=' + 'a'.repeat(2001)).source).toBe(matchingPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { matching: '一种情况也不漏：模式匹配的检查与编译' }, completed: ['matching'] }))
+    .toEqual({ version: 1, notes: { matching: '一种情况也不漏：模式匹配的检查与编译' }, completed: ['matching'] });
 });

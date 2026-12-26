@@ -148,6 +148,7 @@ async function labs() {
     gosched: (await import('../compiler/gosched')).analyzeGo,
     ownership: (await import('../compiler/ownership')).analyzeOwnership,
     borrowck: (await import('../compiler/borrowck')).analyzeBorrows,
+    matching: (await import('../compiler/matching')).analyzeMatching,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -236,6 +237,7 @@ async function labs() {
     ['gosched', (await import('./gosched')).goschedPresets, own.gosched],
     ['ownership', (await import('./ownership')).ownershipPresets, own.ownership],
     ['borrowck', (await import('./borrowck')).borrowckPresets, own.borrowck],
+    ['matching', (await import('./matching')).matchingPresets, own.matching],
   ];
   return lists;
 }
@@ -322,6 +324,7 @@ const CONTENT = {
   gosched: () => import('./gosched'),
   ownership: () => import('./ownership'),
   borrowck: () => import('./borrowck'),
+  matching: () => import('./matching'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

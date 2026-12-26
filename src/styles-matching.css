@@ -1,0 +1,52 @@
+/* Lab 90: which values the arms of a match cover, and the trees that choose an arm. The rest comes from the styles of lab 88. */
+.mt-code li > b { flex: none; width: 1.6em; color: #17335c; font: 700 12px/24px var(--mono); text-align: center; }
+.mt-code li.out > b, .mt-code li.out > code, .mt-code li.idle > code { color: #5b6573; }
+.mt-code li.took { border-color: #2c6e49; background: #e3f1e7; }
+.mt-code li.idle > code { text-decoration: line-through; }
+.mt-code li > em { padding: 0 6px; border: 1px solid #b35c00; border-radius: 4px; background: #fff7ec; color: #6b4305; font-size: 12px; font-style: normal; line-height: 18px; white-space: nowrap; }
+.mt-view .mt-known code { padding: 1px 6px; border-radius: 4px; background: #e6eefa; color: #17335c; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.mt-view .mt-matrix td, .mt-view .mt-matrix thead th { text-align: left; }
+.mt-view .mt-matrix td.wild { color: #5b6573; }
+.mt-view .mt-matrix .here { background: #eaf2fb; }
+.mt-view .mt-matrix code { white-space: nowrap; }
+.mt-cases { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mt-view .mt-cases li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; padding: 5px 10px; border: 1px solid #c9d5e4; border-left: 4px solid #2f5d9b; border-radius: 6px; background: #f8fafd; color: #42536a; font-size: 13px; }
+.mt-view .mt-cases li.missing { border-left-color: #b35c00; background: #fff9f1; }
+.mt-cases code { padding: 0; background: none; color: #1f2937; font: 600 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.mt-view .ow-verdicts p { margin: 0 0 6px; color: #42536a; }
+.mt-view .ow-verdicts section.mt-here { box-shadow: 0 0 0 1px #17335c; }
+.mt-view .mt-code-tag { margin-left: 4px; padding: 0 5px; border-radius: 4px; background: #f3ddd8; color: #7a2a1b; font: 12px/18px var(--mono); }
+.mt-view .mt-missing { display: flex; flex-wrap: wrap; gap: 5px 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.mt-view .ow-verdicts .mt-missing li { margin: 0; }
+.mt-view .mt-missing li code { margin: 0; padding: 1px 6px; border: 1px solid #e2bdb5; border-radius: 4px; background: #fff; color: #7a2a1b; font: 12.5px/19px var(--mono); overflow-wrap: anywhere; }
+.mt-view .mt-missing.idle li code { border-color: #dcb98a; color: #6b4305; text-decoration: line-through; }
+.mt-missing.idle b { margin-right: 6px; color: #17335c; font: 700 12px/19px var(--mono); }
+.mt-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; color: #42536a; font-size: 13px; }
+.mt-pick select { max-width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid #8595aa; border-radius: 6px; background: #fff; color: #1f2937; font: 13px var(--mono); }
+.mt-trees { display: grid; margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.mt-trees section { min-width: 0; }
+.mt-trees h4, .mt-printed { margin: 0 0 6px; color: #17335c; font-size: 14px; }
+.mt-printed { margin-top: 12px; }
+.mt-tree { max-height: 520px; padding: 10px 12px; overflow: auto; border: 1px solid #d3dbe5; border-radius: 6px; background: #f8fafd; font-size: 13px; line-height: 22px; }
+.mt-tree ul { width: max-content; min-width: 100%; box-sizing: border-box; margin: 0; padding: 0 0 0 10px; list-style: none; }
+.mt-view .mt-tree li { position: relative; margin: 0; padding: 2px 0 2px 18px; border-left: 1px solid #a9b7c8; }
+.mt-view .mt-tree li:last-child { border-left-color: transparent; }
+.mt-tree li::before { position: absolute; top: 0; left: -1px; width: 13px; height: 13px; border: solid #a9b7c8; border-width: 0 0 1px 1px; content: ''; }
+.mt-tree i { margin-right: 8px; color: #42536a; font-style: normal; }
+.mt-tree i code { padding: 0; background: none; color: #1f2937; font: 12.5px/22px var(--mono); }
+.mt-look { padding: 1px 7px; border: 1px solid #8fa6c4; border-radius: 4px; background: #fff; color: #17335c; white-space: nowrap; }
+.mt-end { padding: 1px 7px; border: 1px solid #b9d3c1; border-radius: 10px; background: #f5faf6; color: #1d4a2b; white-space: nowrap; }
+.mt-end.gap { border-color: #a63d2a; background: #fdf6f4; color: #7a2a1b; }
+.mt-look.on { border-color: #17335c; background: #17335c; color: #fff; }
+.mt-end.on { border-color: #2c6e49; background: #2c6e49; color: #fff; }
+.mt-tree li.on > i, .mt-tree li.on > i code { color: #17335c; font-weight: 700; }
+.mt-view .loopopt-table thead th { min-width: 3.6em; hyphens: auto; }
+.mt-view .ow-table tbody th { min-width: 7em; white-space: normal; }
+.mt-view .ow-table td { white-space: nowrap; }
+.mt-view .mt-matrix thead th { white-space: nowrap; }
+.mt-view .mt-matrix tbody th, .mt-view .mt-matrix thead th:first-child { width: 3.6em; min-width: 3.6em; }
+.mt-view .mt-cases li.skipped { border-left-color: #a9b2be; border-style: dashed; border-left-style: solid; background: #fff; }
+.mt-cases em { color: #5b6573; font-style: normal; }
+.mt-view .mt-runs tbody th code { white-space: normal; overflow-wrap: anywhere; }
+.mt-view .mt-runs tbody th { min-width: 10em; }
+@media (max-width: 520px) { .mt-view .mt-runs tbody th { min-width: 6.5em; } }

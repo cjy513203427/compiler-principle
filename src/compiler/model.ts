@@ -87,7 +87,8 @@ export type Stage =
   | 'tiles'
   | 'gosched'
   | 'ownership'
-  | 'borrowck';
+  | 'borrowck'
+  | 'matching';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';
