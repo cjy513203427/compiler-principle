@@ -9,8 +9,7 @@ const env = process.platform === 'linux' && !/utf-?8/i.test(LC_ALL || LC_CTYPE |
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
-  // Each worker's first page load waits for the dev server to compile the app on demand; with every
-  // worker starting at once that sometimes takes longer than the default 5 s.
+  // With every worker starting at once a busy machine sometimes needs longer than the default 5 s.
   expect: { timeout: 15_000 },
   use: { baseURL: 'http://127.0.0.1:4175', trace: 'retain-on-failure', launchOptions: { env } },
   projects: [
@@ -32,9 +31,13 @@ export default defineConfig({
       },
     },
   ],
+  // The tests open the built site, as visitors get it. On the dev server about one page in a thousand
+  // stayed blank for good: Vite's client lost its socket while the page was loading and tried to reload it.
+  // A server that is already running could show an older build, so it is not used.
   webServer: {
-    command: 'npm run dev -- --port 4175',
+    command: 'npm run build && npm run preview -- --port 4175 --strictPort',
     url: 'http://127.0.0.1:4175',
-    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    reuseExistingServer: false,
   },
 });

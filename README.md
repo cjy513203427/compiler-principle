@@ -17,7 +17,7 @@ npm run dev
 
 ```sh
 npm run check       # 类型检查、算法与状态测试、生产构建
-npm run test:e2e    # 桌面与手机尺寸的浏览器测试，需要本机 Chrome
+npm run test:e2e    # 先构建，再对构建结果做桌面与手机尺寸的浏览器测试，需要本机 Chrome
 npm run preview    # 本地预览生产构建
 npm run deploy -- --dry-run  # 检查、构建并校验 Cloudflare 部署配置，不上传
 npm run deploy     # 发布到 Cloudflare（需先 npx wrangler login）
