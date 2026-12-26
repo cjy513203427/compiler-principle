@@ -145,6 +145,7 @@ async function labs() {
     lookahead: (await import('../compiler/lookahead')).analyzeLookahead,
     lineends: (await import('../compiler/lineends')).analyzeLineends,
     tiles: (await import('../compiler/tiles')).analyzeTiles,
+    gosched: (await import('../compiler/gosched')).analyzeGo,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -230,6 +231,7 @@ async function labs() {
     ['lookahead', (await import('./lookahead')).lookaheadPresets, own.lookahead],
     ['lineends', (await import('./lineends')).lineendsPresets, own.lineends],
     ['tiles', (await import('./tiles')).tilesPresets, own.tiles],
+    ['gosched', (await import('./gosched')).goschedPresets, own.gosched],
   ];
   return lists;
 }
@@ -313,6 +315,7 @@ const CONTENT = {
   lookahead: () => import('./lookahead'),
   lineends: () => import('./lineends'),
   tiles: () => import('./tiles'),
+  gosched: () => import('./gosched'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),

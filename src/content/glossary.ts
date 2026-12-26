@@ -607,4 +607,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'tiles', step: 1, term: T('模式树'), english: 'Pattern tree', definition: T('一条指令能盖住的那一小块树：节点是它做的运算，洞是它要的操作数。') },
   { lab: 'tiles', step: 3, term: T('贪婪策略'), english: 'Greedy strategy', definition: T('每一步都挑眼前最好的，不回头；快，但不保证总的结果最好。') },
   { lab: 'tiles', step: 6, term: T('最优子结构'), english: 'Optimal substructure', definition: T('大问题最好的答案里，每一部分也是那个小问题最好的答案；有这个性质才能用动态规划。') },
+  { lab: 'gosched', step: 2, term: T('通道'), english: 'Channel', definition: T('goroutine 之间传值的地方：一方送，一方收；对方没来或者格子满了，就停下来等。') },
+  { lab: 'gosched', step: 4, term: T('工作窃取'), english: 'Work stealing', definition: T('自己的队列空了，就去别的处理器的队列里拿走一半，不让任何一个闲着。') },
+  { lab: 'gosched', step: 5, term: T('网络轮询器'), english: 'Network poller', definition: T('替所有等网络的 goroutine 向操作系统登记，哪一个的数据到了，就把它放回队列。') },
+  { lab: 'gosched', step: 7, term: T('时间片'), english: 'Time slice', definition: T('一次最多连续运行多久；用完了还没有停下来，就被叫停，换别的先运行。') },
 ];

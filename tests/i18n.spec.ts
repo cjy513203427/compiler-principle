@@ -88,6 +88,7 @@ const LABS = [
   'lookahead',
   'lineends',
   'tiles',
+  'gosched',
 ];
 const NAMES = {
   en: {

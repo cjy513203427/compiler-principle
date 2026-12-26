@@ -55,6 +55,7 @@ import { analyzeLinking } from '../compiler/linking';
 import { analyzeLookahead } from '../compiler/lookahead';
 import { analyzeLineends } from '../compiler/lineends';
 import { analyzeTiles } from '../compiler/tiles';
+import { analyzeGo } from '../compiler/gosched';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -116,6 +117,7 @@ import { linkingPresets } from './linking';
 import { lookaheadPresets } from './lookahead';
 import { lineendsPresets } from './lineends';
 import { tilesPresets } from './tiles';
+import { goschedPresets } from './gosched';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -233,6 +235,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['lookahead', lookaheadPresets, analyzeLookahead],
   ['lineends', lineendsPresets, analyzeLineends],
   ['tiles', tilesPresets, analyzeTiles],
+  ['gosched', goschedPresets, analyzeGo],
 ];
 
 /**
@@ -354,6 +357,7 @@ const panelFiles: Record<string, string> = {
   'LookaheadView.tsx': 'lookahead',
   'LineendsView.tsx': 'lineends',
   'TilesView.tsx': 'tiles',
+  'GoschedView.tsx': 'gosched',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -459,6 +463,9 @@ describe('glossary', () => {
     'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
     'macro 元类': 'a note names it as Python’s way to do this at run time',
     'macro 注解处理': 'a pointer to lab 79 stands next to it',
+    'vectorize 通道': 'a lane of a vector register, explained in place; unrelated to channels in Go',
+    'slp 通道': 'a lane of a vector register, as in lab 38; unrelated to channels in Go',
+    'coroutine 通道': 'names what Go uses between goroutines; lab 87 explains it',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

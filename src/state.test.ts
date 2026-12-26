@@ -73,6 +73,7 @@ import { linkingPresets } from './content/linking';
 import { lookaheadPresets } from './content/lookahead';
 import { lineendsPresets } from './content/lineends';
 import { tilesPresets } from './content/tiles';
+import { goschedPresets } from './content/gosched';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -768,4 +769,13 @@ it('opens the lab on writing an instruction table with its preset and a bounded 
   expect(readUrl('?lab=tiles&code=' + 'a'.repeat(2001)).source).toBe(tilesPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { tiles: '自己写一张指令表：贪婪地选，还是算清楚再选' }, completed: ['tiles'] }))
     .toEqual({ version: 1, notes: { tiles: '自己写一张指令表：贪婪地选，还是算清楚再选' }, completed: ['tiles'] });
+});
+it('opens the lab on goroutines and their scheduler with its preset and a bounded program', () => {
+  expect(readUrl('?lab=gosched')).toMatchObject({ route: 'gosched', source: goschedPresets[0].code });
+  for (const preset of goschedPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'gosched', goschedPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'gosched', source: goschedPresets[2].code, step: 3 });
+  expect(readUrl('?lab=gosched&code=' + 'a'.repeat(2001)).source).toBe(goschedPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { gosched: 'goroutine 怎样排队：通道、调度器和线程' }, completed: ['gosched'] }))
+    .toEqual({ version: 1, notes: { gosched: 'goroutine 怎样排队：通道、调度器和线程' }, completed: ['gosched'] });
 });

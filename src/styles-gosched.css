@@ -1,0 +1,71 @@
+/* Lab 87: goroutines on processors, channels and a line of time for each goroutine. */
+.gr-view { --gr-run: #257de0; --gr-syscall: #f47230; --gr-fetch: #00b894; }
+.gr-task { display: inline-block; padding: 0 7px; border: 1px solid #9fb0c5; border-radius: 4px; background: #fff; color: #1f2937; font: 600 12px/20px var(--mono); white-space: nowrap; }
+.gr-task.on { border-color: #17335c; background: #17335c; color: #fff; }
+.gr-tasks { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
+.gr-view .gr-none { color: #5b6573; font-size: 13px; }
+.gr-procs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+.gr-procs section { min-width: 0; padding: 10px 12px; border: 1px solid #d3dbe5; border-radius: 6px; background: #f8fafd; }
+.gr-procs section.now { border-color: #17335c; box-shadow: 0 0 0 1px #17335c; }
+.gr-procs h4 { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 6px; color: #17335c; font-size: 15px; }
+.gr-procs h4 span { color: #42536a; font-size: 13px; font-weight: 500; }
+.gr-rows { margin: 0; font-size: 13px; }
+.gr-rows > div { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; }
+.gr-rows dt { color: #42536a; }
+.gr-rows dd { margin: 0; color: #1f2937; }
+.gr-shared { margin-top: 12px; }
+.gr-shared > div { grid-template-columns: 9.6em minmax(0, 1fr); }
+.gr-away { margin: 0; padding: 0; list-style: none; }
+.gr-away li { margin: 0 0 4px; }
+.gr-view .gr-table td { color: #1f2937; }
+.gr-view .gr-table th { color: #42536a; }
+.gr-view .gr-table tbody th { font-weight: 500; text-align: left; white-space: nowrap; }
+.gr-view .gr-table code { white-space: normal; overflow-wrap: normal; word-break: normal; }
+.gr-view .gr-table td > code { padding: 0; background: none; color: inherit; }
+.gr-view .gr-table th small { margin-left: 6px; color: #8a3527; font-weight: 600; }
+.gr-cells { display: inline-flex; gap: 3px; }
+.gr-cells i { display: inline-block; min-width: 26px; height: 24px; padding: 0 4px; border: 1px dashed #8d99a8; border-radius: 3px; color: #1f2937; font: normal 12px/22px var(--mono); text-align: center; }
+.gr-cells i.full { border-style: solid; border-color: #2f6690; background: #dcebf7; }
+.gr-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; padding: 0; list-style: none; color: #1f2937; font-size: 13px; }
+.gr-legend li { display: flex; align-items: center; gap: 7px; margin: 0; }
+.gr-legend .gr-seg { position: static; width: 24px; height: 14px; }
+.gr-ways { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; padding: 0; border: 0; font-size: 13px; }
+.gr-ways legend { margin-bottom: 4px; padding: 0; color: #42536a; }
+.gr-ways label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: #1f2937; }
+.gr-line { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 10px; align-items: center; padding: 2px 0; }
+.gr-label { overflow: hidden; color: #42536a; font: 12px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.gr-label b { color: #1f2937; }
+.gr-lane { position: relative; height: 22px; border-radius: 3px; background: #f0f3f7; }
+.gr-seg { container-type: inline-size; position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border-radius: 3px; box-shadow: 0 0 0 1px #fff; }
+.gr-seg.run { background: var(--gr-run); }
+.gr-seg.syscall { background: repeating-linear-gradient(45deg, var(--gr-syscall) 0 5px, #ffc3a3 5px 8px); }
+.gr-seg.fetch { background: repeating-linear-gradient(-45deg, var(--gr-fetch) 0 3px, #bdeee2 3px 8px); }
+.gr-seg.ready { top: 6px; bottom: 6px; border: 1px solid #7d8590; background: #fff; }
+.gr-seg.blocked { top: 10px; bottom: 10px; background: #a8b2bf; box-shadow: none; border-radius: 0; }
+.gr-legend .gr-seg.ready { height: 10px; }
+.gr-legend .gr-seg.blocked { height: 2px; }
+.gr-seg b { display: none; overflow: hidden; color: #fff; font: 700 11px/18px var(--mono); text-align: center; white-space: nowrap; }
+@container (min-width: 20px) { .gr-seg b { display: block; } }
+.gr-end { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #1f2937; }
+.gr-axis .gr-lane { height: 16px; background: none; }
+.gr-axis .gr-lane span { position: absolute; color: #42536a; font: 11px/16px var(--mono); transform: translateX(-50%); }
+.gr-axis .gr-lane span:first-child { transform: none; }
+.gr-axis .gr-lane span:last-child:not(:first-child) { transform: translateX(-60%); }
+.gr-code { max-height: 520px; margin: 0; padding: 6px 0; overflow: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; }
+.gr-view .gr-code li { display: flex; align-items: center; gap: 12px; width: max-content; min-width: 100%; box-sizing: border-box; margin: 0; padding: 0 12px 0 0; border-left: 4px solid transparent; font-size: 13px; line-height: 24px; }
+.gr-code li > span:first-child { flex: none; width: 2.4em; color: #5b6573; font: 12px/24px var(--mono); text-align: right; }
+.gr-code code:not(.gr-task) { padding: 0; background: none; color: #1f2937; font: 13px/24px var(--mono); white-space: pre; tab-size: 2; }
+.gr-code li.now { border-color: #17335c; background: #dfeaf8; }
+.gr-output { max-height: 240px; margin: 0; padding: 10px 14px; overflow: auto; border-radius: 6px; background: #f4f6f9; color: #1f2937; font: 13px/1.6 var(--mono); }
+.gr-view .gr-note { margin: 10px 0 0; color: #42536a; font-size: 13px; }
+.gr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 6px 18px; margin: 12px 0 0; font-size: 13px; }
+.gr-facts div { display: flex; justify-content: space-between; gap: 2px 10px; border-bottom: 1px solid #e2e8f0; }
+.gr-facts dt { color: #42536a; }
+.gr-facts dd { margin: 0; color: #1f2937; font-weight: 600; }
+@media (max-width: 520px) {
+  .gr-line { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 4px 0; }
+  .gr-axis .gr-label { display: none; }
+  .gr-view .gr-table th, .gr-view .gr-table td { padding-left: 6px; padding-right: 6px; }
+  .gr-view .gr-table { font-size: 12.5px; }
+  .gr-view .gr-table tbody th { min-width: 104px; white-space: normal; }
+}
