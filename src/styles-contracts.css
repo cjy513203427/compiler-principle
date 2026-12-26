@@ -1,0 +1,50 @@
+/* Lab 91: the goals of a program with contracts, the way back from one of them, and what the prover is asked. The rest comes from the styles of lab 88. */
+.ct-code li.way { background: #eef4fc; }
+.ct-code li.now { border-color: #17335c; }
+.ct-code { max-height: 900px; container-type: inline-size; }
+.ow-view .ct-code li { display: grid; grid-template-columns: 2.4em 1fr; gap: 0 10px; }
+.ow-view .ct-code li > p { position: sticky; left: 0; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px 6px; box-sizing: border-box; width: 100cqw; margin: 0 -14px 4px 0; padding: 0 12px 0 calc(28.8px + 10px); }
+.ct-code li em { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px 0 3px; border: 1px solid #b9d3c1; border-radius: 4px; background: #f5faf6; color: #1d4a2b; font: normal 12px/19px var(--mono); white-space: nowrap; }
+.ct-code li em.refuted, .ct-code li em.missing { border-color: #e2bdb5; background: #fdf6f4; color: #7a2a1b; }
+.ct-code li em.unknown { border-color: #dcb98a; background: #fff7ec; color: #6b4305; }
+.ct-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #2c6e49; color: #fff; font: 700 11px/1 sans-serif; }
+.ct-mark.refuted, .ct-mark.missing { border-radius: 3px; background: #a63d2a; }
+.ct-mark.unknown { border-radius: 50% 50% 50% 2px; background: #8a5200; }
+.ct-view .ct-walk td, .ct-view .ct-walk thead th { text-align: left; vertical-align: top; }
+.ct-view .ct-walk th:first-child { width: 2.6em; min-width: 2.6em; text-align: right; }
+.ct-view .ct-walk td { min-width: 12em; }
+.ct-view .ct-walk td > span { display: block; color: #42536a; font-size: 12.5px; }
+.ct-view .ct-walk td > code { font-family: var(--mono); white-space: normal; overflow-wrap: anywhere; }
+.ct-view .ct-walk .ct-same { color: #5b6573; }
+.ct-question { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px 22px; }
+.ct-question section { min-width: 0; }
+.ct-question h4, .ct-goals h4 { margin: 0 0 6px; color: #17335c; font-size: 14px; }
+.ct-view .ct-question ul { margin: 0; padding: 0; list-style: none; }
+.ct-view .ct-question li { margin: 0 0 7px; padding-left: 10px; border-left: 3px solid #9db4d2; line-height: 1.5; }
+.ct-view .ct-question li span { display: block; color: #42536a; font-size: 12.5px; }
+.ct-view .ct-question code { padding: 0; background: none; color: #1f2937; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.ct-view .ct-question p { margin: 0 0 8px; color: #42536a; font-size: 13.5px; }
+.ct-view .ct-goal { padding: 7px 10px; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; }
+.ct-view .ct-question .ct-answer { display: flex; align-items: center; gap: 7px; color: #1d4a2b; font-weight: 600; }
+.ct-view .ct-question .ct-answer.refuted { color: #7a2a1b; }
+.ct-view .ct-question .ct-answer.unknown { color: #6b4305; }
+.ct-view .ct-question .ct-model { grid-column: 1 / -1; padding: 10px 14px; border: 1px solid #e2bdb5; border-left: 4px solid #a63d2a; border-radius: 6px; background: #fdf6f4; }
+.ct-model dl { display: grid; gap: 3px; margin: 0 0 8px; }
+.ct-model dl div { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.ct-model dt::after { content: ' ='; color: #5b6573; }
+.ct-model dd { margin: 0; color: #1f2937; font: 600 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.ct-view .ct-model p > code { margin-right: 8px; }
+.ct-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 12px 22px; }
+.ct-goals section { min-width: 0; }
+.ct-goals h4 code { padding: 0; background: none; color: inherit; font: 600 13.5px var(--mono); }
+.ct-view .ct-goals ul { margin: 0; padding: 0; list-style: none; }
+.ct-view .ct-goals li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding: 3px 8px; border-left: 3px solid transparent; font-size: 13px; line-height: 1.6; }
+.ct-view .ct-goals li.here { border-color: #17335c; background: #dfeaf8; }
+.ct-goals li code { padding: 0; background: none; color: #1f2937; font: 12.5px/1.6 var(--mono); overflow-wrap: anywhere; }
+.ct-goals li span { margin-left: auto; color: #42536a; }
+.ct-view .ct-warn { margin: 12px 0 0; padding: 8px 12px; border: 1px solid #dcb98a; border-left: 4px solid #b35c00; border-radius: 6px; background: #fff9f1; color: #4f3606; font-size: 13px; }
+.ct-view .ct-runs td, .ct-view .ct-runs thead th { min-width: 3.4em; text-align: left; vertical-align: top; }
+.ct-view .ct-runs tbody th { min-width: 7em; vertical-align: top; white-space: normal; }
+.ct-view .ct-runs td:last-child { min-width: 14em; }
+.ct-end { display: block; color: #7a2a1b; }
+.ct-view .ct-runs .ct-end code { padding: 0; background: none; color: inherit; font: 12.5px/1.6 var(--mono); }

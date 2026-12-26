@@ -59,6 +59,7 @@ import { analyzeGo } from '../compiler/gosched';
 import { analyzeOwnership } from '../compiler/ownership';
 import { analyzeBorrows } from '../compiler/borrowck';
 import { analyzeMatching } from '../compiler/matching';
+import { analyzeContracts } from '../compiler/contracts';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -124,6 +125,7 @@ import { goschedPresets } from './gosched';
 import { ownershipPresets } from './ownership';
 import { borrowckPresets } from './borrowck';
 import { matchingPresets } from './matching';
+import { contractsPresets } from './contracts';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -245,6 +247,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['ownership', ownershipPresets, analyzeOwnership],
   ['borrowck', borrowckPresets, analyzeBorrows],
   ['matching', matchingPresets, analyzeMatching],
+  ['contracts', contractsPresets, analyzeContracts],
 ];
 
 /**
@@ -370,6 +373,7 @@ const panelFiles: Record<string, string> = {
   'OwnershipView.tsx': 'ownership',
   'BorrowckView.tsx': 'borrowck',
   'MatchingView.tsx': 'matching',
+  'ContractsView.tsx': 'contracts',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -480,6 +484,7 @@ describe('glossary', () => {
     'coroutine 通道': 'names what Go uses between goroutines; lab 87 explains it',
     'desugar 模式匹配': 'names a step of the Java compiler; lab 90 explains it',
     'symtab 模式匹配': 'names a step of the Java compiler; lab 90 explains it',
+    'borrowck 契约': 'lab 89 says what Rattle has to prove; lab 91 explains contracts',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

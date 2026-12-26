@@ -40,8 +40,8 @@ export const learningRoutes: LearningRoute[] = [
   {
     id: 'guarantees',
     title: T('Rust 与 Rattle：编译时作保证'),
-    description: T('原书以外的一条线：Rust 和 Rattle 把越来越多的检查放进编译器。先跟踪每个值归谁、在哪里丢弃，再算每次借用活到哪里、什么时候冲突，然后检查 match 有没有漏掉哪种值，并把它变成判断次数少的代码。'),
-    stages: ['ownership', 'borrowck', 'matching'],
+    description: T('原书以外的一条线：Rust 和 Rattle 把越来越多的检查放进编译器。先跟踪每个值归谁、在哪里丢弃，再算每次借用活到哪里、什么时候冲突，然后检查 match 有没有漏掉哪种值，并把它变成判断次数少的代码。最后写下契约，证明加法不溢出、下标不越界、结果符合要求。'),
+    stages: ['ownership', 'borrowck', 'matching', 'contracts'],
   },
 ];
 
@@ -122,6 +122,7 @@ export const lessonConnections: Record<Stage, { before: Stage[]; after: Stage[] 
   ownership: { before: ['dataflow', 'gc', 'refcount'], after: ['exceptions', 'nullsafe', 'locks'] },
   borrowck: { before: ['ownership', 'dataflow', 'alias'], after: ['variance', 'memmodel', 'nullsafe'] },
   matching: { before: ['desugar', 'nullsafe', 'ownership'], after: ['tiles', 'rewrite', 'minimize'] },
+  contracts: { before: ['semantic', 'dataflow', 'bounds'], after: ['nullsafe', 'borrowck', 'rewrite'] },
   seanodes: { before: ['pdg', 'lcm', 'memssa'], after: ['schedule', 'escape', 'speculate'] },
   memmodel: { before: ['locks', 'schedule', 'loopopt'], after: ['actors', 'concurrent', 'coroutine'] },
   actors: { before: ['memmodel', 'tailcall', 'gengc'], after: ['coroutine', 'safepoint', 'closure'] },

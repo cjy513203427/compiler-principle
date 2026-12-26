@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  contracts: ['Semantic analysis', 'Type checking', 'Arithmetic overflow', 'Dataflow analysis', 'Conservative', 'Fixed point', 'Bounds check', 'Bounds-check elimination'],
   matching: ['Semantic analysis', 'Conservative', 'Backtracking', 'Directed acyclic graph (DAG)', 'Desugaring'],
   borrowck: ['Dataflow analysis', 'Fixed point', 'Live', 'Backward analysis', 'Signature', 'Alias analysis', 'Middle-level IR (MIR)', 'Ownership'],
   ownership: ['Scope', 'Basic block', 'Dataflow analysis', 'Fixed point', 'Forward analysis', 'Garbage collection (GC)', 'Reference counting', 'Middle-level IR (MIR)'],

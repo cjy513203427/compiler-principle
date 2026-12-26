@@ -231,6 +231,7 @@ import { analyzeGo } from './compiler/gosched';
 import { analyzeOwnership } from './compiler/ownership';
 import { analyzeBorrows } from './compiler/borrowck';
 import { analyzeMatching } from './compiler/matching';
+import { analyzeContracts } from './compiler/contracts';
 import { SU_LIMITS } from './compiler/sugarlang';
 import {
   desugarPresets,
@@ -314,6 +315,7 @@ import { GOSCHED_DESIGN, GOSCHED_PREEMPT, GOSCHED_STACKS, goschedPresets } from 
 import { OWNERSHIP_ELABORATION, OWNERSHIP_RATTLE, OWNERSHIP_RFC, ownershipPresets } from './content/ownership';
 import { BORROWCK_NLL, BORROWCK_POLONIUS, BORROWCK_RATTLE, borrowckPresets } from './content/borrowck';
 import { MATCHING_RATTLE, MATCHING_RUSTC, MATCHING_TREES, matchingPresets } from './content/matching';
+import { CONTRACTS_DIJKSTRA, CONTRACTS_OMEGA, CONTRACTS_RATTLE, contractsPresets } from './content/contracts';
 import { ShapesView } from './components/ShapesView';
 import { LazyView } from './components/LazyView';
 import { IgnitionView } from './components/IgnitionView';
@@ -342,6 +344,7 @@ import { GoschedView } from './components/GoschedView';
 import { OwnershipView } from './components/OwnershipView';
 import { BorrowckView } from './components/BorrowckView';
 import { MatchingView } from './components/MatchingView';
+import { ContractsView } from './components/ContractsView';
 import { analyzeMemssa } from './compiler/memssa';
 import {
   GCC_VIRTUAL_OPERANDS_REFERENCE,
@@ -482,13 +485,14 @@ const stageNames: Record<Stage, string> = {
   ownership: T('谁来丢弃：Rust 和 Rattle 的所有权'),
   borrowck: T('借出去多久：Rust 和 Rattle 的借用检查'),
   matching: T('一种情况也不漏：模式匹配的检查与编译'),
+  contracts: T('先证明，再编译：契约与证明义务'),
   contextfree: T('上下文无关文法'),
 };
-type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends' | 'tiles' | 'gosched' | 'ownership' | 'borrowck' | 'matching';
+type InputKind = 'program' | 'automata' | 'grammar' | 'lr' | 'lalr' | 'minimize' | 'functions' | 'gc' | 'attribute' | 'contextfree' | 'activation' | 'escape' | 'gengc' | 'speculate' | 'vectorize' | 'bounds' | 'backtrack' | 'closure' | 'typeinfer' | 'flowcheck' | 'refcount' | 'safepoint' | 'devirt' | 'alias' | 'burs' | 'concurrent' | 'locks' | 'slp' | 'recovery' | 'memssa' | 'precedence' | 'coroutine' | 'generics' | 'variance' | 'desugar' | 'macro' | 'shapes' | 'lazy' | 'ignition' | 'dispatch' | 'specialize' | 'seanodes' | 'memmodel' | 'actors' | 'objects' | 'lazyeval' | 'sqlquery' | 'levels' | 'pgen' | 'pycompile' | 'pyobject' | 'tiered' | 'symtab' | 'exceptions' | 'rewrite' | 'nullsafe' | 'linking' | 'lookahead' | 'lineends' | 'tiles' | 'gosched' | 'ownership' | 'borrowck' | 'matching' | 'contracts';
 // Rules and grammar labs keep their own input instead of a Mini C program.
 const kindOf = (route: Route): InputKind =>
   route === 'interproc' || route === 'tailcall' ? 'functions' // share the function program with lab 16
-    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' || route === 'tiles' || route === 'gosched' || route === 'ownership' || route === 'borrowck' || route === 'matching' ? route : 'program';
+    : route === 'automata' || route === 'grammar' || route === 'lr' || route === 'lalr' || route === 'minimize' || route === 'functions' || route === 'gc' || route === 'attribute' || route === 'contextfree' || route === 'activation' || route === 'escape' || route === 'gengc' || route === 'speculate' || route === 'vectorize' || route === 'bounds' || route === 'backtrack' || route === 'closure' || route === 'typeinfer' || route === 'flowcheck' || route === 'refcount' || route === 'safepoint' || route === 'devirt' || route === 'alias' || route === 'burs' || route === 'concurrent' || route === 'locks' || route === 'slp' || route === 'recovery' || route === 'memssa' || route === 'precedence' || route === 'coroutine' || route === 'generics' || route === 'variance' || route === 'desugar' || route === 'macro' || route === 'shapes' || route === 'lazy' || route === 'ignition' || route === 'dispatch' || route === 'specialize' || route === 'seanodes' || route === 'memmodel' || route === 'actors' || route === 'objects' || route === 'lazyeval' || route === 'sqlquery' || route === 'levels' || route === 'pgen' || route === 'pycompile' || route === 'pyobject' || route === 'tiered' || route === 'symtab' || route === 'exceptions' || route === 'rewrite' || route === 'nullsafe' || route === 'linking' || route === 'lookahead' || route === 'lineends' || route === 'tiles' || route === 'gosched' || route === 'ownership' || route === 'borrowck' || route === 'matching' || route === 'contracts' ? route : 'program';
 const inputCopy = {
   program: {
     title: T('源程序'),
@@ -774,6 +778,11 @@ const inputCopy = {
     title: T('一小段带枚举和 match 的 Rust'), format: 'fn sign(n: i32) -> i32 { match n { 0 => 0, 1.. => 1, _ => -1 } }', custom: T('自定义模式匹配程序'), file: 'program.rs',
     field: T('要检查模式的 Rust 程序'), run: T('检查模式'), dirty: T('程序已修改。重新检查后更新右侧结果。'),
     presets: matchingPresets,
+  },
+  contracts: {
+    title: T('一小段带契约的 Rattle'), format: 'fn half(n: u8) -> u8 ensures { result ≤ n } { n / 2 }', custom: T('自定义带契约的程序'), file: 'program.rt',
+    field: T('要证明的 Rattle 程序'), run: T('列出目标并证明'), dirty: T('程序已修改。重新证明后更新右侧结果。'),
+    presets: contractsPresets,
   },
   gc: {
     title: T('堆与操作'), format: T('对象 / 根 / %% / 操作'), custom: T('自定义堆'), file: 'heap.gc',
@@ -1183,7 +1192,11 @@ export default function App() {
     () => (inputKind === 'matching' ? analyzeMatching(source) : undefined),
     [inputKind, source],
   );
-  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult || tilesResult || goschedResult || ownershipResult || borrowckResult || matchingResult;
+  const contractsResult = useMemo(
+    () => (inputKind === 'contracts' ? analyzeContracts(source) : undefined),
+    [inputKind, source],
+  );
+  const ownOutcome = automata || grammarResult || lrResult || minimization || functions || interproc || tailCalls || gcResult || attributeResult || contextFreeResult || activationResult || escapeResult || gengcResult || lalrResult || speculateResult || vectorizeResult || boundsResult || backtrackResult || closureResult || typeInferResult || flowCheckResult || refcountResult || safepointResult || devirtResult || aliasResult || bursResult || concurrentResult || locksResult || slpResult || recoveryResult || memssaResult || precedenceResult || coroutineResult || genericsResult || varianceResult || sugarResult || macroResult || shapesResult || lazyResult || ignitionResult || dispatchResult || specializeResult || seaNodesResult || memoryModelResult || actorsResult || objectsResult || lazyevalResult || sqlqueryResult || levelsResult || pgenResult || pycompileResult || pyobjectResult || tieredResult || symtabResult || exceptionsResult || rewriteResult || nullsafeResult || linkingResult || lookaheadResult || lineendsResult || tilesResult || goschedResult || ownershipResult || borrowckResult || matchingResult || contractsResult;
   const ownIssue = ownOutcome && !ownOutcome.ok ? ownOutcome.issue : undefined;
   const ownFrames = ownOutcome?.ok ? ownOutcome.analysis.frames : undefined;
   const length = lesson
@@ -1264,6 +1277,7 @@ export default function App() {
     ownership: { source: ownershipPresets[0].code, draft: ownershipPresets[0].code },
     borrowck: { source: borrowckPresets[0].code, draft: borrowckPresets[0].code },
     matching: { source: matchingPresets[0].code, draft: matchingPresets[0].code },
+    contracts: { source: contractsPresets[0].code, draft: contractsPresets[0].code },
   });
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -2417,6 +2431,13 @@ export default function App() {
                           <p>{T('函数体是一个表达式：match、调用、变体、元组、整数运算、比较、&&、||、! 和 as。main 里只写 println!。模式可以写 _、名字、名字 @ 模式、常数、范围（1..=5、..0、7..）、变体、元组、&模式，用 | 连接几种写法，后面可以加 if。隔着引用直接写变体也可以。')}</p>
                           <p>{T('最多 2000 个字符。没有字符串、切片、struct、let 和循环，重复的事用递归写。')}</p>
                         </details>
+                      ) : inputKind === 'contracts' ? (
+                        <details className="language-help">
+                          <summary>{T('这里能写哪些 Rattle？')}</summary>
+                          <p>{T('程序由函数和一个 main 组成。类型有 u8、u32、usize、bool、&[u8] 和 &[u32]。函数里可以写 let、赋值、if、while、return 和 prove!，运算有 + - * / %、比较、&&、||、! 和 as。main 里只写 println!，切片在这里写成 &[3, 1, 2]。')}</p>
+                          <p>{T('函数头后面可以写 requires、ensures 和 measure，while 后面写 invariant 和 measure，都放在一对花括号里。可以用 ≡ ≢ ≤ < × ⊎ →，也可以写 ==、!=、<=、&&、||、->。切片的长度写成 length items.now。参数前面有 mut 时，契约里的 args.n 是传进来的值。')}</p>
+                          <p>{T('最多 2000 个字符。没有负数、struct、可变引用、for、break 和 panic!。')}</p>
+                        </details>
                       ) : (
                       <details className="language-help">
                         <summary>{T('这门小语言支持什么？')}</summary>
@@ -2480,7 +2501,9 @@ export default function App() {
                         </div>
                       )}
                       <div className="result-content">
-                        {inputKind === 'matching' ? (
+                        {inputKind === 'contracts' ? (
+                          contractsResult?.ok && <ContractsView key={source} analysis={contractsResult.analysis} step={currentStep} />
+                        ) : inputKind === 'matching' ? (
                           matchingResult?.ok && <MatchingView key={source} analysis={matchingResult.analysis} step={currentStep} />
                         ) : inputKind === 'borrowck' ? (
                           borrowckResult?.ok && <BorrowckView key={source} analysis={borrowckResult.analysis} step={currentStep} />
@@ -3068,7 +3091,7 @@ export default function App() {
                 <section>
                   <h2>{T('哪些内容还没有覆盖')}</h2>
                   <p>
-                    {T('原书 40 讲都读过了，能动手做的机制做成了实验；第 27 讲是导读，没有对应的实验。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、运算符优先级解析、手写解析器的预读、行尾的分号、解析器生成器、快速扫描与懒解析、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、子类型与型变、泛型的几种编译办法、空值安全、语法糖、宏、多遍建立的符号表、受检异常与异常表、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、节点之海、改写规则、按参数类型特化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、可以改的指令表、逐层降低的 IR、汇编与链接、栈机与寄存器机。运行时：调用栈、活动记录、对象布局与多重继承、隐藏类与内联缓存、多重分派、分层编译与栈上替换、协程与 goroutine 的调度、线程与内存模型、Actor、惰性求值、Python 的对象协议、SQL 查询的执行、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。原书以外：Rust 的移动、丢弃、借用检查和模式匹配，Rattle 的线性类型。还没有做成实验：反射、元类和改写字节码只写在笔记里；各真实编译器（javac、Graal、V8、Go 等）怎样构建、调试和组织代码也没有讲。')}
+                    {T('原书 40 讲都读过了，能动手做的机制做成了实验；第 27 讲是导读，没有对应的实验。词法与文法：正则 → NFA → DFA、DFA 最小化、上下文无关文法、回溯与提取左公因子、LL(1)、SLR(1)、LR(1) 与 LALR(1)、语法错误恢复、运算符优先级解析、手写解析器的预读、行尾的分号、解析器生成器、快速扫描与懒解析、属性计算。语义与中间代码：作用域与类型检查、控制流检查与确定赋值、闭包与自由变量、类型推断、子类型与型变、泛型的几种编译办法、空值安全、语法糖、宏、多遍建立的符号表、受检异常与异常表、三地址代码、IR 的层次与形态、程序依赖图。分析与优化：常量传播、活跃变量、支配树与自然循环，标量 SSA 的构造、优化与消除，复制合并、公共子表达式与循环外提、强度削减与归纳变量消除、重新结合、部分冗余消除与懒惰代码移动、控制流优化、节点之海、改写规则、按参数类型特化、跨过程分析与内联、虚方法的类层次分析与多态内联、尾调用、逃逸分析、锁消除与锁粗化、推测优化与逆优化、循环向量化与 SLP 向量化、边界检查消除、指针的别名分析与内存 SSA。后端：寄存器分配、指令排序、x86-64 指令选择与栈帧、用动态规划与 BURS 选最省的指令、可以改的指令表、逐层降低的 IR、汇编与链接、栈机与寄存器机。运行时：调用栈、活动记录、对象布局与多重继承、隐藏类与内联缓存、多重分派、分层编译与栈上替换、协程与 goroutine 的调度、线程与内存模型、Actor、惰性求值、Python 的对象协议、SQL 查询的执行、垃圾收集、分代与增量收集、编译器插入的引用计数、安全点与栈图、并发收集与写屏障。原书以外：Rust 的移动、丢弃、借用检查和模式匹配，Rattle 的线性类型、契约和证明。还没有做成实验：反射、元类和改写字节码只写在笔记里；各真实编译器（javac、Graal、V8、Go 等）怎样构建、调试和组织代码也没有讲。')}
                   </p>
                   <p>
                     {T('支配关系实验于 2026-11-17 补充核对 Cornell 与 LLVM 资料；分析原始结构图，不将一次运行路径当作静态证明，也不把候选 φ 当作完整 SSA。')}
@@ -3385,6 +3408,10 @@ export default function App() {
                   <a href={MATCHING_RATTLE} target="_blank" rel="noreferrer">Rattle · Choosing among patterns by nested switches (Anthropic, 2026) ↗</a>
                   <a href={MATCHING_RUSTC} target="_blank" rel="noreferrer">rustc · rustc_pattern_analysis, usefulness ↗</a>
                   <a href={MATCHING_TREES} target="_blank" rel="noreferrer">Luc Maranget · Compiling Pattern Matching to Good Decision Trees (2008) ↗</a>
+                  <p>{T('第 91 个实验于 2026-12-26 编写，主题不在原书里，接着第 04 讲的语义分析。目标和结论用随机程序和 Z3 5.5 对照过，去掉契约以后的运行结果和 rustc 1.101 对照过；Rattle 的编译器和 AnTT 没有运行过。程序和图形由本站编写，没有复制别人的代码。')}</p>
+                  <a href={CONTRACTS_RATTLE} target="_blank" rel="noreferrer">Rattle · A guide to Rattle, contracts and proofs (Anthropic, 2026) ↗</a>
+                  <a href={CONTRACTS_DIJKSTRA} target="_blank" rel="noreferrer">E. W. Dijkstra · Guarded commands, non-determinacy and formal derivation of programs (1975) ↗</a>
+                  <a href={CONTRACTS_OMEGA} target="_blank" rel="noreferrer">William Pugh · The Omega test (1992) ↗</a>
                 </section>
               </div>
               <p className="figure-caption">
@@ -3654,6 +3681,8 @@ function Home({
                               ? T('三色不变式 / 插入屏障 / 删除屏障 / 混合屏障 / 浮动垃圾')
                               : item.id === 'locks'
                               ? T('监视器 / 锁消除 / 形参与调用者 / 重入 / 锁粗化')
+                              : item.id === 'contracts'
+                              ? T('每个运算、下标和调用要证明什么 / 从目标倒着走回函数开头 / 证明用到了哪些已知，或者一个反例 / 反例代进去运行的结果 / 调试版、发布版和证明以后各做几次检查')
                               : item.id === 'matching'
                               ? T('哪些值没有分支接 / 哪些分支轮不到 / 分支表怎样一列一列地拆 / 两种次序的决策树和判断次数 / 每个值走到哪个分支')
                               : item.id === 'borrowck'
@@ -3923,7 +3952,7 @@ function Reading({
         <small>
           {T(
             '来源核对：{#0} · 本页说明与图形独立编写',
-            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends' || lesson.id === 'tiles' || lesson.id === 'gosched' || lesson.id === 'ownership' || lesson.id === 'borrowck' || lesson.id === 'matching'
+            lesson.id === 'coroutine' || lesson.id === 'generics' || lesson.id === 'variance' || lesson.id === 'desugar' || lesson.id === 'macro' || lesson.id === 'shapes' || lesson.id === 'lazy' || lesson.id === 'ignition' || lesson.id === 'dispatch' || lesson.id === 'specialize' || lesson.id === 'seanodes' || lesson.id === 'memmodel' || lesson.id === 'actors' || lesson.id === 'objects' || lesson.id === 'lazyeval' || lesson.id === 'sqlquery' || lesson.id === 'levels' || lesson.id === 'pgen' || lesson.id === 'pycompile' || lesson.id === 'pyobject' || lesson.id === 'tiered' || lesson.id === 'symtab' || lesson.id === 'exceptions' || lesson.id === 'rewrite' || lesson.id === 'nullsafe' || lesson.id === 'linking' || lesson.id === 'lookahead' || lesson.id === 'lineends' || lesson.id === 'tiles' || lesson.id === 'gosched' || lesson.id === 'ownership' || lesson.id === 'borrowck' || lesson.id === 'matching' || lesson.id === 'contracts'
               ? '2026-12-24'
               : lesson.id === 'devirt' || lesson.id === 'alias' || lesson.id === 'memssa' || lesson.id === 'burs'
               ? '2026-12-15'
@@ -4172,6 +4201,14 @@ function Reading({
             <a href={LLVM_MEMORY_SSA_REFERENCE} target="_blank" rel="noreferrer">LLVM · MemorySSA.md ↗</a>
             <a href={LLVM_DSE_REFERENCE} target="_blank" rel="noreferrer">LLVM · DeadStoreElimination.cpp ↗</a>
             <a href={GCC_VIRTUAL_OPERANDS_REFERENCE} target="_blank" rel="noreferrer">GCC Internals · tree-ssa.texi: Alias analysis ↗</a>
+          </>
+        )}
+        {lesson.id === 'contracts' && (
+          <>
+            <small>{T('概念来源：原书第 04 讲讲语义分析，没有讲契约和证明。契约的写法、目标的名字和含义照 Rattle 仓库里的手册；倒着走的办法来自 Dijkstra，找反例的办法来自 Pugh，两篇论文这次只看到检索摘要。')}</small>
+            <a href={CONTRACTS_RATTLE} target="_blank" rel="noreferrer">Rattle · A guide to Rattle, contracts and proofs (Anthropic, 2026) ↗</a>
+            <a href={CONTRACTS_DIJKSTRA} target="_blank" rel="noreferrer">E. W. Dijkstra · Guarded commands, non-determinacy and formal derivation of programs (1975) ↗</a>
+            <a href={CONTRACTS_OMEGA} target="_blank" rel="noreferrer">William Pugh · The Omega test (1992) ↗</a>
           </>
         )}
         {lesson.id === 'matching' && (
