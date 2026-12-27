@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { turbofanPresets } from '../content/turbofan';
-import { analyzeTurbofan, tfSame, type TfAnalysis } from './turbofan';
+import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan';
+import { flowCases } from './turboflow.cases';
 import { turboCases } from './turbofan.cases';
-import { tfLabel, tfSequence, tfTypeText, type TfGraph } from './turbograph';
-import { TF_LIMITS, tfOperate, tfText, type TfOperator } from './turbolang';
+import { tfLabel, tfSequence, tfTypeText, type TfGraph, type TfNode } from './turbograph';
+import { tfAccesses, tfCacheAdd, TfMaps, type TfCache } from './turboshape';
+import { TF_LIMITS, tfOperate, tfText, type TfOperator, type TfValue } from './turbolang';
 
 const preset = (id: string) => turbofanPresets.find((item) => item.id === id)!.code;
 function read(code: string): TfAnalysis {
@@ -38,17 +40,17 @@ describe('lowering as V8 does it', () => {
     const analysis = read(preset('tf-add'));
     expect(labels(graphOf(analysis, 'build'))).toEqual(['SpeculativeSafeIntegerAdd[SignedSmall]']);
     expect(labels(graphOf(analysis, 'lowered'))).toEqual(['CheckedTaggedSignedToInt32', 'CheckedTaggedSignedToInt32', 'CheckedInt32Add', 'ChangeInt32ToTagged']);
-    const names = analysis.code.blocks.flatMap((block) => block.nodes).map((id) => analysis.code.nodes.get(id)!.op);
+    const names = analysis.compiles[0].code.blocks.flatMap((block) => block.nodes).map((id) => analysis.compiles[0].code.nodes.get(id)!.op);
     expect(names.filter((name) => name === 'TruncateInt64ToInt32')).toHaveLength(4);
     expect(names).toContain('Int32AddWithOverflow');
     const short = read(preset('tf-compressed'));
-    expect(short.code.blocks.flatMap((block) => block.nodes).map((id) => short.code.nodes.get(id)!.op)).toContain('Word32Sar');
+    expect(short.compiles[0].code.blocks.flatMap((block) => block.nodes).map((id) => short.compiles[0].code.nodes.get(id)!.op)).toContain('Word32Sar');
   });
   it('knows ranges, and what is certain needs no guess', () => {
     const analysis = read(program('a', 'return ((a >>> 28) + 1) < 17;', ['3'], ['-1', '5']));
     const typed = graphOf(analysis, 'typed');
     expect([...typed.nodes.values()].map((node) => tfTypeText(node.type!))).toContain('0 到 15 的整数');
-    expect(typed.nodes.get(typed.result)!.value).toBe(true);
+    expect(typed.nodes.get((typed.blocks[0].end as { value: number }).value)!.value).toBe(true);
     expect(analysis.calls.map((run) => run.value)).toEqual([true, true]);
     const plain = read(program('a, b', 'return (a | 0) + (b | 0);', ['1, 2'], ['3, 4']));
     expect(labels(graphOf(plain, 'lowered')).filter((name) => name.startsWith('Checked'))).toEqual(['CheckedTaggedSignedToInt32', 'CheckedTaggedSignedToInt32', 'CheckedInt32Add']);
@@ -92,6 +94,120 @@ describe('the presets', () => {
   });
 });
 
+const several = (params: string, body: string, warm: string[], rounds: string[][], more = '') =>
+  `${more}\nfunction f(${params}) { ${body} }\n${warm.map((args) => `f(${args});`).join('\n')}\n${rounds.map((round) => `%OptimizeFunctionOnNextCall(f);\n${round.map((args) => `f(${args});`).join('\n')}`).join('\n')}\n`;
+const outcomes = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${run.deopt.resume}` : ''}${run.broken ? ' | broken' : ''}`);
+const graphsOf = (analysis: TfAnalysis, kind: 'build' | 'access' | 'typed' | 'lowered') => analysis.frames.flatMap((frame) => (frame.kind === kind && 'graph' in frame ? [frame.graph] : []));
+const said = (analysis: TfAnalysis, kind: string) => analysis.frames.filter((frame) => frame.kind === kind).map((frame) => frame.message).join(' ');
+
+describe('conditions, properties and compiling again', () => {
+  /** As the kept cases write them: without the names of properties, maps in alphabetical order. */
+  const plain = (node: TfNode) => (node.maps ? `${node.op}[${[...node.maps].sort().join(', ')}]`
+    : node.op === 'LoadField' ? (node.value === 'HeapNumber.value' ? 'LoadField[box]' : 'LoadField')
+      : node.op === 'Phi' ? (node.rep && !/tagged|pointer|smi/.test(node.rep) ? `Phi[${node.rep}]` : 'Phi') : tfLabel(node));
+  it('agrees with Node 22 on values, deoptimizations, thrown away code and every lowered graph', () => {
+    for (const [params, body, warm, rounds, first, node, , nodes] of flowCases) {
+      const analysis = read(several(params, body, warm, rounds));
+      expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
+      expect(outcomes(analysis), body).toEqual(node);
+      const lowered = graphsOf(analysis, 'lowered').map((graph) => tfSequence(graph).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(plain).sort());
+      expect(lowered, body).toEqual(nodes);
+    }
+  });
+  it('agrees with Chromium on 31-bit Smis', () => {
+    for (const [params, body, warm, rounds, first, , chrome] of flowCases) {
+      const analysis = read(several(params, body, warm, rounds, '// smi 31'));
+      expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
+      expect(outcome(analysis, false), body).toEqual(chrome);
+    }
+  });
+  it('runs the presets as Node does', () => {
+    const run = (id: string) => outcomes(read(preset(id)));
+    expect(run('tf-branch')).toEqual(['8 | opt', '3 | opt', '2.5 | int | not a Smi @0']);
+    expect(run('tf-cold')).toEqual(['40 | opt', '36 | int | Insufficient type feedback for binary operation @2', '54 | opt', '60 | opt']);
+    expect(run('tf-point')).toEqual(['83 | opt', '83 | int | wrong map @0']);
+    expect(run('tf-poly')).toEqual(['42 | opt', '72 | opt', '2 | int | wrong map @0', '9 | opt']);
+    expect(run('tf-widen')).toEqual(['4 | opt', '1.5 | int | wrong map @0', '5 | opt', '"lab 1" | int | broken', '6 | int']);
+    expect(run('tf-mega')).toEqual(['7 | opt', '8 | opt']);
+  });
+  it('draws a condition as blocks, and a value from two ways as a Phi', () => {
+    const [built] = graphsOf(read(preset('tf-branch')), 'build');
+    expect(built.blocks.map((block) => [block.from.map((edge) => [edge.block, edge.side]), block.end.kind])).toEqual([[[], 'branch'], [[[0, 'yes']], 'goto'], [[[0, 'no']], 'goto'], [[[1, undefined], [2, undefined]], 'return']]);
+    expect(labels(built).filter((name) => name === 'Phi')).toHaveLength(1);
+    const phi = [...graphsOf(read(preset('tf-branch')), 'lowered')[0].nodes.values()].find((node) => node.op === 'Phi')!;
+    expect(phi.rep).toBe('word32');
+    // The test of a branch needs no true or false object.
+    expect(labels(graphsOf(read(preset('tf-branch')), 'lowered')[0])).not.toContain('ChangeBitToTagged');
+  });
+  it('compiles only what has run, and all of it the second time', () => {
+    const analysis = read(preset('tf-cold'));
+    const [first, second] = graphsOf(analysis, 'build').map(labels);
+    expect(first).toContain('Deoptimize[Insufficient type feedback for binary operation]');
+    expect(second).toEqual(['SpeculativeNumberMultiply[SignedSmall]', 'SpeculativeNumberLessThan[SignedSmall]', 'SpeculativeSafeIntegerSubtract[SignedSmall]']);
+    expect(analysis.compiles).toHaveLength(2);
+    // Code that still holds is kept.
+    const kept = read(preset('tf-cold').replace('price(4, 1);\n', 'price(4, 0);\n'));
+    expect(kept.compiles).toHaveLength(1);
+    expect(said(kept, 'kept')).toContain('接着用原来的');
+    expect(outcomes(kept).at(-2)).toBe('54 | int | Insufficient type feedback for binary operation @2');
+  });
+  it('checks an object once and reads the properties from their places', () => {
+    const analysis = read(preset('tf-point'));
+    const [access] = graphsOf(analysis, 'access');
+    const [typed] = graphsOf(analysis, 'typed');
+    expect(labels(access).filter((name) => name.startsWith('CheckMaps'))).toHaveLength(4);
+    expect(labels(typed).filter((name) => name.startsWith('CheckMaps'))).toHaveLength(2);
+    expect(said(analysis, 'typed')).toContain('后面又查的 2 次去掉了');
+    const [poly, wider] = graphsOf(read(preset('tf-poly')), 'access').map(labels);
+    expect(poly.filter((name) => /Maps/.test(name))).toEqual(['CompareMaps[M1]', 'CheckMaps[M2]', 'CompareMaps[M1]', 'CheckMaps[M2]']);
+    // The third shape keeps w and h where the first one does.
+    expect(wider.filter((name) => /Maps/.test(name)).join()).toMatch(/M3, M1|M1, M3/);
+    expect(labels(graphOf(read(preset('tf-mega')), 'generic'))).toContain('Call[LoadIC_Megamorphic]');
+  });
+  it('tidies the ways through a function', () => {
+    const after = (body: string) => said(read(several('a, b', body, ['1, 2', '2, 1', '5, 5'], [['1, 2', '2, 1']])), 'typed');
+    expect(after('if (a < b) return a + 1; return b;')).not.toContain('会合');
+    expect(after('let r = a; if (a < b) r = a + 1; return r;')).toContain('把 Return 搬回会合以前的每条路上');
+    expect(after('let r = 0; if (a < b) r = 1; return a + b;')).toContain('两条路做的事一样');
+    expect(after('if ((a >>> 1) < 0) return a + 1; return b;')).toContain('有一个条件成了常数');
+    expect(after('const t = a < b; let r = 0; if (t) { r = a + 1; if (t) r = r + b; } return r + 1;')).toContain('前面已经判断过');
+    expect(after('const t = a < b; let r = 0; if (t) r = a + 1; else r = b + 2; if (t) r = r + a; return r + 1;')).toContain('用 Phi 选出真假');
+    expect(after('const t = a < b; let r = 0; if (!t) { if (t) r = b; } if (t) r = a; else r = 2; return r + 1;')).toContain('每条路直接走到它该去的地方');
+  });
+});
+
+describe('hidden classes', () => {
+  const object = (...fields: [string, TfValue][]) => ({ fields });
+  it('make a tree in which a wider number starts a new branch', () => {
+    const maps = new TfMaps(32);
+    const make = (...fields: [string, TfValue][]) => { const { map, changes } = maps.create(object(...fields)); return [map.id, ...changes.map((change) => `${change.map}.${change.field} ${change.from}-${change.to}${change.dead ? ' dead' : ''}${change.next ? ` ${change.next}` : ''}`)]; };
+    expect(make(['x', 1], ['y', 2])).toEqual(['M1']);
+    expect(make(['x', 5], ['y', -7])).toEqual(['M1']);
+    expect(make(['y', 1], ['x', 2])).toEqual(['M2']);
+    expect(make(['x', 1], ['z', 2])).toEqual(['M3']);
+    // x is the same step on the way to M1 and M3, so both go.
+    expect(make(['x', 0.5], ['y', 2])).toEqual(['M4', 'M1.x Smi-Double dead M4', 'M3.x Smi-Double dead']);
+    expect(make(['x', 'a'], ['y', 2])).toEqual(['M4', 'M4.x Double-Tagged']);
+    expect(make(['x', 1])).toEqual(['M5']);
+    expect(maps.get('M4').reps).toEqual(['Tagged', 'Smi']);
+    expect(maps.current('M1')!.id).toBe('M4');
+    expect(maps.current('M3')).toBeUndefined();
+  });
+  it('are kept in the feedback up to four, and those out of use do not count', () => {
+    const maps = new TfMaps(32);
+    let cache: TfCache | undefined;
+    const see = (...fields: [string, TfValue][]) => { cache = tfCacheAdd(cache, maps.create(object(...fields)).map.id, maps); return tfHintName(cache); };
+    expect(see(['x', 1])).toBe('M1');
+    expect(see(['x', 2])).toBe('M1');
+    expect(see(['x', 0.5])).toBe('M2');
+    expect(see(['x', 1], ['a', 1])).toBe('M2, M3');
+    expect(see(['x', 1], ['b', 1])).toBe('M2, M3, M4');
+    expect(see(['x', 1], ['c', 1])).toBe('M2, M3, M4, M5');
+    expect(tfAccesses(cache!.maps, 'x', maps).map((way) => [way.maps.length, way.index, way.rep])).toEqual([[1, 0, 'Double'], [3, 0, 'Smi']]);
+    expect(see(['x', 1], ['d', 1])).toBe('megamorphic');
+  });
+});
+
 /** A small generator with a fixed seed. */
 const dice = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 describe('random functions', () => {
@@ -122,6 +238,41 @@ describe('random functions', () => {
     }
     expect(ran).toBeGreaterThan(700);
   });
+  it('with conditions and properties too, however often they are compiled', () => {
+    const next = dice(21);
+    const one = <Item>(list: Item[]) => list[Math.floor(next() * list.length)];
+    const leaf = () => one(['a', 'r', 'p.x', 'p.y', 'q.x', '1', '0.5']);
+    const sum = () => (next() < 0.6 ? `(${leaf()} ${one(OPERATORS)} ${leaf()})` : leaf());
+    const test = (): string => (next() < 0.2 ? `!(${test()})` : next() < 0.25 ? `${sum()} < ${leaf()} ${one(['&&', '||'])} ${leaf()} >= ${leaf()}` : `${sum()} ${one(['<', '<=', '>', '>='])} ${leaf()}`);
+    const inner = (): string => one([() => `r = ${sum()};`, () => `if (${test()}) r = ${sum()};`, () => `if (${test()}) { r = ${sum()}; } else { return ${sum()}; }`])();
+    const objects = () => { const [x, y] = [one(VALUES.filter((item) => !/NaN|Inf|undef/.test(item))), one(['1', '2', '0.5'])]; return one([`{ x: ${x}, y: ${y} }`, `{ y: ${y}, x: ${one(['1', '7'])} }`, `{ x: ${one(['1', '3'])}, y: 2 }`]); };
+    let [ran, compiled, left, broken] = [0, 0, 0, 0];
+    for (let turn = 0; turn < 400; turn++) {
+      const body = `let r = a; ${inner()} ${inner()} return ${sum()};`;
+      const calls = (count: number, from: string[]) => Array.from({ length: count }, () => `${objects()}, ${objects()}, ${one(from)}`);
+      const [warm, rounds] = [calls(1 + Math.floor(next() * 3), VALUES.slice(0, 9)), [calls(3, VALUES.slice(0, 9)), calls(3, VALUES), calls(2, VALUES)]];
+      for (const more of ['', '// smi 31']) {
+        const result = analyzeTurbofan(several('p, q, a', body, warm, rounds, more));
+        if (!result.ok) { expect(result.issue.message).toMatch(/写死的常数|最多|不能给它对象/); continue; }
+        ran++;
+        const { analysis } = result;
+        compiled += analysis.compiles.length;
+        left += analysis.calls.filter((run) => run.deopt).length;
+        broken += analysis.calls.filter((run) => run.broken).length;
+        // eslint-disable-next-line no-new-func
+        const real = new Function('p', 'q', 'a', body) as (...args: unknown[]) => TfValue;
+        const plainly = (item: unknown) => (item && typeof item === 'object' ? Object.fromEntries((item as { fields: [string, TfValue][] }).fields) : item);
+        for (const run of [...analysis.warm.map((item) => ({ args: item.args, value: item.run.value, expected: item.expected })), ...analysis.calls]) {
+          const text = `${body} ${run.args.map(tfText)}`;
+          expect(tfSame(run.value!, run.expected), text).toBe(true);
+          expect(tfSame(run.expected, real(...run.args.map(plainly))), text).toBe(true);
+        }
+      }
+    }
+    expect(ran).toBeGreaterThan(250);
+    expect(compiled).toBeGreaterThan(ran * 1.5);
+    expect([left > 200, broken > 10]).toEqual([true, true]);
+  });
   it('and every builtin alone', () => {
     const all: [string, TfOperator][] = [...OPERATORS, '<', '<=', '>', '>='].map((item) => [`a ${item} b`, item as TfOperator]);
     for (const [text, operator] of [...all, ['-a', 'neg'] as [string, TfOperator]]) for (const smi of ['', '// smi 31']) for (let start = 0; start < VALUES.length; start += 8) {
@@ -131,7 +282,7 @@ describe('random functions', () => {
       const { calls } = read(program('a, b', `return ${text};`, ["1, 2", "'a', 'b'", "'a', null"], later, smi));
       for (const run of calls) {
         expect(run.optimized && !run.deopt).toBe(true);
-        expect(tfSame(run.value!, tfOperate(operator, run.args[0], run.args[1])), `${text} ${run.args.map(tfText)}`).toBe(true);
+        expect(tfSame(run.value!, tfOperate(operator, run.args[0] as TfValue, run.args[1] as TfValue)), `${text} ${run.args.map(tfText)}`).toBe(true);
       }
     }
   });
@@ -153,6 +304,33 @@ describe('programs that are refused', () => {
     expect(issue(add.replace('a + b', Array.from({ length: TF_LIMITS.operators + 2 }, () => 'a').join(' + ')))).toContain(`最多 ${TF_LIMITS.operators} 个运算`);
     expect(issue(add.replace('a + b', `${'('.repeat(200)}a${')'.repeat(200)}`))).toContain('嵌套太深');
     expect(issue('x'.repeat(TF_LIMITS.code + 1))).toContain('个字符');
+  });
+  it('explains what conditions and properties may look like', () => {
+    const body = (text: string, args = '1, 2') => issue(several('a, b', text, [args], [[args]]));
+    expect(body('while (a < b) a = a + 1; return a;')).toContain('函数里只能写 let、const、赋值、if 和 return');
+    expect(body('if (a) return a + b; return b;')).toContain('条件要写成一个比较');
+    expect(body('if (a < b) return a;')).toContain('却没有 return');
+    expect(body('if (a < b) return a; else return b; return a;')).toContain('两条路都已经 return');
+    expect(body('let r; if (a < b) r = 1; return r + a;')).toContain('r 还没有值');
+    expect(body('const r = a + 1; r = b; return r;')).toContain('不能再赋值');
+    expect(body('let r = a < b; r = a; return r;')).toContain('有时存比较的结果');
+    expect(body('return a < b ? a < 1 : b;')).toContain('冒号两边');
+    expect(body('return !a;')).toContain('只能用在条件里');
+    expect(body(`let r = a; ${'if (a < b) r = r + 1; '.repeat(TF_LIMITS.branches + 1)}return r;`)).toMatch(/最多/);
+    const object = '{ x: 1 }, 2';
+    expect(body('return a.x + b;', object)).toBe('');
+    expect(body('return a.x + b;')).toContain('这里要给它一个对象');
+    expect(body('return a + b;', object)).toContain('不能给它对象');
+    expect(body('a.x = b; return a.x + b;', object)).not.toBe('');
+    expect(body('const s = a.x + b; return a;', object)).toContain('只能读它的属性');
+    expect(body('const o = a; return a.x + b;', object)).toContain('不能再有别的用法');
+    expect(body('return a.x + a;', object)).not.toBe('');
+    expect(body('return a.constructor + b;', object)).toContain('每个对象本来就有 constructor');
+    expect(body('return a.x + b;', '{ x: 1, x: 2 }, 2')).toContain('用了两次');
+    expect(body('return a.x + b;', '{ x: undefined }, 2')).toContain('0 占位');
+    expect(body('return a.x + b;', `{ x: 1${Array.from({ length: TF_LIMITS.fields }, (_, index) => `, y${index}: 1`).join('')} }, 2`)).toContain(`最多 ${TF_LIMITS.fields} 个属性`);
+    const twice = several('a, b', 'return a + b;', ['1, 2'], Array.from({ length: TF_LIMITS.compiles + 1 }, () => ['1, 2']));
+    expect(issue(twice)).toContain(`最多写 ${TF_LIMITS.compiles} 次`);
   });
   it('checks what a builtin does with its values', () => {
     const own = (body: string, name = 'Add') => issue(`${add}builtin ${name}(left, right) { ${body} }`);

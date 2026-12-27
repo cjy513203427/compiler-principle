@@ -672,4 +672,7 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 6, term: T('存法'), english: 'Representation', definition: T('一个值在寄存器里的样子：整数、浮点数、真假，或者标记值。') },
   { lab: 'turbofan', step: 10, term: T('检查点'), english: 'Checkpoint', definition: T('逆优化时解释器可以接着执行的位置；它后面到猜错的地方只有可以重做的运算。') },
   { lab: 'turbofan', step: 11, term: 'CodeStubAssembler', english: 'CodeStubAssembler (CSA)', definition: T('V8 用来写内置函数的一套宏，每个宏生成几个机器层的节点，由优化编译器的后端变成指令。') },
+  { lab: 'turbofan', step: 14, term: T('反馈不足'), english: 'Insufficient type feedback', definition: T('代码里从没执行过、因此没有反馈的地方；编译器不猜，直接放一个逆优化。') },
+  { lab: 'turbofan', step: 17, term: T('停用的隐藏类'), english: 'Deprecated map', definition: T('属性的存法变宽以后不再给新对象用的隐藏类；旧对象碰到时会搬到新的上去。') },
+  { lab: 'turbofan', step: 17, term: T('代码依赖'), english: 'Code dependency', definition: T('编译时靠着、却没有在代码里检查的事实；它一变，这份代码就作废。') },
 ];

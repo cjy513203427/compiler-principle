@@ -1,7 +1,8 @@
 import { T } from '../i18n';
 import { CompileError } from './model';
-import { isSmi, tfHold, tfObserve, tfSequence, type TfGraph, type TfNode } from './turbograph';
-import { parseBuiltin, TF_BUILTIN, tfText, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
+import { isSmi, tfHold, tfObserve, tfSchedule, type TfGraph, type TfNode, type TfRep } from './turbograph';
+import type { TfCache, TfFieldRep, TfMap, TfMaps } from './turboshape';
+import { parseBuiltin, TF_BUILTIN, tfText, type TfObject, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
 
 // Lab 94, the last level: every node becomes the few operators a processor has. The optimizing compiler and the macros in
 // which the builtins are written use the same expansions and the same machine code, and this file also runs that code on
@@ -19,7 +20,7 @@ export interface TmNode {
   from?: number;
   at?: TfSpan;
 }
-export type TmEnd = { kind: 'goto'; to: number } | { kind: 'branch'; condition: number; yes: number; no: number } | { kind: 'return'; value: number };
+export type TmEnd = { kind: 'goto'; to: number } | { kind: 'branch'; condition: number; yes: number; no: number } | { kind: 'return'; value: number } | { kind: 'stop' };
 export interface TmBlock { id: number; nodes: number[]; end?: TmEnd }
 export interface TmCode { nodes: Map<number, TmNode>; blocks: TmBlock[]; params: number[] }
 
@@ -68,8 +69,9 @@ class Assembler {
     return this.constants.get(key)!;
   }
   word(value: number) { return this.constant(value, 'word32'); }
-  private numberMap?: number;
-  private heapNumberMap() { return (this.numberMap ??= this.make('MapConstant', [], 'tagged', 'HeapNumber')); }
+  private maps = new Map<string, number>();
+  private mapConstant(name: string) { if (!this.maps.has(name)) this.maps.set(name, this.make('MapConstant', [], 'tagged', name)); return this.maps.get(name)!; }
+  private heapNumberMap() { return this.mapConstant('HeapNumber'); }
   op(op: string, inputs: number[], rep: TmRep, value?: TmNode['value']): number {
     const key = `${op} ${String(value)} ${inputs.join(' ')}`;
     if (!EFFECT.test(op) && this.known.has(key)) return this.known.get(key)!;
@@ -84,6 +86,15 @@ class Assembler {
   goto(to: TmBlock) { this.arrive(to); this.close(() => ({ kind: 'goto', to: to.id })); }
   branch(condition: number, yes: TmBlock, no: TmBlock) { this.arrive(yes, no); this.close(() => ({ kind: 'branch', condition, yes: yes.id, no: no.id })); }
   return(value: number) { this.close(() => ({ kind: 'return', value })); }
+  stop() { this.close(() => ({ kind: 'stop' })); }
+  get place() { return this.current; }
+  /** A Phi whose values are not all computed yet: `ways` gives each with the block it comes from. */
+  phi(rep: TmRep, ways: () => { from: TmBlock; value: number }[]): number {
+    const id = this.op('Phi', [], rep);
+    const node = this.nodes.get(id)!;
+    this.pending.push(() => { node.inputs = ways().sort((a, b) => a.from.id - b.from.id).map((way) => way.value); });
+    return id;
+  }
   finish(): TmCode { this.pending.forEach((work) => work()); return { nodes: this.nodes, blocks: this.blocks, params: this.params }; }
 
   /** Runs one of two pieces of code and continues with the value it produced. */
@@ -164,6 +175,10 @@ class Assembler {
     const other = () => { check?.(); const value = this.heapValue(x); return convert ? this.op(convert, [value], rep) : value; };
     return this.choose(this.isSmi(x), rep, () => (rep === 'float64' ? this.op('ChangeInt32ToFloat64', [this.smiToInt32(x)], 'float64') : this.smiToInt32(x)), other);
   }
+  /** Anything but an object or a BigInt as a number; what is not a Smi goes through a call. */
+  plainNumber(x: number, rep: 'float64' | 'word32', convert: string | undefined) {
+    return this.choose(this.isSmi(x), rep, () => (rep === 'float64' ? this.op('ChangeInt32ToFloat64', [this.smiToInt32(x)], 'float64') : this.smiToInt32(x)), () => this.untag(this.op('Call', [x], 'tagged', 'PlainPrimitiveToNumber'), rep, convert));
+  }
   number(x: number, hint: string | undefined) {
     return () => {
       const heap = this.isKind(x, 'HeapNumber');
@@ -176,22 +191,42 @@ class Assembler {
       this.bind(done);
     };
   }
+  /** Whether the map of an object is one of these. */
+  hasMap(map: number, ids: string[]): number {
+    const same = this.op('TaggedEqual', [map, this.mapConstant(ids[0])], 'bit');
+    return ids.length === 1 ? same : this.choose(same, 'bit', () => this.constant(1, 'bit'), () => this.hasMap(map, ids.slice(1)));
+  }
+  checkMap(map: number, ids: string[]) {
+    const done = this.block();
+    ids.forEach((id, index) => {
+      const same = this.op('TaggedEqual', [map, this.mapConstant(id)], 'bit');
+      if (index === ids.length - 1) { this.deopt('Unless', same, 'wrong map'); return; }
+      const next = this.block();
+      this.branch(same, done, next);
+      this.bind(next);
+    });
+    if (ids.length > 1) { this.goto(done); this.bind(done); }
+  }
   truth(x: number) { return this.choose(x, 'tagged', () => this.constant(true, 'tagged'), () => this.constant(false, 'tagged')); }
 }
 
+const PHIS: Record<TfRep, TmRep> = { tagged: 'tagged', smi: 'tagged', pointer: 'tagged', word32: 'word32', float64: 'float64', bit: 'bit' };
 const RESULT: Record<string, TmRep> = { Int32: 'word32', Word32: 'word32', Float64: 'float64' };
 const COMPARES = /(LessThan|LessThanOrEqual|Equal)$/;
 /** Step 6: the graph of the optimizing compiler as machine code. */
 export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
   const a = new Assembler(smi);
   const at = new Map<number, number>();
+  const blocks = new Map(graph.blocks.map((block, index) => [block.id, index ? a.block() : a.place]));
+  /** The machine block each way into a block of the graph really comes from. */
+  const ways = new Map<string, TmBlock>();
   const lower = (node: TfNode): number => {
     const inputs = node.inputs.map((id) => at.get(id)!);
     const [x, y] = inputs;
     switch (node.op) {
       case 'Parameter': return a.param(node.value as number);
       case 'NumberConstant':
-      case 'HeapConstant': return a.constant(node.value, 'tagged');
+      case 'HeapConstant': return a.constant(node.gap ? undefined : node.value, 'tagged');
       case 'Int32Constant': return a.word(node.value as number);
       case 'Float64Constant': return a.constant(node.value, 'float64');
       case 'CheckedTaggedSignedToInt32': a.deopt('Unless', a.isSmi(x), 'not a Smi'); return a.smiToInt32(x);
@@ -209,6 +244,17 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'ChangeUint32ToTagged': return a.uint32ToTagged(x);
       case 'ChangeFloat64ToTagged': return a.float64ToTagged(x, node.zero === 'check');
       case 'ChangeBitToTagged': return a.truth(x);
+      case 'ChangeTaggedToBit': return a.op('TaggedEqual', [x, a.constant(true, 'tagged')], 'bit');
+      case 'CheckMaps': a.checkMap(a.map(x), node.maps!); return x;
+      case 'CompareMaps': return a.hasMap(a.map(x), node.maps!);
+      case 'LoadField': return node.value === 'HeapNumber.value' ? a.heapValue(x) : a.op('Load', [x], 'tagged', node.value);
+      case 'ChangeTaggedSignedToInt32': return a.smiToInt32(x);
+      case 'TruncateTaggedToFloat64': return a.untag(x, 'float64', undefined);
+      case 'Deoptimize': return a.op('Deoptimize', [], 'none', node.value);
+      case 'Phi': {
+        const { from } = graph.blocks.find((block) => block.id === node.block)!;
+        return a.phi(PHIS[node.rep!], () => from.map(({ block, side }, index) => ({ from: ways.get(`${block} ${side ?? ''} ${node.block}`)!, value: at.get(node.inputs[index])! })));
+      }
       case 'CheckedInt32Add':
       case 'CheckedInt32Sub':
       case 'CheckedInt32Mul': {
@@ -228,7 +274,10 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       }
       case 'CheckedUint32Bounds': a.deopt('Unless', a.op('Uint32LessThan', [x, y], 'bit'), 'out of bounds'); return x;
       case 'StringLength': return a.op('Load', [x], 'word32', 'length');
-      case 'NumberToString': return a.op('Call', [x], 'tagged', 'NumberToString');
+      case 'NumberToString':
+      case 'StringToNumber': return a.op('Call', [x], 'tagged', node.op);
+      case 'PlainPrimitiveToFloat64': return a.plainNumber(x, 'float64', undefined);
+      case 'PlainPrimitiveToWord32': return a.plainNumber(x, 'word32', 'TruncateFloat64ToWord32');
       case 'StringConcat': return a.op('Call', inputs.slice(1), 'tagged', 'StringAdd');
       case 'StringLessThan':
       case 'StringLessThanOrEqual': return a.op('Call', inputs, 'tagged', node.op);
@@ -243,9 +292,46 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       }
     }
   };
-  for (const node of tfSequence(graph)) { a.from = node.id; at.set(node.id, lower(node)); }
-  a.from = undefined;
-  a.return(at.get(graph.result)!);
+  tfSchedule(graph).forEach(({ block, nodes }, index) => {
+    if (index) a.bind(blocks.get(block.id)!);
+    for (const node of nodes) { a.from = node.id; at.set(node.id, lower(node)); }
+    a.from = undefined;
+    const { end } = block;
+    if (end.kind === 'return') a.return(at.get(end.value)!);
+    if (end.kind === 'stop') a.stop();
+    if (end.kind === 'goto') { ways.set(`${block.id}  ${end.to}`, a.place); a.goto(blocks.get(end.to)!); }
+    if (end.kind !== 'branch') return;
+    // A way that leads from a branch to a place where ways meet gets a block of its own.
+    const outs = (['yes', 'no'] as const).map((side) => ({ side, to: end[side], own: graph.blocks.find((item) => item.id === end[side])!.from.length > 1 ? a.block() : undefined }));
+    a.branch(at.get(end.condition)!, ...(outs.map(({ to, own }) => own ?? blocks.get(to)!) as [TmBlock, TmBlock]));
+    for (const { side, to, own } of outs) if (own) { a.bind(own); ways.set(`${block.id} ${side} ${to}`, own); a.goto(blocks.get(to)!); }
+  });
+  return a.finish();
+}
+
+/** What the inline cache of the interpreter runs: it compares maps it has seen before, and asks the engine otherwise. */
+export function tmLoadCache(field: string, cache: TfCache | undefined, maps: TfMaps): TmCode {
+  const a = new Assembler(maps.smi);
+  const x = a.param(1);
+  const ask = (name: string) => a.return(a.op('Call', [x, a.constant(field, 'tagged')], 'tagged', name));
+  if (!cache || cache.many) { ask(cache ? 'LoadIC_Megamorphic' : 'Runtime::LoadIC_Miss'); return a.finish(); }
+  const [object, miss] = [a.block(), a.block()];
+  a.branch(a.isSmi(x), miss, object);
+  a.bind(object);
+  const map = a.map(x);
+  cache.maps.forEach((id) => {
+    const [hit, next] = [a.block(), a.block()];
+    a.branch(a.hasMap(map, [id]), hit, next);
+    a.bind(hit);
+    const index = maps.get(id).names.indexOf(field);
+    const value = index < 0 ? a.constant(undefined, 'tagged') : a.op('Load', [x], 'tagged', field);
+    // The number in the box may change with the object, so a copy is handed out.
+    a.return(index >= 0 && maps.get(id).reps[index] === 'Double' ? a.newNumber(a.heapValue(value)) : value);
+    a.bind(next);
+  });
+  a.goto(miss);
+  a.bind(miss);
+  ask('Runtime::LoadIC_Miss');
   return a.finish();
 }
 
@@ -455,7 +541,7 @@ export function tmLibrary(names: string[], own: TmBuiltinSource[], smi: TfSmi): 
 
 /* ------------------------------------------------------------------- run */
 
-interface HeapObject { kind: TmKind; value: number | string | boolean | null | undefined }
+interface HeapObject { kind: TmKind | 'Object'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint> }
 class Crash extends Error {}
 /** The words a program computes with, and the objects some of them point to. */
 export class TmHeap {
@@ -475,12 +561,35 @@ export class TmHeap {
     if (!this.odd.has(key)) this.odd.set(key, this.place({ kind: 'Oddball', value }));
     return this.odd.get(key)!;
   }
-  mapOf(kind: TmKind) { return this.maps.get(kind)!; }
+  /** An object written out in a call, laid out as its map says. */
+  object({ fields }: TfObject, map: TfMap, reps: TfFieldRep[]): bigint {
+    return this.place({ kind: 'Object', value: undefined, map, fields: new Map(fields.map(([name, value], index) => [name, this.word(value, reps[index] === 'Double')])) });
+  }
+  /** Gives an object the map that has taken the place of its own. */
+  migrate(word: bigint, map: TfMap) {
+    const object = this.objects.get(word)!;
+    if (object.map === map) return;
+    map.names.forEach((name, index) => { if (map.reps[index] === 'Double' && object.map!.reps[index] === 'Smi') object.fields!.set(name, this.word(this.read(object.fields!.get(name)!), true)); });
+    object.map = map;
+  }
+  mapOf(name: string) {
+    if (!this.maps.has(name)) { this.maps.set(name, this.free | 1n); this.free += 0x20n; }
+    return this.maps.get(name)!;
+  }
+  /** What the engine itself does to read a property. */
+  property(word: bigint, name: string): bigint {
+    const { map, fields } = this.objects.get(word)!;
+    const value = fields!.get(name);
+    if (value === undefined) return this.word(undefined);
+    return map!.reps[map!.names.indexOf(name)] === 'Double' ? this.word(this.read(value), true) : value;
+  }
   read(word: bigint): TfValue {
     // With 31-bit Smis a word is stored in 32 bits, so what lies above them is lost.
     if (!(word & 1n)) return Number(this.smi === 32 ? word >> 32n : BigInt.asIntN(32, word) >> 1n);
     return this.objects.get(word)!.value;
   }
+  /** The map of an object written out in a call. */
+  mapId(word: bigint) { return this.objects.get(word)!.map!.id; }
   isObject(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind !== 'Oddball'; }
   isHeapNumber(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind === 'HeapNumber'; }
   load(word: bigint, field: string): bigint | number {
@@ -488,7 +597,8 @@ export class TmHeap {
     if (!(word & 1n)) throw new Crash(T('把 Smi {#0} 当成地址去读', String(this.read(word))));
     const object = this.objects.get(word);
     if (!object) throw new Crash(T('读了一个没有对象的地址'));
-    if (field === 'map') return this.maps.get(object.kind)!;
+    if (field === 'map') return this.mapOf(object.map?.id ?? object.kind);
+    if (object.fields) return object.fields.get(field)!;
     if (field === 'length') return (object.value as string).length;
     if (object.kind === 'String') throw new Crash(T('把字符串 {#0} 的内容当成浮点数来读', tfText(object.value)));
     return Number(object.value);
@@ -498,6 +608,7 @@ export class TmHeap {
     if (map) return `map ${map}`;
     if (!(word & 1n)) return `Smi ${this.read(word)}`;
     const object = this.objects.get(word);
+    if (object?.map) return `${T('对象')} ${object.map.id}`;
     return object ? `${object.kind === 'Oddball' ? '' : `${object.kind} `}${tfText(object.value)}` : T('不是对象');
   }
   allocate(): bigint { return this.place({ kind: 'HeapNumber', value: NaN }); }
@@ -514,8 +625,10 @@ export const tmAdd = (a: TmCount, b: TmCount): TmCount => ({ nodes: a.nodes + b.
 export const TM_CALL: TmCount = { nodes: 0, loads: 0, allocations: 0, calls: 1 };
 /** What the runtime of the engine does with any two values. */
 function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
+  if (name.startsWith('LoadIC')) return heap.property(words[0], heap.read(words[1]) as string);
   const [left, right] = words.map((word) => { const value = heap.read(word); return { value, heap: typeof value === 'number' && heap.isHeapNumber(word) }; });
   if (name === 'NumberToString') return heap.word(String(left.value));
+  if (name.endsWith('ToNumber')) return heap.word(Number(left.value));
   if (name.startsWith('StringAdd')) return heap.word(`${left.value}${right.value}`);
   if (name.startsWith('StringLessThan')) return heap.word(name.endsWith('OrEqual') ? String(left.value) <= String(right.value) : String(left.value) < String(right.value));
   const { result } = tfObserve(RUNTIME.get(name)!, heap.smi, left, right);
@@ -533,7 +646,7 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
   const get = (id: number): unknown => {
     const node = code.nodes.get(id)!;
     if (node.op === 'Parameter') return words[(node.value as number) - 1];
-    if (node.op === 'MapConstant') return heap.mapOf(node.value as TmKind);
+    if (node.op === 'MapConstant') return heap.mapOf(node.value as string);
     if (node.op !== 'Constant') return values.get(id);
     if (node.rep !== 'tagged') return node.value;
     if (!values.has(id)) values.set(id, heap.word(node.value as TfValue));
@@ -555,7 +668,7 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
         if (!tmIsFree(node.op)) { count.nodes++; own++; }
         const inputs = node.inputs.map(get);
         if (node.op.startsWith('Deoptimize')) {
-          if (!!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values };
+          if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values };
           continue;
         }
         if (node.op === 'Load') { count.loads++; values.set(id, heap.load(inputs[0] as bigint, node.value as string)); continue; }
@@ -581,6 +694,7 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
       }
       const end = block.end!;
       if (end.kind === 'return') return { end: { kind: 'value', word: get(end.value) as bigint }, path, count, own, values };
+      if (end.kind === 'stop') throw new Error('stop');
       if (end.kind === 'branch') { count.nodes++; own++; }
       before = block.id;
       block = code.blocks[end.kind === 'goto' ? end.to : get(end.condition) ? end.yes : end.no];

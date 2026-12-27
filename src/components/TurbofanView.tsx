@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { tfCallText, tfHintText, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfFrame, type TfSeen } from '../compiler/turbofan';
-import { tfLabel, tfLevel, tfSequence, tfTypeText, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfRep } from '../compiler/turbograph';
+import { tfCallText, tfHintName, tfHintText, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
+import { tfLabel, tfLevel, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfRead, type TfRep } from '../compiler/turbograph';
 import { tfText, type TfValue } from '../compiler/turbolang';
+import type { TfMap } from '../compiler/turboshape';
 import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmNode } from '../compiler/turbomachine';
 import { sentences, T } from '../i18n';
 import '../styles-loopopt.css';
@@ -11,58 +12,50 @@ function phaseOf(frame: TfFrame): [string, string] {
   switch (frame.kind) {
     case 'feedback': return [T('解释执行，收集反馈'), 'Ignition'];
     case 'build': return [T('建图'), 'BytecodeGraphBuilder'];
+    case 'access': return [T('按隐藏类读属性'), 'JSNativeContextSpecialization'];
     case 'typed': return [T('推类型，换成更具体的节点'), 'TypedLowering'];
     case 'needs': return [T('选存法'), 'SimplifiedLowering'];
     case 'lowered': return [T('降到机器层，插入转换和检查'), 'SimplifiedLowering'];
     case 'generic': return [T('调用内置函数，去掉重复'), 'GenericLowering'];
     case 'machine': return [T('展开成机器操作'), 'EffectLinearization'];
+    case 'kept': return [T('不用重新编译'), ''];
     case 'builtin': return [T('内置函数'), 'CodeStubAssembler'];
-    case 'call': return [T('运行'), frame.run.deopt ? 'Deoptimizer' : frame.run.optimized ? 'TurboFan' : 'Ignition'];
+    case 'call': return [T('运行'), frame.run.deopt || frame.run.broken ? 'Deoptimizer' : frame.run.optimized ? 'TurboFan' : 'Ignition'];
     case 'complete': return [T('各层对照'), ''];
   }
 }
 const LEVELS: Record<TfLevel, string> = { shared: T('各层共用'), js: T('JavaScript 层'), middle: T('中间层'), machine: T('机器层') };
 const REPS: Record<TfRep, string> = { tagged: T('标记值'), smi: 'Smi', pointer: T('指针'), word32: T('32 位整数'), float64: T('浮点数'), bit: T('真假') };
-const NEEDS: Record<TfNeed, string> = { nothing: T('没有人用'), word32: T('只用低 32 位'), number: T('当数字用'), all: T('全部') };
+const NEEDS: Record<TfNeed, string> = { nothing: T('没有人用'), truth: T('只问真假'), word32: T('只用低 32 位'), number: T('当数字用'), all: T('全部') };
 
 /* ----------------------------------------------------------------- picture */
 
 const [ROW, HIGH, LETTER, GAP] = [74, 40, 6.7, 22];
 interface Spot { key: string; node?: TfNode; row: number; x: number; width: number; lines: string[]; above: Spot[] }
 const isConstant = (node: TfNode) => /Constant$/.test(node.op);
+/** Constants are written out where they are used, and some nodes only check or leave. */
+const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|Deoptimize)$/.test(node.op);
 /** What stands in a user of the node: constants are written out. */
 const refer = (graph: TfGraph, id: number) => { const node = graph.nodes.get(id)!; return !isConstant(node) ? `#${id}` : typeof node.value === 'number' ? tfText(node.value) : JSON.stringify(node.value); };
 
-/** Rows from the parameters down to the result; an edge over several rows gets a bend in each of them. */
-function layOut(graph: TfGraph): { rows: Spot[][]; width: number } {
-  const rows: Spot[][] = [];
-  const spots = new Map<number, Spot>();
+/** Links a box with one further down; an edge over several rows gets a bend in each of them. */
+function linker(rows: Spot[][]) {
   const put = (row: number, spot: Omit<Spot, 'row' | 'x' | 'above'>): Spot => { const made = { ...spot, row, x: 0, above: [] }; (rows[row] ??= []).push(made); return made; };
-  const link = (to: Spot, from: Spot) => {
-    let upper = from;
-    for (let row = from.row + 1; row < to.row; row++) { const bend = put(row, { key: `${from.key}-${to.key}-${row}`, width: 6, lines: [] }); bend.above.push(upper); upper = bend; }
-    to.above.push(upper);
+  const link = (to: Spot, from: Spot, name = ''): Spot[] => {
+    const way = [from];
+    for (let row = from.row + 1; row < to.row; row++) { const bend = put(row, { key: `${from.key}-${to.key}-${row}${name}`, width: 6, lines: [] }); bend.above.push(way.at(-1)!); way.push(bend); }
+    to.above.push(way.at(-1)!);
+    return [...way, to];
   };
-  const size = (lines: string[]) => Math.max(...lines.map((line) => line.length)) * LETTER + 18;
-  for (const node of tfSequence(graph)) {
-    if (isConstant(node)) continue;
-    const inputs = node.inputs.filter((id) => spots.has(id));
-    const row = node.op === 'Parameter' ? 0 : 1 + Math.max(0, ...inputs.map((id) => spots.get(id)!.row));
-    const lines = [tfLabel(node), `#${node.id}${node.inputs.length ? ` (${node.inputs.map((id) => refer(graph, id)).join(', ')})` : ''}`];
-    const spot = put(row, { key: `n${node.id}`, node, width: size(lines), lines });
-    spots.set(node.id, spot);
-    [...new Set(inputs)].forEach((id) => link(spot, spots.get(id)!));
-  }
-  const last = spots.get(graph.result);
-  const lines = ['Return', refer(graph, graph.result)];
-  const end = put(rows.length, { key: 'return', width: size(lines), lines });
-  if (last) link(end, last);
-
+  return { put, link };
+}
+const middle = (spot: Spot) => spot.x + spot.width / 2;
+/** Orders the boxes of every row and moves them close to their neighbours; returns the width. */
+function arrange(rows: Spot[][], gap: number): number {
   const below = new Map<Spot, Spot[]>();
   for (const spot of rows.flat()) for (const upper of spot.above) below.set(upper, [...(below.get(upper) ?? []), spot]);
-  const middle = (spot: Spot) => spot.x + spot.width / 2;
   const near = (list: Spot[], spot: Spot) => (list.length ? list.reduce((sum, item) => sum + middle(item), 0) / list.length : middle(spot));
-  const pack = (row: Spot[]) => { let x = 0; for (const spot of row) { spot.x = x; x += spot.width + GAP; } };
+  const pack = (row: Spot[]) => { let x = 0; for (const spot of row) { spot.x = x; x += spot.width + gap; } };
   rows.forEach(pack);
   // Order every row by the middle of its neighbours, first from above, then from below.
   // The order with the fewest crossings is kept.
@@ -85,7 +78,7 @@ function layOut(graph: TfGraph): { rows: Spot[][]; width: number } {
   for (let turn = 0; turn < 60; turn++) for (const row of turn % 2 ? [...rows].reverse() : rows) {
     let offset = 0;
     const groups: { sum: number; count: number }[] = [];
-    const offsets = row.map((spot) => { const mine = offset; offset += spot.width + GAP; return mine; });
+    const offsets = row.map((spot) => { const mine = offset; offset += spot.width + gap; return mine; });
     row.forEach((spot, index) => {
       groups.push({ sum: near([...spot.above, ...(below.get(spot) ?? [])], spot) - spot.width / 2 - offsets[index], count: 1 });
       while (groups.length > 1 && groups.at(-2)!.sum / groups.at(-2)!.count > groups.at(-1)!.sum / groups.at(-1)!.count) { const last = groups.pop()!; groups.at(-1)!.sum += last.sum; groups.at(-1)!.count += last.count; }
@@ -95,14 +88,128 @@ function layOut(graph: TfGraph): { rows: Spot[][]; width: number } {
   }
   const left = Math.min(...rows.flat().map((spot) => spot.x));
   rows.flat().forEach((spot) => { spot.x += 12 - left; });
-  return { rows, width: Math.max(...rows.flat().map((spot) => spot.x + spot.width)) + 12 };
+  return Math.max(0, ...rows.flat().map((spot) => spot.x + spot.width)) + 12;
 }
-function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
-  const { rows, width } = layOut(graph);
-  const y = (row: number) => 10 + row * ROW;
+/** The nodes of one block, from the parameters down to its end. */
+function layOut(graph: TfGraph, block: TfBlock, nodes: TfNode[]): { rows: Spot[][]; width: number } {
+  const rows: Spot[][] = [];
+  const spots = new Map<number, Spot>();
+  const { put, link } = linker(rows);
+  const size = (lines: string[]) => Math.max(...lines.map((line) => line.length)) * LETTER + 18;
+  for (const node of nodes) {
+    if (isConstant(node)) continue;
+    const inputs = node.op === 'Phi' ? [] : node.inputs.filter((id) => spots.has(id));
+    const row = /^(Parameter|Phi)$/.test(node.op) ? 0 : 1 + Math.max(block.from.length ? -1 : 0, ...inputs.map((id) => spots.get(id)!.row));
+    // A Phi says where each value comes from; both ways out of one branch can lead here.
+    const origin = ({ block: from, side }: TfBlock['from'][number]) => (side && block.from.filter((edge) => edge.block === from).length > 1 ? (side === 'yes' ? T('真') : T('假')) : `B${from}`);
+    const names = node.inputs.map((id, index) => `${node.op === 'Phi' ? `${origin(block.from[index])}: ` : ''}${refer(graph, id)}`);
+    const lines = [tfLabel(node), `#${node.id}${names.length ? ` (${names.join(', ')})` : ''}`];
+    const spot = put(row, { key: `n${node.id}`, node, width: size(lines), lines });
+    spots.set(node.id, spot);
+    [...new Set(inputs)].forEach((id) => link(spot, spots.get(id)!));
+  }
+  const { end } = block;
+  if (end.kind === 'return' || end.kind === 'branch') {
+    const value = end.kind === 'return' ? end.value : end.condition;
+    const lines = [end.kind === 'return' ? 'Return' : 'Branch', refer(graph, value)];
+    const last = put(rows.length, { key: `end${block.id}`, width: size(lines), lines });
+    const from = spots.get(value);
+    if (from) link(last, from);
+  }
+  for (let row = 0; row < rows.length; row++) rows[row] ??= [];
+  return { rows: rows.filter((row) => row.length), width: rows.length ? arrange(rows, GAP) : 0 };
+}
+const [HEAD, SPACE] = [24, 46];
+interface Framed { block: TfBlock; spot: Spot; rows: Spot[][]; height: number }
+/** The blocks from the start of the function down to its ends. */
+function layOutBlocks(graph: TfGraph) {
+  const rows: Spot[][] = [];
+  const frames = new Map<number, Framed>();
+  const ways: { way: Spot[]; side?: 'yes' | 'no' }[] = [];
+  const { put, link } = linker(rows);
+  for (const { block, nodes } of tfSchedule(graph)) {
+    const inner = layOut(graph, block, nodes);
+    const row = 1 + Math.max(-1, ...block.from.map((edge) => frames.get(edge.block)!.spot.row));
+    const spot = put(row, { key: `b${block.id}`, width: Math.max(inner.width, block.end.kind === 'branch' ? 104 : 64), lines: [`B${block.id}`] });
+    frames.set(block.id, { block, spot, rows: inner.rows, height: HEAD + (inner.rows.length ? (inner.rows.length - 1) * ROW + HIGH + 14 : 6) });
+    for (const { block: from, side } of block.from) ways.push({ way: link(spot, frames.get(from)!.spot, side), side });
+  }
+  const width = arrange(rows, 30);
+  const of = new Map([...frames.values()].map((frame) => [frame.spot, frame]));
+  const heights = rows.map((row) => Math.max(...row.map((spot) => of.get(spot)?.height ?? 0)));
+  const tops = heights.map((_, index) => 10 + heights.slice(0, index).reduce((sum, height) => sum + height + SPACE, 0));
+  return { frames: [...frames.values()], ways, width, height: tops.at(-1)! + heights.at(-1)! + 10, tops, heights };
+}
+
+/** The boxes of one block and the edges between them. */
+function Boxes({ rows, order, marked, top, least }: { rows: Spot[][]; order: number[]; marked: number[]; top: number; /** From how many ordered nodes on they get numbers. */ least: number }) {
+  const y = (row: number) => top + row * ROW;
+  const at = new Map(rows.flatMap((row, index) => row.map((spot) => [spot, index] as const)));
   const spots = rows.flat();
-  const nodes = spots.filter((spot) => spot.lines.length);
-  const order = graph.order.filter((id) => graph.nodes.has(id));
+  return (
+    <>
+      {spots.flatMap((spot) => spot.above.map((upper) => {
+        const [x1, x2] = [middle(upper), middle(spot)];
+        const [y1, y2] = [y(at.get(upper)!) + HIGH, y(at.get(spot)!)];
+        const half = (y2 - y1) / 2;
+        // Past the boxes of a row an edge runs straight down.
+        return <path key={`${upper.key}>${spot.key}`} className="tf-edge" d={`M ${x1} ${y1} C ${x1} ${y1 + half}, ${x2} ${y2 - half}, ${x2} ${y2 - (spot.lines.length ? 1 : 0)}${spot.lines.length ? '' : ` V ${y2 + HIGH}`}`} markerEnd={spot.lines.length ? 'url(#tf-arrow)' : undefined} />;
+      }))}
+      {spots.filter((spot) => spot.lines.length).map((spot) => (
+        <g key={spot.key} className={`tf-box ${spot.node ? tfLevel(spot.node.op) : 'shared'}${spot.node && marked.includes(spot.node.id) ? ' marked' : ''}`}>
+          <rect x={spot.x} y={y(at.get(spot)!)} width={spot.width} height={HIGH} rx={5} />
+          {spot.lines.map((line, index) => <text key={index} x={spot.x + 9} y={y(at.get(spot)!) + 16 + index * 15} className={index ? 'tf-small' : undefined}>{line}</text>)}
+          {spot.node && order.includes(spot.node.id) && order.length >= least && <><circle cx={spot.x + spot.width} cy={y(at.get(spot)!)} r={8} /><text className="tf-turn" x={spot.x + spot.width} y={y(at.get(spot)!) + 3.5}>{order.indexOf(spot.node.id) + 1}</text></>}
+        </g>
+      ))}
+    </>
+  );
+}
+function Blocks({ graph, marked, plan: { frames, ways, tops, heights } }: { graph: TfGraph; marked: number[]; plan: ReturnType<typeof layOutBlocks> }) {
+  const outOf = (spot: Spot) => ways.filter(({ way }) => way[0] === spot);
+  return (
+    <>
+      {ways.map(({ way, side }, index) => {
+        const [from, ...rest] = way;
+        // The two ways out of a branch start next to each other, the one that leads further to the left on the left.
+        const [first, second] = outOf(from).sort((a, b) => middle(a.way[1]) - middle(b.way[1]));
+        const x = middle(from) + (!second ? 0 : first.way === way ? -36 : 36);
+        // The word stands on the side that the edge does not bend to.
+        const right = middle(way[1]) < x;
+        const { height } = frames.find((frame) => frame.spot === from)!;
+        let path = `M ${x} ${tops[from.row] + height} V ${tops[from.row] + heights[from.row]}`;
+        let [before, y] = [x, tops[from.row] + heights[from.row]];
+        for (const spot of rest) {
+          const goal = tops[spot.row];
+          path += ` C ${before} ${y + SPACE / 2}, ${middle(spot)} ${goal - SPACE / 2}, ${middle(spot)} ${goal - (spot.lines.length ? 1 : 0)}`;
+          [before, y] = [middle(spot), goal + heights[spot.row]];
+          if (!spot.lines.length) path += ` V ${y}`;
+        }
+        return (
+          <g key={index}>
+            <path className="tf-way" d={path} markerEnd="url(#tf-tip)" />
+            {side && <text className="tf-side" x={x + (right ? 5 : -5)} y={tops[from.row] + height + 14} textAnchor={right ? 'start' : 'end'}>{side === 'yes' ? T('真') : T('假')}</text>}
+          </g>
+        );
+      })}
+      {frames.map(({ block, spot, rows, height }) => (
+        <g key={block.id} className="tf-frame" transform={`translate(${spot.x + Math.max(0, (spot.width - widthOf(rows)) / 2)} ${tops[spot.row]})`}>
+          <rect x={-Math.max(0, (spot.width - widthOf(rows)) / 2)} y={0} width={spot.width} height={height} rx={6} />
+          <text className="tf-name" x={8 - Math.max(0, (spot.width - widthOf(rows)) / 2)} y={16}>B{block.id}</text>
+          <Boxes rows={rows} order={block.order.filter((id) => graph.nodes.has(id))} marked={marked} top={HEAD} least={1} />
+        </g>
+      ))}
+    </>
+  );
+}
+const widthOf = (rows: Spot[][]) => (rows.length ? Math.max(...rows.flat().map((spot) => spot.x + spot.width)) + 12 : 0);
+function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
+  const several = graph.blocks.length > 1;
+  const plan = several ? layOutBlocks(graph) : undefined;
+  const one = several ? undefined : layOut(graph, graph.blocks[0], tfSequence(graph));
+  const all = plan ? plan.frames.flatMap((frame) => frame.rows.flat()) : one!.rows.flat();
+  const nodes = all.filter((spot) => spot.lines.length);
+  const ordered = graph.blocks.some((block) => block.order.filter((id) => graph.nodes.has(id)).length > (several ? 0 : 1));
   const levels = (['shared', 'js', 'middle', 'machine'] as TfLevel[]).filter((level) => nodes.some((spot) => spot.node && tfLevel(spot.node.op) === level));
   const title = T('节点图');
   return (
@@ -110,29 +217,19 @@ function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
       <h3>{title}</h3>
       <ul className="tf-legend">{levels.map((level) => <li key={level}><i className={level} />{LEVELS[level]}</li>)}</ul>
       <div className="tf-scroll" tabIndex={0} aria-label={T('节点图，可在图内滚动')}>
-        <svg className="tf-graph" width={width} height={rows.length * ROW - ROW + HIGH + 20} role="img" aria-label={T('从参数到 Return 的 {#0} 个节点', nodes.length)}>
+        <svg className="tf-graph" width={plan?.width ?? one!.width} height={plan?.height ?? one!.rows.length * ROW - ROW + HIGH + 20} role="img" aria-label={several ? T('{#0} 个基本块，一共 {#1} 个节点', graph.blocks.length, nodes.length) : T('从参数到 Return 的 {#0} 个节点', nodes.length)}>
           <defs>
             <marker id="tf-arrow" viewBox="0 0 10 10" refX={9} refY={5} markerWidth={6} markerHeight={6} orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker>
+            <marker id="tf-tip" viewBox="0 0 10 10" refX={9} refY={5} markerWidth={11} markerHeight={11} markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker>
           </defs>
-          {spots.flatMap((spot) => spot.above.map((upper) => {
-            const [x1, x2] = [upper.x + upper.width / 2, spot.x + spot.width / 2];
-            const [y1, y2] = [y(upper.row) + HIGH, y(spot.row)];
-            const half = (y2 - y1) / 2;
-            // Past the boxes of a row an edge runs straight down.
-            return <path key={`${upper.key}>${spot.key}`} className="tf-edge" d={`M ${x1} ${y1} C ${x1} ${y1 + half}, ${x2} ${y2 - half}, ${x2} ${y2 - (spot.lines.length ? 1 : 0)}${spot.lines.length ? '' : ` V ${y2 + HIGH}`}`} markerEnd={spot.lines.length ? 'url(#tf-arrow)' : undefined} />;
-          }))}
-          {nodes.map((spot) => (
-            <g key={spot.key} className={`tf-box ${spot.node ? tfLevel(spot.node.op) : 'shared'}${spot.node && marked.includes(spot.node.id) ? ' marked' : ''}`}>
-              <rect x={spot.x} y={y(spot.row)} width={spot.width} height={HIGH} rx={5} />
-              {spot.lines.map((line, index) => <text key={index} x={spot.x + 9} y={y(spot.row) + 16 + index * 15} className={index ? 'tf-small' : undefined}>{line}</text>)}
-              {spot.node && order.includes(spot.node.id) && order.length > 1 && <><circle cx={spot.x + spot.width} cy={y(spot.row)} r={8} /><text className="tf-turn" x={spot.x + spot.width} y={y(spot.row) + 3.5}>{order.indexOf(spot.node.id) + 1}</text></>}
-            </g>
-          ))}
+          {plan ? <Blocks graph={graph} marked={marked} plan={plan} /> : <Boxes rows={one!.rows} order={graph.blocks[0].order.filter((id) => graph.nodes.has(id))} marked={marked} top={10} least={2} />}
         </svg>
       </div>
       <p className="figure-caption">{sentences([
         T('参数在上，结果在下，箭头从输入指向使用者；常数直接写在使用者里。'),
-        order.length > 1 && T('右上角有号码的节点可能逆优化或者调用别的代码，要按这个次序执行。'),
+        several && T('每个大框是一个基本块，框之间的粗箭头是控制流，条件为真、为假各走哪边写在旁边。别的块算出来的值只写号码，Phi 按从哪个块来选一个值。'),
+        ordered && !several && T('右上角有号码的节点可能逆优化或者调用别的代码，要按这个次序执行。'),
+        ordered && several && T('右上角有号码的节点可能逆优化或者调用别的代码，在自己的块里要按这个次序执行；没有号码的，除了 Phi，都不属于哪个块，只是画在用得到它们的地方。'),
         marked.length > 0 && T('粗边框的节点是这一步换上去的。'),
       ])}</p>
     </section>
@@ -156,15 +253,42 @@ function Table({ title, note, heads, rows }: { title: string; note?: string; hea
   );
 }
 const held = (item?: { value: TfValue; heap: boolean }) => (item ? <><code>{tfText(item.value)}</code>{typeof item.value === 'number' && <small>{item.heap ? 'HeapNumber' : 'Smi'}</small>}</> : '—');
-function SeenTable({ analysis, seen, from = 0, feedback }: { analysis: TfAnalysis; seen: TfSeen[]; from?: number; feedback: boolean }) {
+function SeenTable({ analysis, seen, from = 0, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; from?: number; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
+  const reads = analysis.sites.some((site) => site.kind === 'load');
+  const rows = analysis.sites.filter(({ site }) => site >= from && (feedback || seen.some((item) => item.site === site))).map((place) => {
+    const item = seen.find((one) => one.site === place.site);
+    const name = <code key="t">{tfSiteText(analysis.source, place)}</code>;
+    const after = item?.after ?? hints?.[place.site];
+    const total = after === undefined ? T('还没有反馈') : <>{tfHintName(after)}<small>{tfHintText(after)}</small></>;
+    if (!item) return { key: place.site, cells: [name, '—', '—', '—', T('没有执行'), total] };
+    return {
+      key: place.site, current: feedback && tfHintName(item.before) !== tfHintName(item.after),
+      cells: [name, item.map ? <><code>{item.map}</code><small>{T('对象的隐藏类')}</small></> : held(item.left), held(item.right), held(item.result), ...(feedback ? [tfHintName(item.hint), total] : [])],
+    };
+  });
   return (
-    <Table title={feedback ? T('每个运算看到了什么') : T('解释器算的运算')} heads={[T('运算'), T('左'), T('右'), T('结果'), ...(feedback ? [T('这一次'), T('合起来')] : [])]}
-      rows={seen.filter((item) => item.site >= from).map((item) => ({
-        key: item.site, current: feedback && item.before !== item.after,
-        cells: [<code key="t">{tfSiteText(analysis.source, analysis.sites[item.site])}</code>, held(item.left), held(item.right), held(item.result), ...(feedback ? [item.hint, <>{item.after}<small>{tfHintText(item.after)}</small></>] : [])],
-      }))}
-      note={feedback ? T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。') : undefined} />
+    <Table title={feedback ? T('每个运算看到了什么') : T('解释器算的运算')} heads={[T('运算'), T('左'), T('右'), T('结果'), ...(feedback ? [T('这一次'), T('合起来')] : [])]} rows={rows}
+      note={!feedback ? undefined : reads ? T('反馈只会变宽。读属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。编译器按最后一列决定推测什么。') : T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。')} />
   );
+}
+function MapTable({ analysis, maps, made }: { analysis: TfAnalysis; maps: TfMap[]; made: TfMade[] }) {
+  if (!maps.length) return null;
+  return (
+    <Table title={T('隐藏类')} heads={[T('隐藏类'), T('属性和存法'), T('这次谁用它'), T('状态')]}
+      rows={maps.map((map) => {
+        const users = made.filter((item) => item.map === map.id).map((item) => analysis.fn.params[item.param]);
+        return { key: map.id, current: users.length > 0, cells: [<code key="m">{map.id}</code>, <ol key="p" className="tf-fields">{map.names.map((name, index) => <li key={name}><code>{name}</code> <small>{map.reps[index]}</small></li>)}</ol>, users.length ? <code key="u">{users.join(', ')}</code> : '—', map.dead ? <span className="tf-dead">{T('已停用')}</span> : T('在用')] };
+      })}
+      note={T('Smi 只放小整数，读出来不用检查；Double 放任何数字，数字另占一个对象；HeapObject 放字符串、true 这样的对象；Tagged 什么都放。')} />
+  );
+}
+function ReadTable({ analysis, reads }: { analysis: TfAnalysis; reads: TfRead[] }) {
+  const rows = reads.flatMap((read) => {
+    const name = <code key="t">{tfSiteText(analysis.source, analysis.sites[read.site])}</code>;
+    if (!read.ways.length) return [{ key: `${read.site}`, cells: [name, '—', read.lost ? T('见过的都停用了，等于没有反馈') : T('调用内置函数，每次都现查')] }];
+    return read.ways.map((way, index) => ({ key: `${read.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.index === undefined ? T('没有这个属性，结果是 undefined') : T('第 {#0} 个属性，存法是 {#1}', way.index + 1, way.rep!)] }));
+  });
+  return <Table title={T('每次读属性怎样读')} heads={[T('读什么'), T('隐藏类是'), T('怎样读')]} rows={rows} />;
 }
 function costs(rows: [string, TmCount][]) {
   return rows.map(([name, count], index) => ({ key: index, cells: [name, count.nodes, count.loads, count.allocations, count.calls] }));
@@ -176,7 +300,7 @@ const COST_HEADS = [T('做法'), T('机器操作'), T('读内存'), T('新建了
 const refers = (code: TmCode, id: number): string => {
   const node = code.nodes.get(id)!;
   if (node.op === 'Parameter') return T('参数 {#0}', String(node.value));
-  if (node.op === 'MapConstant') return 'map HeapNumber';
+  if (node.op === 'MapConstant') return `map ${node.value}`;
   return node.op === 'Constant' ? (typeof node.value === 'bigint' ? String(node.value) : tfText(node.value as TfValue)) : `m${id}`;
 };
 const operation = (code: TmCode, node: TmNode) => `${node.op}${node.value !== undefined ? `[${String(node.value)}]` : ''}(${node.inputs.map((id) => refers(code, id)).join(', ')})`;
@@ -210,7 +334,7 @@ function CodeCard({ title, code, run, origin }: { title: string; code: TmCode; r
                     </div>
                   );
                 })}
-                <code className="tf-end">{end.kind === 'goto' ? `goto B${end.to}` : end.kind === 'return' ? `return ${refers(code, end.value)}` : T('如果 {#0}：B{#1}，否则：B{#2}', refers(code, end.condition), end.yes, end.no)}</code>
+                {end.kind !== 'stop' && <code className="tf-end">{end.kind === 'goto' ? `goto B${end.to}` : end.kind === 'return' ? `return ${refers(code, end.value)}` : T('如果 {#0}：B{#1}，否则：B{#2}', refers(code, end.condition), end.yes, end.no)}</code>}
               </div>
             </li>
           );
@@ -249,12 +373,13 @@ const builtinText = (text: string, start: number, at: { start: number; end: numb
 
 function CallCards({ analysis, run }: { analysis: TfAnalysis; run: TfCallRun }) {
   const text = tfCallText(analysis.fn, run.args);
-  const origin = (node: TmNode) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.final.nodes.get(node.from)!)}`);
+  const compiled = analysis.compiles[run.round];
+  const origin = (node: TmNode) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(compiled.final.nodes.get(node.from)!)}`);
   return (
     <>
       <Table title={T('{#0} 花了多少', text)} heads={COST_HEADS} rows={costs([[run.deopt ? T('编译出来的代码，加上退回以后的解释器') : run.optimized ? T('编译出来的代码') : T('解释器'), run.count], [T('一直用内置函数'), run.plain]])}
         note={T('调用别的内置函数或者运行时只算一个操作，里面做了什么没有算；解释器取字节码、跳转和记录反馈也没有算。')} />
-      {run.optimized && <CodeCard title={T('{#0} 执行的代码', text)} code={analysis.code} run={run.optimized} origin={origin} />}
+      {run.optimized && <CodeCard title={T('{#0} 执行的代码', text)} code={compiled.code} run={run.optimized} origin={origin} />}
       {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} from={run.deopt?.resume} feedback={false} />}
     </>
   );
@@ -265,15 +390,24 @@ function verdict(run: { value?: TfValue; crash?: string; expected: TfValue }) {
 }
 function Complete({ analysis }: { analysis: TfAnalysis }) {
   const [picked, setPicked] = useState(0);
+  const several = analysis.compiles.length > 1;
+  const [round, setRound] = useState(analysis.compiles.length - 1);
+  const who = (run: TfCallRun) => (run.broken ? T('代码作废，解释器来算') : run.deopt ? T('逆优化：{#0}', run.deopt.reason) : run.optimized ? several ? T('第 {#0} 次编译的代码', run.round + 1) : T('编译出来的代码') : T('解释器'));
   const names = (list: string[]) => (list.length ? <ul className="tf-names">{list.map((name, index) => <li key={index}><code>{name}</code></li>)}</ul> : T('没有了'));
   return (
     <>
       <section className="loopopt-card" aria-label={T('每个运算在各层变成什么')}>
         <h3>{T('每个运算在各层变成什么')}</h3>
+        {several && (
+          <label className="tf-pick">
+            <span>{T('查看哪一次编译')}</span>
+            <select value={round} onChange={(event) => setRound(Number(event.target.value))}>{analysis.compiles.map((_, index) => <option key={index} value={index}>{T('第 {#0} 次编译', index + 1)}</option>)}</select>
+          </label>
+        )}
         <ol className="tf-levels">
-          {analysis.levels.map((item) => (
+          {analysis.compiles[round].levels.map((item) => (
             <li key={item.site}>
-              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code><small>{item.hint}</small></strong>
+              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code><small>{item.hint === undefined ? T('没有反馈') : tfHintName(item.hint)}</small></strong>
               <dl>
                 <dt>{T('建图')}</dt><dd>{names(item.built ? [item.built] : [])}</dd>
                 <dt>{T('推完类型')}</dt><dd>{names(item.typed)}</dd>
@@ -286,8 +420,8 @@ function Complete({ analysis }: { analysis: TfAnalysis }) {
         <p className="figure-caption">{T('“没有了”是指这个运算的结果没有人用，或者和别的节点合并了。')}</p>
       </section>
       <Table title={T('编译以后的每次调用')} heads={[T('哪次调用'), T('结果'), T('和 JavaScript'), T('谁算的'), T('机器操作'), T('一直用内置函数')]}
-        rows={analysis.calls.map((run) => ({ key: run.call, cells: [<code key="t">{tfCallText(analysis.fn, run.args)}</code>, run.crash ? '—' : <code key="v">{tfText(run.value!)}</code>, verdict(run), run.deopt ? T('逆优化：{#0}', run.deopt.reason) : run.optimized ? T('编译出来的代码') : T('解释器'), run.count.nodes, run.plain.nodes] }))}
-        note={T('逆优化的那一次要算两段：编译出来的代码算到一半作废，解释器再接着算。真的 V8 以后会带着新的反馈再编译一次，这一页不再编译。')} />
+        rows={analysis.calls.map((run) => ({ key: run.call, cells: [<code key="t">{tfCallText(analysis.fn, run.args)}</code>, run.crash ? '—' : <code key="v">{tfText(run.value!)}</code>, verdict(run), who(run), run.count.nodes, run.plain.nodes] }))}
+        note={T('逆优化的那一次要算两段：编译出来的代码算到一半作废，解释器再接着算。要带着新的反馈再编译，就在程序里再写一次 %OptimizeFunctionOnNextCall；真的 V8 自己数着，函数又热了就再编译。')} />
       {analysis.calls.length > 1 && (
         <label className="tf-pick">
           <span>{T('查看哪一次调用')}</span>
@@ -312,34 +446,39 @@ function Merged({ graph, merged }: { graph: TfGraph; merged: { kept: number; gon
 export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: number }) {
   const frame = analysis.frames[Math.min(step, analysis.frames.length - 1)];
   const [phase, name] = phaseOf(frame);
+  const round = 'round' in frame && analysis.compiles.length > 1 ? T('第 {#0} 次编译。', frame.round + 1) : '';
+  const made = frame.kind === 'feedback' ? frame.made : frame.kind === 'call' ? frame.run.made : [];
   const siteOf = (node: TfNode) => (node.site === undefined ? '' : tfSiteText(analysis.source, analysis.sites[node.site]));
   return (
     <div className="loopopt-view tf-view">
       <div className="loopopt-status tf-status" role="status">
         <strong>{phase}</strong>
-        <span>{name ? T('V8 里负责这一步的是 {#0}', name) : T('{#0} 个运算 · {#1} 次调用', analysis.sites.length, analysis.warm.length + analysis.calls.length)}</span>
+        <span>{sentences([round, name ? T('V8 里负责这一步的是 {#0}', name) : frame.kind === 'complete' && T('{#0} 个运算 · {#1} 次调用', analysis.sites.length, analysis.warm.length + analysis.calls.length)])}</span>
       </div>
       <section className="loopopt-card" aria-label={T('这一步')}>
         <h3>{T('观察这一步')}</h3>
         <p>{frame.message}</p>
       </section>
 
-      {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} feedback />}
-      {(frame.kind === 'build' || frame.kind === 'typed' || frame.kind === 'lowered' || frame.kind === 'generic') && (
+      {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} hints={frame.hints} feedback />}
+      {(frame.kind === 'build' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'lowered' || frame.kind === 'generic') && (
         <Picture graph={frame.graph} marked={frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
       )}
+      {frame.kind === 'access' && <ReadTable analysis={analysis} reads={frame.reads} />}
+      {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <MapTable analysis={analysis} maps={frame.maps} made={made} />}
       {frame.kind === 'typed' && frame.rewrites.length > 0 && (
         <Table title={T('换掉的节点')} heads={[T('原来'), T('换成'), T('为什么')]} rows={frame.rewrites.map((item, index) => ({ key: index, cells: [<code key="b">{item.before}</code>, <code key="a">{nodeText(frame.graph, item.node)}</code>, item.why] }))} />
       )}
       {(frame.kind === 'typed' || frame.kind === 'needs') && (
         <Table title={frame.kind === 'typed' ? T('每个值的类型') : T('每个值怎样存')} heads={frame.kind === 'typed' ? [T('节点'), T('来自'), T('可能是什么')] : [T('节点'), T('可能是什么'), T('用到多少'), T('-0 和 0'), T('存成')]}
           rows={frame.kind === 'typed'
-            ? tfSequence(frame.graph).filter((node) => !isConstant(node)).map((node) => ({ key: node.id, cells: [<code key="n">{nodeText(frame.graph, node.id)}</code>, siteOf(node) ? <code key="s">{siteOf(node)}</code> : '—', tfTypeText(node.type!)] }))
-            : frame.choices.filter(({ node }) => !isConstant(frame.graph.nodes.get(node)!)).map((item) => ({ key: item.node, cells: [<code key="n">{nodeText(frame.graph, item.node)}</code>, tfTypeText(item.type), NEEDS[item.need], item.need === 'nothing' ? '—' : item.zeros ? T('不分') : T('要分清'), REPS[item.rep]] }))}
+            ? tfSequence(frame.graph).filter(hasValue).map((node) => ({ key: node.id, cells: [<code key="n">{nodeText(frame.graph, node.id)}</code>, siteOf(node) ? <code key="s">{siteOf(node)}</code> : '—', tfTypeText(node.type!)] }))
+            : frame.choices.filter(({ node }) => hasValue(frame.graph.nodes.get(node)!)).map((item) => ({ key: item.node, cells: [<code key="n">{nodeText(frame.graph, item.node)}</code>, tfTypeText(item.type), NEEDS[item.need], item.need === 'nothing' ? '—' : item.zeros ? T('不分') : T('要分清'), REPS[item.rep]] }))}
           note={frame.kind === 'needs' ? T('这里的类型已经算上了检查：检查通过以后，值一定在这个范围里。') : undefined} />
       )}
       {(frame.kind === 'typed' || frame.kind === 'generic') && frame.merged.length > 0 && <Merged graph={frame.graph} merged={frame.merged} />}
-      {frame.kind === 'machine' && <CodeCard title={T('编译出来的代码')} code={frame.code} origin={(node) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.final.nodes.get(node.from)!)}`)} />}
+      {frame.kind === 'machine' && <CodeCard title={T('编译出来的代码')} code={frame.code} origin={(node) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.compiles[frame.round].final.nodes.get(node.from)!)}`)} />}
+      {frame.kind === 'kept' && <CodeCard title={T('编译出来的代码')} code={analysis.compiles[frame.round].code} origin={(node) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.compiles[frame.round].final.nodes.get(node.from)!)}`)} />}
       {frame.kind === 'builtin' && <BuiltinCards key={frame.name} analysis={analysis} name={frame.name} />}
       {frame.kind === 'call' && <CallCards key={frame.run.call} analysis={analysis} run={frame.run} />}
       {frame.kind === 'complete' && <Complete analysis={analysis} />}
