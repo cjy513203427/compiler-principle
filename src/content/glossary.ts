@@ -648,4 +648,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'proven', step: 8, term: T('二元决策图'), english: 'Binary decision diagram', definition: T('用共享结点的图表示一个是非函数；同一个函数总是同一张图，便于比较。') },
   { lab: 'proven', step: 12, term: T('翻译验证'), english: 'Translation validation', definition: T('不证明编译器，每编译一次就检查这一次的输入和输出是不是一个意思。') },
   { lab: 'proven', step: 13, term: T('可信计算基'), english: 'Trusted computing base', definition: T('证明了以后仍然只能相信的那些部分。') },
+  { lab: 'traits', step: 1, term: T('trait 求解'), english: 'Trait solving', definition: T('编译器从写好的 impl 里，为每一次使用找出唯一合适的一份。') },
+  { lab: 'traits', step: 2, term: T('霍恩子句'), english: 'Horn clause', definition: T('“如果这些都成立，那么这一个成立”的句子；带条件的 impl 就是这样一条规则。') },
+  { lab: 'traits', step: 4, term: T('证明树'), english: 'Proof tree', definition: T('说明一个目标为什么成立的树：每个结点用了哪条规则，下面是这条规则的条件。') },
+  { lab: 'traits', step: 8, term: T('关联类型'), english: 'Associated type', definition: T('trait 里留着的一个类型名，由每条 impl 说出它是什么。') },
+  { lab: 'traits', step: 9, term: T('一致性检查'), english: 'Coherence check', definition: T('保证任何类型对一个 trait 最多只有一份实现的检查。') },
+  { lab: 'traits', step: 10, term: T('孤儿规则'), english: 'Orphan rule', definition: T('trait 和类型至少有一个是自己的，才能写这条 impl。') },
+  { lab: 'traits', step: 12, term: T('余归纳'), english: 'Coinduction', definition: T('绕了一圈没有找到反对的理由就算成立；只适合“里面没有坏东西”这一类性质。') },
+  { lab: 'traits', step: 13, term: T('具名实现'), english: 'Named impl', definition: T('有名字的 impl；同一个类型可以有几份，用的时候点名。') },
 ];

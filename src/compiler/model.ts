@@ -90,7 +90,8 @@ export type Stage =
   | 'borrowck'
   | 'matching'
   | 'contracts'
-  | 'proven';
+  | 'proven'
+  | 'traits';
 export type Value = number | boolean;
 export type DataType = 'int' | 'bool';
 export type TokenKind = 'keyword' | 'identifier' | 'number' | 'operator' | 'punctuation' | 'eof';

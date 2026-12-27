@@ -1,0 +1,46 @@
+/* Lab 93: a program with the impl that answers each goal, the candidates, the tree of reasons and the unknown types. The rest comes from the styles of labs 88 and 91. */
+.ow-view .tr-code li { grid-template-columns: 2.4em 16px max-content; }
+.ow-view .tr-code li > code { grid-row: 1; grid-column: 3; white-space: pre; }
+.tr-code li > em { grid-row: 1; grid-column: 2; padding: 0; border: 0; background: none; }
+.ct-mark.never { border-radius: 3px; background: #5b6573; }
+.ct-mark.part { border-radius: 3px; background: #2f5f9e; }
+.ct-mark.wait { border: 2px solid #8b99ac; border-radius: 3px; background: #fff; box-sizing: border-box; }
+.tr-view .tr-where { color: #42536a; font-size: 13px; overflow-wrap: anywhere; }
+.tr-view .tr-where code { padding: 0; background: none; color: #17335c; font-weight: 600; }
+.tr-view .tr-goal { margin: 0 0 10px; overflow-wrap: anywhere; }
+.tr-view .tr-table td, .tr-view .tr-table thead th { text-align: left; vertical-align: baseline; }
+.tr-view .tr-table thead th:first-child { white-space: nowrap; }
+.tr-view .tr-table tbody th { width: 2.6em; min-width: 2.6em; text-align: right; vertical-align: baseline; }
+.tr-view .tr-table tbody th code { padding: 0; background: none; color: inherit; white-space: nowrap; }
+.tr-view .tr-table td { min-width: 7em; }
+.tr-view .tr-table td > code { display: block; box-sizing: border-box; width: max-content; max-width: 24em; padding: 0; background: none; color: #1f2937; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr-view .tr-table tr.now > * { background: #e6eefb; }
+.tr-verdict { display: flex; align-items: flex-start; gap: 8px; min-width: 11em; max-width: 26em; }
+.tr-verdict > .ct-mark { flex: none; margin-top: 3px; }
+.tr-verdict > span { min-width: 0; overflow-wrap: anywhere; }
+.tr-view .tr-tree { margin: 0; padding: 10px 12px; overflow-x: auto; border: 1px solid #c9d5e4; border-radius: 6px; background: #f8fafd; list-style: none; }
+.tr-view .tr-tree:focus-visible { outline: 3px solid #f0a63a; outline-offset: 2px; }
+.tr-view .tr-tree li { display: flex; align-items: center; gap: 8px; width: max-content; min-height: 27px; }
+.tr-view .tr-tree .ct-mark { flex: none; }
+.tr-view .tr-tree code { padding: 0; background: none; color: #1f2937; font: 13px/1.6 var(--mono); white-space: pre; }
+.tr-view .tr-tree small { padding: 0 8px; border: 1px solid #b7c5d8; border-radius: 4px; background: #fff; color: #33435a; font-size: 12px; line-height: 1.7; white-space: nowrap; }
+.tr-view .tr-waiting code { display: inline-block; max-width: 100%; box-sizing: border-box; margin: 0 6px 4px 0; padding: 1px 7px; border: 1px solid #c9d5e4; border-radius: 4px; background: #f8fafd; color: #1f2937; font: 12.5px/1.7 var(--mono); overflow-wrap: anywhere; }
+.tr-view .tr-errors { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tr-view .tr-errors li { padding: 9px 12px; border: 1px solid #e0b4ae; border-left: 4px solid #b3261e; border-radius: 6px; background: #fff7f6; }
+.tr-view .tr-errors p { display: flex; align-items: baseline; gap: 8px; margin: 0; color: #5c1a14; }
+.tr-view .tr-errors p > .ct-mark { flex: none; align-self: flex-start; margin-top: 3px; }
+.tr-view .tr-errors p > b { flex: none; font-family: var(--mono); font-size: 13px; }
+.tr-view .tr-errors p > span { min-width: 0; overflow-wrap: anywhere; }
+.tr-view .tr-errors small { display: block; margin: 3px 0 0 24px; color: #5c3b38; font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.tr-view .tr-errors small code { padding: 0; background: none; color: #1f2937; }
+.tr-view .tr-out { margin: 12px 0 4px; }
+.tr-view .tr-output { margin: 0; padding: 10px 14px; overflow-x: auto; border-radius: 6px; background: #14233a; color: #eef4fd; font: 13px/1.6 var(--mono); }
+.tr-view .pg-status strong code { padding: 0; background: none; color: inherit; font: inherit; font-family: var(--mono); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .tr-view .tr-table td { min-width: 0; }
+  .tr-view .tr-table td > code { max-width: 9em; }
+  .tr-view .tr-options td > code { max-width: 10em; }
+  .tr-view .tr-rules td > code { max-width: 11em; }
+  .tr-view .tr-options .tr-verdict { min-width: 7em; max-width: 8.5em; }
+  .tr-view .tr-pairs .tr-verdict { min-width: 9em; max-width: 12em; }
+}

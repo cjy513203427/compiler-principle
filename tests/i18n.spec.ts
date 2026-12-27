@@ -94,6 +94,7 @@ const LABS = [
   'matching',
   'contracts',
   'proven',
+  'traits',
 ];
 const NAMES = {
   en: {

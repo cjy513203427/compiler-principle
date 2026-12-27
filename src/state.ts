@@ -87,6 +87,7 @@ import { borrowckPresets } from './content/borrowck';
 import { matchingPresets } from './content/matching';
 import { contractsPresets } from './content/contracts';
 import { provenPresets } from './content/proven';
+import { traitsPresets } from './content/traits';
 import { memssaPresets } from './content/memssa';
 import { normalizeCodegenSettings, type CodegenSettings } from './compiler/codegen';
 import { normalizeAttributeOrder, type AttributeOrder } from './compiler/attribute';
@@ -235,6 +236,8 @@ export function readUrl(search: string) {
         ? contractsPresets[0].code
         : route === 'proven'
         ? provenPresets[0].code
+        : route === 'traits'
+        ? traitsPresets[0].code
         : route === 'regalloc'
         ? regallocPresets[0].code
         : route === 'schedule'

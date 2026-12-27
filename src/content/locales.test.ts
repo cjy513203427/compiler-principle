@@ -151,6 +151,7 @@ async function labs() {
     matching: (await import('../compiler/matching')).analyzeMatching,
     contracts: (await import('../compiler/contracts')).analyzeContracts,
     proven: (await import('../compiler/proven')).analyzeProven,
+    traits: (await import('../compiler/traits')).analyzeTraits,
   };
   const lessons = await import('./lessons');
   const lists: [string, Preset[], Runner][] = [
@@ -242,6 +243,7 @@ async function labs() {
     ['matching', (await import('./matching')).matchingPresets, own.matching],
     ['contracts', (await import('./contracts')).contractsPresets, own.contracts],
     ['proven', (await import('./proven')).provenPresets, own.proven],
+    ['traits', (await import('./traits')).traitsPresets, own.traits],
   ];
   return lists;
 }
@@ -331,6 +333,7 @@ const CONTENT = {
   matching: () => import('./matching'),
   contracts: () => import('./contracts'),
   proven: () => import('./proven'),
+  traits: () => import('./traits'),
   minimize: () => import('./minimize'),
   outssa: () => import('./outssa'),
   redundancy: () => import('./redundancy'),
