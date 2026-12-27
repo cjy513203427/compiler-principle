@@ -297,7 +297,7 @@ import {
 } from './content/specialize';
 import { SEA_CLICK_GCM, SEA_CLICK_IR, SEA_GRAAL_SOURCE, SEA_V8_REFERENCE, seaNodesPresets } from './content/seanodes';
 import { MEMORY_COOKBOOK, MEMORY_GRAAL_SOURCE, MEMORY_JLS, memoryModelPresets } from './content/memmodel';
-import { ACTORS_GUIDE, ACTORS_MESSAGES, actorsPresets } from './content/actors';
+import { ACTORS_GUIDE, ACTORS_MESSAGES, ACTORS_SIGNALS, ACTORS_SUPERVISORS, actorsPresets } from './content/actors';
 import { OBJECTS_ABI, OBJECTS_GO, OBJECTS_ITABLE, objectsPresets } from './content/objects';
 import { LAZYEVAL_DEMAND, LAZYEVAL_GC, LAZYEVAL_STG, lazyevalPresets } from './content/lazyeval';
 import { SQLQUERY_JIT, SQLQUERY_NEUMANN, SQLQUERY_SELINGER, SQLQUERY_WHERE, sqlqueryPresets } from './content/sqlquery';
@@ -3394,9 +3394,11 @@ export default function App() {
                   <a href={MEMORY_GRAAL_SOURCE} target="_blank" rel="noreferrer">{T('Graal 23.1.2 · 源码包（MembarNode.java 等）')} ↗</a>
                   <a href={MEMORY_COOKBOOK} target="_blank" rel="noreferrer">Doug Lea · The JSR-133 Cookbook for Compiler Writers ↗</a>
                   <a href={MEMORY_JLS} target="_blank" rel="noreferrer">Java Language Specification 21 · Chapter 17, Threads and Locks ↗</a>
-                  <p>{T('第 70 个实验于 2026-12-24 编写，来自第 35 讲。生成的指令交给真正的 Erlang/OTP 25.3 检查和执行过，随机程序的结果和它相同。两页 Erlang 文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
+                  <p>{T('第 70 个实验于 2026-12-24 编写，来自第 35 讲。生成的指令交给真正的 Erlang/OTP 25.3 检查和执行过，随机程序的结果和它相同。四页 Erlang 文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
                   <a href={ACTORS_GUIDE} target="_blank" rel="noreferrer">Erlang System Documentation · Efficiency Guide, Processes ↗</a>
                   <a href={ACTORS_MESSAGES} target="_blank" rel="noreferrer">Erlang/OTP blog · A few notes on message passing ↗</a>
+                  <a href={ACTORS_SIGNALS} target="_blank" rel="noreferrer">Erlang Reference Manual · Processes: links, monitors and signals ↗</a>
+                  <a href={ACTORS_SUPERVISORS} target="_blank" rel="noreferrer">OTP Design Principles · Supervisor Behaviour ↗</a>
                   <p>{T('第 71 个实验于 2026-12-24 编写，来自第 38 讲。对象的布局和方法表与 g++ 13.3、clang 18 打印出来的相同，随机程序的结果也相同。三页文档只看到检索摘要，列出供查阅。图形由本站编写，没有复制原书的图。')}</p>
                   <a href={OBJECTS_ABI} target="_blank" rel="noreferrer">Itanium C++ ABI ↗</a>
                   <a href={OBJECTS_ITABLE} target="_blank" rel="noreferrer">OpenJDK Wiki · HotSpot, Interface Calls ↗</a>
@@ -4502,9 +4504,11 @@ function Reading({
         )}
         {lesson.id === 'actors' && (
           <>
-            <small>{T('概念来源：2026-12-24 单页读取原书第 35 讲，这一页讲其中的：Actor 模型、订票的例子、Erlang 的调度和 Reduction、每个 Actor 自己的栈和堆、send 和 receive 指令、出错以后重新启动。指令的样子、检查器、计数和结果，都用 Ubuntu 24.04 软件包里的 Erlang/OTP 25.3 试过。下面两页文档这次没有打开，只看到检索给出的摘要，列出供查阅。五种做法的对照和图形由本站补充，没有复制原书的图。')}</small>
+            <small>{T('概念来源：2026-12-24 单页读取原书第 35 讲，这一页讲其中的：Actor 模型、订票的例子、Erlang 的调度和 Reduction、每个 Actor 自己的栈和堆、send 和 receive 指令、出错以后重新启动。指令的样子、检查器、计数和结果，都用 Ubuntu 24.04 软件包里的 Erlang/OTP 25.3 试过。超时、链接、监督者和监督树原书没有细讲，是本站补充的。下面几页文档都没有打开，只看到检索给出的摘要，列出供查阅。五种做法的对照和图形由本站补充，没有复制原书的图。')}</small>
             <a href={ACTORS_GUIDE} target="_blank" rel="noreferrer">Erlang System Documentation · Efficiency Guide, Processes ↗</a>
             <a href={ACTORS_MESSAGES} target="_blank" rel="noreferrer">Erlang/OTP blog · A few notes on message passing ↗</a>
+            <a href={ACTORS_SIGNALS} target="_blank" rel="noreferrer">Erlang Reference Manual · Processes: links, monitors and signals ↗</a>
+            <a href={ACTORS_SUPERVISORS} target="_blank" rel="noreferrer">OTP Design Principles · Supervisor Behaviour ↗</a>
           </>
         )}
         {lesson.id === 'memmodel' && (

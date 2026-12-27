@@ -1,6 +1,6 @@
 import { sentences, T } from '../i18n';
 import { AC_FUN_WORDS, acAtom, acOperand, compileActors, type AcCode, type AcInstruction, type AcModule, type AcOperand } from './actorcode';
-import { AC_LIMITS, parseActors, type AcArithmetic, type AcCompare } from './actorlang';
+import { AC_LIMITS, parseActors, type AcArithmetic, type AcCompare, type AcRuntime } from './actorlang';
 import { acEncode, type AcWire } from './actorwire';
 import type { AutomataIssue } from './automata';
 import { CompileError } from './model';
@@ -9,6 +9,8 @@ import { CompileError } from './model';
 // One instruction takes one step, copying one word takes one step, and so does every live word that a collection moves.
 // A program may name several machines. Each has threads, a queue and memory of its own; between them there are only letters,
 // written as bytes (8 of them take a step to write and a step to read) that are on their way for a while.
+// A receive may have a limit in steps. Actors may be linked: when one ends, the others get an exit signal, which takes
+// them along when their turn comes, unless they have asked for a letter instead.
 
 export type AcTerm =
   | { t: 'int'; v: number } | { t: 'atom'; v: string } | { t: 'nil' }
@@ -26,11 +28,14 @@ export const AC_WAYS: AcWay[] = [
 ];
 export const acWay = (id: AcWayId) => AC_WAYS.find((way) => way.id === id)!;
 
-/** `gone`: the machine was switched off, or the actor could never be started. */
-export type AcState = 'ready' | 'running' | 'waiting' | 'done' | 'crashed' | 'gone';
-/** Something between two machines: a letter, the request to start an actor and its answer, or the news that a machine is gone. */
+/** `stopped`: by `exit` or an exit signal. `gone`: the machine was switched off, or the actor could never be started. */
+export type AcState = 'ready' | 'running' | 'waiting' | 'done' | 'crashed' | 'stopped' | 'gone';
+/**
+ * Something between two machines: a letter, the request to start an actor and its answer, the news that a machine is gone,
+ * or a signal of the runtime (link, monitor, exit). A letter to a name knows its reader only when it arrives.
+ */
 export interface AcLetter {
-  kind: 'letter' | 'start' | 'answer' | 'cut'; from: number; to: number; machines: [number, number];
+  kind: 'letter' | 'start' | 'answer' | 'cut' | 'signal'; from: number; to?: number; machines: [number, number];
   /** The actor whose address does not exist yet is named by its function. */
   text: string; wire?: AcWire; sent: number; arrives: number; lost: boolean;
 }
@@ -41,12 +46,29 @@ export type AcEvent =
   | { kind: 'mail'; to: string; letter: AcLetter }
   | { kind: 'start'; on: string; name: string; letter: AcLetter }
   | { kind: 'halt'; name: string; gone: number }
-  | { kind: 'spawn'; name: string }
+  | { kind: 'spawn'; name: string; linked: boolean }
+  | { kind: 'timeout'; waited: number }
+  | { kind: 'link' | 'unlink' | 'monitor' | 'demonitor'; to: string }
+  | { kind: 'trap'; on: boolean }
+  | { kind: 'name'; name: string; to: string }
+  /** An exit signal leaves; what becomes of it is known at once on the same machine only. */
+  | { kind: 'exit'; to: string; reason: string; effect: AcEffect }
+  /** An exit signal ends the actor whose turn it is. */
+  | { kind: 'struck'; from: string; reason: string }
   | { kind: 'print'; text: string }
   | { kind: 'collect'; live: number; stopped: number; size: number; grown: boolean };
-export type AcReason = 'wait' | 'message' | 'count' | 'done' | 'crashed' | 'limit' | 'start' | 'halt';
+export type AcEffect = 'letter' | 'ignored' | 'stop' | 'lost' | 'road';
+export type AcReason = 'wait' | 'message' | 'count' | 'done' | 'crashed' | 'stopped' | 'limit' | 'start' | 'halt';
 export interface AcSlice { thread: number; actor: number; start: number; end: number; waited: number; counted: number; reason: AcReason; events: AcEvent[]; board?: AcCard[] }
-export interface AcCard { name: string; machine: number; state: AcState; mailbox: string[]; heap: number; stack: number; size: number; error?: string }
+export interface AcCard { name: string; machine: number; state: AcState; mailbox: string[]; heap: number; stack: number; size: number; error?: string;
+  /** Who started it, and how the two were tied together then. */
+  parent?: number; tie?: 'link' | 'monitor';
+  /** Actors it is linked to now. */
+  links: number[]; traps: boolean; alias?: string;
+  born: number; ended?: number;
+  /** The step at which its receive gives up. */
+  limit?: number;
+}
 export interface AcRun {
   id: AcWayId; slices: AcSlice[]; actors: AcCard[]; prints: { by: string; text: string }[];
   /** Steps until nothing is left to do. */
@@ -59,6 +81,8 @@ export interface AcRun {
   spared: number;
   counted: number[];
   machines: AcMachine[]; letters: AcLetter[];
+  /** Receives that gave up, and links that were made. */
+  timeouts: number; linked: number;
   /** The first machine was switched off: nobody can see what the others do. */
   over: boolean;
   limited: boolean;
@@ -73,6 +97,9 @@ class Crash extends Error { constructor(readonly reason: AcTerm) { super('crash'
 const atom = (v: string): AcTerm => ({ t: 'atom', v });
 const tuple = (...items: AcTerm[]): AcTerm => ({ t: 'tuple', items });
 const NIL: AcTerm = { t: 'nil' };
+const is = (term: AcTerm, name: string) => term.t === 'atom' && term.v === name;
+/** The longest time that a receive accepts, as in Erlang. */
+const LONGEST = 4_294_967_295;
 
 // Terms -----------------------------------------------------------------------------------------------------------------
 
@@ -150,7 +177,11 @@ function reach(roots: AcTerm[]): number {
 // The machine -----------------------------------------------------------------------------------------------------------
 
 /** A letter in a mailbox. One from another machine is still bytes until somebody looks at it for the first time. */
-interface Letter { term: AcTerm; unread: number }
+interface Letter {
+  term: AcTerm; unread: number;
+  /** It came after an exit signal, so the actor will not live to see it. */
+  late?: boolean;
+}
 interface Actor {
   id: number; name: string; machine: number; state: AcState; code: number; pc: number;
   x: AcTerm[];
@@ -162,13 +193,23 @@ interface Actor {
   save: number;
   heap: number; stack: number; size: number; collections: number;
   readyAt: number; counted: number;
-  monitors: { watcher: number; ref: AcTerm }[];
+  /** Who wants to know when it ends. `item` is what the letter calls it if it is watched by name. */
+  monitors: { watcher: number; ref: AcRef; item?: AcTerm }[];
+  parent?: number; tie?: 'link' | 'monitor'; born: number; died?: number;
+  links: Set<number>; traps: boolean; alias?: string;
+  /** Exit signals that will end it when its turn comes. */
+  dooms: { from: Actor; reason: AcTerm; link: boolean }[];
+  /** While a receive with a limit goes on: when it started and gives up, and the instruction to go on with then. */
+  wait?: { since: number; until: number; late: number };
   /** It has asked another machine to start an actor: letters do not wake it. The answer has come when `started` is set. */
   asks: boolean; started?: { child: Actor; ref?: AcTerm };
-  error?: string;
+  error?: string; reason?: AcTerm;
 }
-interface Thread { machine: number; clock: number; actor?: Actor; slice?: AcSlice; spent: number; handled: number }
-interface Machine extends AcMachine { queue: Actor[]; shared: { heap: number; size: number } }
+type AcRef = AcTerm & { t: 'ref' };
+/** Whoever makes something happen: a thread, or something that arrives from another machine and has no slice. */
+interface By { clock: number; slice?: AcSlice }
+interface Thread extends By { machine: number; actor?: Actor; spent: number; handled: number }
+interface Machine extends AcMachine { queue: Actor[]; shared: { heap: number; size: number }; names: Map<string, Actor> }
 /** On its way to a machine; `arrive` says what happens there. */
 interface Parcel { at: number; record: AcLetter; arrive: () => void }
 /** Bytes that are written or read in one step. */
@@ -179,7 +220,7 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
   const positions = codes.map((code) => new Map(code.instructions.flatMap((i, index): [number, number][] => (i.op === 'label' ? [[i.label, index]] : []))));
   const entries = new Map(codes.map((code, index) => [code.entry, index]));
   const actors: Actor[] = [];
-  const machines: Machine[] = nodes.map((name) => ({ name, queue: [], shared: { heap: 0, size: 0 } }));
+  const machines: Machine[] = nodes.map((name) => ({ name, queue: [], shared: { heap: 0, size: 0 }, names: new Map() }));
   const threads: Thread[] = machines.flatMap((_, machine) => Array.from({ length: way.threads }, () => ({ machine, clock: 0, spent: 0, handled: 0 })));
   const slices: AcSlice[] = [];
   /** The same slices in the order in which they ended. */
@@ -187,15 +228,17 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
   const prints: AcRun['prints'] = [];
   const road: Parcel[] = [];
   const letters: AcLetter[] = [];
-  let [copied, collections, pause, stopped, refs, steps] = [0, 0, 0, 0, 0, 0];
+  let [copied, collections, pause, stopped, steps, timeouts, linked] = [0, 0, 0, 0, 0, 0, 0];
+  /** Every reference with its owner and the actor that it watches. */
+  const refs: { ref: AcRef; owner: Actor; of?: Actor; cancelled: boolean }[] = [];
   let longest = { steps: 0, actor: 0 };
   const text = (term: AcTerm) => acText(term, (id) => actors[id].name);
   const encode = (term: AcTerm) => acEncode(term, module, (item) => machines[item.t === 'pid' ? actors[item.id].machine : (item as { machine: number }).machine].name, (id) => actors[id].name);
 
-  const create = (machine: number, code: number, name: string, x: AcTerm[], heap: number, at: number): Actor => {
+  const create = (machine: number, code: number, name: string, x: AcTerm[], heap: number, at: number, parent?: Actor, tie?: Actor['tie']): Actor => {
     if (actors.length >= AC_LIMITS.actors) throw new Limit();
     const count = actors.filter((actor) => actor.name.replace(/\d+$/, '') === name).length;
-    const actor: Actor = { id: actors.length, name: name === 'main' ? name : `${name}${count + 1}`, machine, state: 'ready', code, pc: positions[code].get(codes[code].entry)!, x, live: x.length, frames: [], mailbox: [], save: 0, heap: way.shared ? 0 : heap, stack: 0, size: initial, collections: 0, readyAt: at, counted: 0, monitors: [], asks: false };
+    const actor: Actor = { id: actors.length, name: name === 'main' ? name : `${name}${count + 1}`, machine, state: 'ready', code, pc: positions[code].get(codes[code].entry)!, x, live: x.length, frames: [], mailbox: [], save: 0, heap: way.shared ? 0 : heap, stack: 0, size: initial, collections: 0, readyAt: at, counted: 0, monitors: [], asks: false, parent: parent?.id, tie, born: at, links: new Set(), traps: false, dooms: [] };
     actors.push(actor);
     return actor;
   };
@@ -204,7 +247,7 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
     queue.push(actor);
     if (way.shared) { shared.heap += heap; shared.size += initial; }
   };
-  const ended = (actor: Actor) => actor.state === 'done' || actor.state === 'crashed' || actor.state === 'gone';
+  const ended = (actor: Actor) => ['done', 'crashed', 'stopped', 'gone'].includes(actor.state);
   const roots = (actor: Actor, live: number) => [...actor.x.slice(0, live), ...actor.frames.flatMap((frame) => frame.slots.flatMap((slot) => slot ?? [])), ...actor.mailbox.map((letter) => letter.term)];
   const place = (actor: Actor) => (way.shared ? machines[actor.machine].shared : actor);
 
@@ -228,18 +271,19 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
   const take = (actor: Actor, words: number) => { place(actor).heap += words; };
   /** A letter is in the mailbox; an actor that waits for one can go on. */
   const receive = (to: Actor, letter: Letter, at: number) => {
-    to.mailbox.push(letter);
+    to.mailbox.push(to.dooms.length ? { ...letter, late: true } : letter);
     if (to.mailbox.length > 400) throw new Limit();
-    if (to.state === 'waiting' && !to.asks) { to.state = 'ready'; to.readyAt = at; machines[to.machine].queue.push(to); }
+    if (to.state === 'waiting' && !to.asks) wake(to, at);
   };
+  const wake = (actor: Actor, at: number) => { actor.state = 'ready'; actor.readyAt = at; machines[actor.machine].queue.push(actor); };
   /** Puts a letter into a mailbox on the same machine. */
-  const deliver = (thread: Thread, to: Actor, message: AcTerm): number => {
+  const deliver = (by: By, to: Actor, message: AcTerm): number => {
     const count = { words: 0 };
     const letter = way.shared ? message : copy(message, count);
     copied += count.words;
-    thread.clock += count.words;
+    by.clock += count.words;
     to.heap += count.words;
-    receive(to, { term: letter, unread: 0 }, thread.clock);
+    receive(to, { term: letter, unread: 0 }, by.clock);
     return count.words;
   };
 
@@ -257,35 +301,134 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
     return whole;
   };
   const alive = (machine: number) => machine in machines && machines[machine].down === undefined;
-  /** Writes a term as bytes and sends it to an actor on another machine. */
-  const mail = (thread: Thread, from: Actor, to: Actor, message: AcTerm): AcLetter => {
+  /** Writes a term as bytes and sends it to another machine: to an actor, or to whoever has a name when it arrives. */
+  const mail = (by: By, from: Actor, machine: number, to: Actor | string, message: AcTerm, unless = () => false): AcLetter => {
     const wire = encode(message);
-    thread.clock += Math.ceil(wire.size / CHUNK);
+    by.clock += Math.ceil(wire.size / CHUNK);
     const count = { words: 0 };
     const term = copy(message, count);
-    return send({ kind: 'letter', from: from.id, to: to.id, machines: [from.machine, to.machine], text: text(message), wire, sent: thread.clock }, (record) => {
-      if (ended(to)) { record.lost = true; return; }
-      place(to).heap += count.words;
-      receive(to, { term, unread: Math.ceil(wire.size / CHUNK) }, record.arrives);
+    const reader = () => (typeof to === 'string' ? machines[machine].names.get(to) : to);
+    return send({ kind: 'letter', from: from.id, to: reader()?.id, machines: [from.machine, machine], text: text(message), wire, sent: by.clock }, (record) => {
+      const found = reader();
+      record.to = found?.id;
+      if (!found || ended(found) || unless()) { record.lost = true; return; }
+      place(found).heap += count.words;
+      receive(found, { term, unread: Math.ceil(wire.size / CHUNK) }, record.arrives);
     });
   };
-  const down = (actor: Actor, ref: AcTerm, reason: AcTerm) => tuple(atom('DOWN'), ref, atom('process'), { t: 'pid', id: actor.id }, reason);
+  const pid = (actor: Actor): AcTerm => ({ t: 'pid', id: actor.id });
+  const down = (actor: Actor, ref: AcTerm, reason: AcTerm, item = pid(actor)) => tuple(atom('DOWN'), ref, atom('process'), item, reason);
   const LOST = atom('noconnection');
+  const NOBODY = atom('noproc');
+  /** A reason without the place in the program, which is left empty here. */
+  const why = (reason: AcTerm) => text(reason.t === 'tuple' && reason.items.length === 2 && reason.items[1].t === 'nil' ? reason.items[0] : reason);
+
+  // Links. A signal from another machine is handled when it arrives; `by` is then only the time.
+  const tie = (left: Actor, right: Actor) => { left.links.add(right.id); right.links.add(left.id); };
+  /** An exit signal reaches an actor: it becomes a letter, means nothing, or will end the actor when its turn comes. */
+  const strike = (by: By, from: Actor, to: Actor, reason: AcTerm, link: boolean): AcEffect => {
+    if (ended(to) || (link && !to.links.delete(from.id))) return 'lost';
+    const kill = !link && is(reason, 'kill');
+    if (to.traps && !kill) { deliver(by, to, tuple(atom('EXIT'), pid(from), reason)); return 'letter'; }
+    if (is(reason, 'normal') && from !== to) return 'ignored';
+    to.dooms.push({ from, link, reason: kill ? atom('killed') : reason });
+    if (to.state === 'waiting') wake(to, by.clock);
+    return 'stop';
+  };
+  /** A signal of the runtime to an actor on another machine. If that machine is gone, the sender finds out by itself. */
+  const across = (by: By, from: Actor, to: Actor, what: string, arrive: (by: By) => void, nobody?: (by: By) => void) => {
+    send({ kind: 'signal', from: from.id, to: to.id, machines: [from.machine, to.machine], text: what, sent: by.clock }, (record) => {
+      const at: By = { clock: record.arrives };
+      if (alive(to.machine)) arrive(at);
+      else { record.lost = true; nobody?.(at); }
+    });
+  };
+  const exit = (by: By, from: Actor, to: Actor, reason: AcTerm, link: boolean) => {
+    let effect: AcEffect = 'road';
+    if (to.machine === from.machine) effect = strike(by, from, to, reason, link);
+    else across(by, from, to, `exit ${why(reason)}`, (at) => { strike(at, from, to, reason, link); });
+    if (effect !== 'lost' || !link) by.slice?.events.push({ kind: 'exit', to: to.name, reason: why(reason), effect });
+  };
+  const link = (by: By, actor: Actor, to: Actor) => {
+    if (to === actor || actor.links.has(to.id)) return;
+    linked++;
+    by.slice?.events.push({ kind: 'link', to: to.name });
+    if (to.machine === actor.machine) {
+      if (!ended(to)) tie(actor, to);
+      else if (actor.traps) deliver(by, actor, tuple(atom('EXIT'), pid(to), NOBODY));
+      else throw new Crash(tuple(NOBODY, NIL));
+      return;
+    }
+    actor.links.add(to.id);
+    across(by, actor, to, 'link', (at) => {
+      if (!ended(to)) to.links.add(actor.id);
+      else across(at, to, actor, `exit ${text(NOBODY)}`, (back) => { strike(back, to, actor, NOBODY, true); });
+    }, (at) => { strike(at, to, actor, LOST, true); });
+  };
+  const unlink = (by: By, actor: Actor, to: Actor) => {
+    if (!actor.links.delete(to.id)) return;
+    // A signal that has not been handled yet does not count any more.
+    actor.dooms = actor.dooms.filter((doom) => !doom.link || doom.from !== to);
+    by.slice?.events.push({ kind: 'unlink', to: to.name });
+    if (to.machine === actor.machine) to.links.delete(actor.id);
+    else across(by, actor, to, 'unlink', () => { to.links.delete(actor.id); });
+  };
+  const reference = (owner: Actor, of?: Actor): AcRef => {
+    const ref: AcRef = { t: 'ref', id: refs.length + 1, machine: owner.machine };
+    refs.push({ ref, owner, of, cancelled: false });
+    return ref;
+  };
+  /** Tells a watcher that an actor has ended. */
+  const report = (by: By, actor: Actor, { watcher, ref, item }: Actor['monitors'][number], reason: AcTerm) => {
+    const to = actors[watcher];
+    const letter = down(actor, ref, reason, item);
+    if (to.machine !== actor.machine) mail(by, actor, to.machine, to, letter, () => refs[ref.id - 1].cancelled);
+    else if (!ended(to)) deliver(by, to, letter);
+  };
+  const monitor = (by: By, actor: Actor, to: Actor | undefined, item?: AcTerm): AcTerm => {
+    const ref = reference(actor, to);
+    by.slice?.events.push({ kind: 'monitor', to: to ? to.name : text(item!) });
+    const watch = { watcher: actor.id, ref, item };
+    if (!to || (to.machine === actor.machine && ended(to))) deliver(by, actor, tuple(atom('DOWN'), ref, atom('process'), item ?? pid(to!), NOBODY));
+    else if (to.machine !== actor.machine) {
+      across(by, actor, to, 'monitor', (at) => { if (ended(to)) report(at, to, watch, NOBODY); else to.monitors.push(watch); },
+        (at) => { if (!ended(actor) && !refs[ref.id - 1].cancelled) deliver(at, actor, down(to, ref, LOST)); });
+    } else if (to !== actor) to.monitors.push(watch);
+    return ref;
+  };
+  const demonitor = (by: By, actor: Actor, ref: AcRef) => {
+    const known = refs[ref.id - 1];
+    if (known.owner !== actor) {
+      // On the same machine Erlang does not check whose it is; nothing happens then.
+      if (ref.machine === actor.machine) return;
+      throw new Crash(tuple(atom('badarg'), NIL));
+    }
+    known.cancelled = true;
+    const { of } = known;
+    if (!of) return;
+    by.slice?.events.push({ kind: 'demonitor', to: of.name });
+    const forget = () => { of.monitors = of.monitors.filter((watch) => watch.ref.id !== ref.id); };
+    if (of.machine === actor.machine) forget(); else if (!ended(of)) across(by, actor, of, 'demonitor', forget);
+  };
   /** The machine of a watcher notices by itself that the connection is gone and writes the letter there. */
   const cut = (actor: Actor, at: number) => {
-    for (const { watcher, ref } of actor.monitors) {
+    const news = (to: Actor, letter: AcTerm, arrive: (record: AcLetter) => void) => {
+      if (to.machine === actor.machine || ended(to)) return;
+      send({ kind: 'cut', from: actor.id, to: to.id, machines: [actor.machine, to.machine], text: text(letter), sent: at }, (record) => { if (ended(to)) record.lost = true; else arrive(record); });
+    };
+    for (const id of actor.links) news(actors[id], tuple(atom('EXIT'), pid(actor), LOST), (record) => { strike({ clock: record.arrives }, actor, actors[id], LOST, true); });
+    for (const { watcher, ref, item } of actor.monitors) {
       const to = actors[watcher];
-      if (to.machine === actor.machine || ended(to)) continue;
-      const letter = down(actor, ref, LOST);
-      send({ kind: 'cut', from: actor.id, to: watcher, machines: [actor.machine, to.machine], text: text(letter), sent: at }, (record) => {
-        if (ended(to)) { record.lost = true; return; }
+      const letter = down(actor, ref, LOST, item);
+      news(to, letter, (record) => {
+        if (refs[ref.id - 1].cancelled) return;
         place(to).heap += 9;
         receive(to, { term: letter, unread: 0 }, record.arrives);
       });
     }
   };
   /** Asks another machine to start an actor. Whoever asks waits for the answer, because it wants to know the address. */
-  const ask = (thread: Thread, actor: Actor, machine: number, fun: AcTerm & { t: 'fun' }, ref?: AcTerm): AcLetter => {
+  const ask = (thread: Thread, actor: Actor, machine: number, fun: AcTerm & { t: 'fun' }, tied?: Actor['tie'], ref?: AcRef): AcLetter => {
     const wire = encode(fun);
     thread.clock += Math.ceil(wire.size / CHUNK);
     const count = { words: 0 };
@@ -296,28 +439,35 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
       let child: Actor | undefined;
       const at = record.arrives + Math.ceil(wire.size / CHUNK);
       if (alive(machine)) {
-        child = create(machine, lambda, name, free, count.words, at);
+        child = create(machine, lambda, name, free, count.words, at, actor, tied);
+        if (tied === 'link') child.links.add(actor.id);
+        if (ref) refs[ref.id - 1].of = child;
         launch(child, count.words);
         if (ref) child.monitors.push({ watcher: actor.id, ref });
         record.to = child.id;
       } else record.lost = true;
       send({ kind: 'answer', from: child?.id ?? actor.id, to: actor.id, machines: [machine, actor.machine], text: child?.name ?? 'noconnection', sent: at }, (answer) => {
-        if (ended(actor)) { answer.lost = true; return; }
+        if (ended(actor)) {
+          answer.lost = true;
+          // Nobody is left who could be linked to it.
+          if (child && tied === 'link') exit({ clock: answer.arrives }, actor, child, actor.reason ?? LOST, true);
+          return;
+        }
         if (!child) {
           // An address that leads nowhere, and the news that comes with it.
-          child = create(actor.machine, lambda, name, [], 0, answer.arrives);
-          Object.assign(child, { state: 'gone', error: 'noconnection', x: [], live: 0, heap: 0 });
+          child = create(actor.machine, lambda, name, [], 0, answer.arrives, actor, tied);
+          Object.assign(child, { state: 'gone', error: 'noconnection', died: answer.arrives, x: [], live: 0, heap: 0 });
           if (ref) { place(actor).heap += 9; receive(actor, { term: down(child, ref, LOST), unread: 0 }, answer.arrives); }
-        }
+          if (tied === 'link') { actor.links.add(child.id); strike({ clock: answer.arrives }, child, actor, LOST, true); }
+        } else if (tied === 'link') actor.links.add(child.id);
         actor.started = { child, ref };
-        actor.state = 'ready';
-        actor.readyAt = answer.arrives;
-        machines[actor.machine].queue.push(actor);
+        if (actor.state === 'waiting') wake(actor, answer.arrives);
       });
     });
   };
 
-  const board = (): AcCard[] => actors.map((actor) => ({ name: actor.name, machine: actor.machine, state: actor.state === 'ready' && threads.some((thread) => thread.actor === actor) ? 'running' : actor.state, mailbox: actor.mailbox.map((letter) => text(letter.term)), heap: actor.heap, stack: actor.stack, size: ended(actor) ? 0 : actor.size, error: actor.error }));
+  const board = (): AcCard[] => actors.map((actor) => ({ name: actor.name, machine: actor.machine, state: actor.state === 'ready' && threads.some((thread) => thread.actor === actor) ? 'running' : actor.state, mailbox: actor.mailbox.map((letter) => text(letter.term)), heap: actor.heap, stack: actor.stack, size: ended(actor) ? 0 : actor.size, error: actor.error,
+    parent: actor.parent, tie: actor.tie, links: [...actor.links], traps: actor.traps, alias: actor.alias, born: actor.born, ended: actor.died, limit: actor.state === 'waiting' && actor.wait && actor.wait.until < Infinity ? actor.wait.until : undefined }));
   const stop = (thread: Thread, reason: AcReason) => {
     const { slice } = thread;
     if (!slice) return;
@@ -338,6 +488,9 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
     thread.handled = 0;
     thread.slice = { thread: threads.indexOf(thread), actor: actor.id, start: thread.clock, end: thread.clock, waited, counted: 0, reason: 'limit', events: [] };
     slices.push(thread.slice);
+    if (actor.dooms.length) { fall(thread, actor); return; }
+    // The time is up even if a letter has come in the meantime: nobody has looked at it yet.
+    if (actor.wait && actor.wait.until <= thread.clock) { actor.pc = actor.wait.late; return; }
     if (!actor.started) return;
     const { child, ref } = actor.started;
     actor.started = undefined;
@@ -346,24 +499,31 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
   };
   /** What `spawn` and `spawn_monitor` give back. */
   const address = (thread: Thread, actor: Actor, child: Actor, ref?: AcTerm) => {
-    const pid: AcTerm = { t: 'pid', id: child.id };
-    if (!ref) { actor.x[0] = pid; return; }
+    if (!ref) { actor.x[0] = pid(child); return; }
     need(thread, actor, 6, 0);
     take(actor, 6);
-    actor.x[0] = tuple(pid, ref);
+    actor.x[0] = tuple(pid(child), ref);
   };
-  const clear = (actor: Actor) => { Object.assign(actor, { mailbox: [], frames: [], x: [], live: 0, heap: 0, stack: 0 }); };
-  const end = (thread: Thread, actor: Actor, state: 'done' | 'crashed', reason: AcTerm) => {
-    actor.state = state;
-    if (state === 'crashed') actor.error = text(reason.t === 'tuple' ? reason.items[0] : reason);
-    for (const { watcher, ref } of actor.monitors) {
-      const to = actors[watcher];
-      if (ended(to)) continue;
-      if (to.machine === actor.machine) deliver(thread, to, down(actor, ref, reason));
-      else mail(thread, actor, to, down(actor, ref, reason));
-    }
+  const clear = (actor: Actor) => {
+    const { names } = machines[actor.machine];
+    if (actor.alias && names.get(actor.alias) === actor) names.delete(actor.alias);
+    Object.assign(actor, { mailbox: [], frames: [], x: [], live: 0, heap: 0, stack: 0, links: new Set(), monitors: [], dooms: [], wait: undefined });
+  };
+  /** Ends an actor and tells everybody who is linked to it or watches it. */
+  const end = (thread: Thread, actor: Actor, state: 'done' | 'crashed' | 'stopped', reason: AcTerm) => {
+    const { links: others, monitors } = actor;
+    Object.assign(actor, { state, reason, died: thread.clock });
+    if (state !== 'done') actor.error = why(reason);
     clear(actor);
+    for (const id of others) exit(thread, actor, actors[id], reason, true);
+    for (const watch of monitors) report(thread, actor, watch, reason);
     stop(thread, state);
+  };
+  /** An exit signal has reached the actor whose turn it is. */
+  const fall = (thread: Thread, actor: Actor) => {
+    const [{ from, reason }] = actor.dooms;
+    if (from !== actor) thread.slice!.events.push({ kind: 'struck', from: from.name, reason: why(reason) });
+    end(thread, actor, is(reason, 'normal') ? 'done' : 'stopped', reason);
   };
   /** Switches a machine off: its actors end without a word. */
   const halt = (thread: Thread) => {
@@ -372,10 +532,63 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
     machine.queue = [];
     const gone = actors.filter((actor) => actor.machine === thread.machine && !ended(actor));
     thread.slice!.events.push({ kind: 'halt', name: machine.name, gone: gone.length });
-    for (const actor of gone) { actor.state = 'gone'; clear(actor); }
-    for (const actor of gone) cut(actor, thread.clock);
+    for (const actor of gone) { actor.state = 'gone'; actor.died = thread.clock; cut(actor, thread.clock); }
+    for (const actor of gone) clear(actor);
     for (const other of threads) if (other.machine === thread.machine) stop(other, 'halt');
     if (thread.machine === 0) throw new Over();
+  };
+
+  /** The functions about links, signals, monitors and names. The arguments are in x registers, and so is the result. */
+  const runtime = (thread: Thread, actor: Actor, name: AcRuntime, arity: number) => {
+    const { events } = thread.slice!;
+    const [first, second] = actor.x;
+    const bad = (): never => { throw new Crash(tuple(atom('badarg'), NIL)); };
+    const actorOf = (term: AcTerm) => (term.t === 'pid' ? actors[term.id] : bad());
+    const { names } = machines[actor.machine];
+    let result: AcTerm = atom('true');
+    switch (name) {
+      case 'link': link(thread, actor, actorOf(first)); break;
+      case 'unlink': unlink(thread, actor, actorOf(first)); break;
+      case 'exit': {
+        if (arity === 1) { end(thread, actor, is(first, 'normal') ? 'done' : 'stopped', first); return; }
+        const to = actorOf(first);
+        exit(thread, actor, to, second, false);
+        // A signal to itself is handled before anything else.
+        if (to === actor && actor.dooms.length) { fall(thread, actor); return; }
+        break;
+      }
+      case 'process_flag': {
+        const { traps } = actor;
+        if (!is(second, 'true') && !is(second, 'false')) bad();
+        // What has arrived before counts as before.
+        if (actor.dooms.length) { fall(thread, actor); return; }
+        actor.traps = is(second, 'true');
+        if (actor.traps !== traps) events.push({ kind: 'trap', on: actor.traps });
+        result = atom(String(traps));
+        break;
+      }
+      case 'monitor': {
+        need(thread, actor, 3, 2);
+        take(actor, 3);
+        result = second.t === 'atom' ? monitor(thread, actor, names.get(second.v), tuple(second, atom(nodes[actor.machine]))) : monitor(thread, actor, actorOf(second));
+        break;
+      }
+      case 'demonitor': if (first.t === 'ref') demonitor(thread, actor, first); else bad(); break;
+      case 'register': {
+        const to = actorOf(second);
+        if (first.t !== 'atom' || is(first, 'undefined') || names.has(first.v) || to.machine !== actor.machine || ended(to) || names.get(to.alias ?? '') === to) return bad();
+        names.set(first.v, to);
+        to.alias = first.v;
+        events.push({ kind: 'name', name: text(first), to: to.name });
+        break;
+      }
+      case 'whereis': {
+        if (first.t !== 'atom') return bad();
+        const found = names.get(first.v);
+        result = found ? pid(found) : atom('undefined');
+      }
+    }
+    actor.x[0] = result;
   };
 
   const step = (thread: Thread, actor: Actor) => {
@@ -402,6 +615,7 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
       count();
       if (way.switches !== 'count' || thread.spent < budget) return;
       thread.spent = 0;
+      if (actor.dooms.length) { fall(thread, actor); return; }
       const { queue } = machines[actor.machine];
       if (queue.length === 0) return;
       // Only the arguments are alive here, so this is all that has to be kept.
@@ -487,12 +701,15 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
           actor.x[0] = atom('true');
           return;
         }
-        const ref: AcTerm | undefined = i.name === 'spawn_monitor' ? { t: 'ref', id: ++refs, machine: actor.machine } : undefined;
+        if (i.name !== 'spawn' && i.name !== 'spawn_monitor' && i.name !== 'spawn_link') { runtime(thread, actor, i.name, i.arity); return; }
+        const tied = i.name === 'spawn_monitor' ? 'monitor' : i.name === 'spawn_link' ? 'link' : undefined;
         if (i.arity === 2 && value.t !== 'atom') throw new Crash(tuple(atom('badarg'), NIL));
+        const ref = tied === 'monitor' ? reference(actor) : undefined;
+        if (tied === 'link') linked++;
         const fun = actor.x[i.arity - 1] as AcTerm & { t: 'fun' };
         if (i.arity === 2 && (value as { v: string }).v !== nodes[actor.machine]) {
           const on = (value as { v: string }).v;
-          const letter = ask(thread, actor, nodes.indexOf(on), fun, ref);
+          const letter = ask(thread, actor, nodes.indexOf(on), fun, tied, ref);
           thread.slice!.events.push({ kind: 'start', on, name: letter.text, letter });
           actor.state = 'waiting';
           actor.live = 0;
@@ -503,10 +720,11 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
         const { lambda, free } = (way.shared ? fun : copy(fun, words)) as typeof fun;
         copied += words.words;
         thread.clock += words.words;
-        const child = create(actor.machine, lambda, codes[lambda].actor!, free, words.words, thread.clock);
+        const child = create(actor.machine, lambda, codes[lambda].actor!, free, words.words, thread.clock, actor, tied);
         launch(child, words.words);
-        thread.slice!.events.push({ kind: 'spawn', name: child.name });
-        if (ref) child.monitors.push({ watcher: actor.id, ref });
+        thread.slice!.events.push({ kind: 'spawn', name: child.name, linked: tied === 'link' });
+        if (tied === 'link') tie(actor, child);
+        if (ref) { child.monitors.push({ watcher: actor.id, ref }); refs[ref.id - 1].of = child; }
         address(thread, actor, child, ref);
         return;
       }
@@ -514,16 +732,20 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
       case 'send': {
         count();
         const [to, message] = actor.x;
-        if (to.t !== 'pid') throw new Crash(tuple(atom('badarg'), NIL));
-        const target = actors[to.id];
-        if (target.machine !== actor.machine) {
-          thread.slice!.events.push({ kind: 'mail', to: target.name, letter: mail(thread, actor, target, message) });
+        // An address, a name on this machine, or {name, machine}.
+        const [name, on] = to.t === 'tuple' && to.items.length === 2 ? to.items : [to, atom(nodes[actor.machine])];
+        if (to.t !== 'pid' && (name.t !== 'atom' || on.t !== 'atom')) throw new Crash(tuple(atom('badarg'), NIL));
+        const machine = to.t === 'pid' ? actors[to.id].machine : nodes.indexOf((on as { v: string }).v);
+        const target = to.t === 'pid' ? actors[to.id] : machines[machine]?.names.get((name as { v: string }).v);
+        if (to.t === 'atom' && !target) throw new Crash(tuple(atom('badarg'), NIL));
+        if (machine !== actor.machine && machine >= 0) {
+          thread.slice!.events.push({ kind: 'mail', to: to.t === 'pid' ? target!.name : text(to), letter: mail(thread, actor, machine, to.t === 'pid' ? target! : (name as { v: string }).v, message) });
           actor.x[0] = message;
           return;
         }
-        const lost = ended(target);
+        const lost = !target || ended(target);
         const words = lost ? 0 : deliver(thread, target, message);
-        thread.slice!.events.push({ kind: 'send', to: target.name, text: text(message), words, lost });
+        thread.slice!.events.push({ kind: 'send', to: target?.name ?? text(to), text: text(message), words, lost });
         actor.x[0] = message;
         return;
       }
@@ -536,6 +758,7 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
           stop(thread, 'message');
           return;
         }
+        if (actor.dooms.length && (actor.mailbox[actor.save]?.late ?? true)) { fall(thread, actor); return; }
         if (actor.save < actor.mailbox.length) {
           const letter = actor.mailbox[actor.save];
           thread.clock += letter.unread;
@@ -547,15 +770,30 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
         thread.slice!.events.push({ kind: 'receive', text: text(actor.mailbox[actor.save].term), skipped: actor.save });
         actor.mailbox.splice(actor.save, 1);
         actor.save = 0;
+        actor.wait = undefined;
         thread.handled++;
         return;
       case 'loop_rec_end': count(); actor.save++; jump(i.label); return;
-      case 'wait':
+      case 'wait': case 'wait_timeout': {
+        if (i.op === 'wait_timeout' && !actor.wait) {
+          const limit = get(i.time);
+          if (!is(limit, 'infinity') && (limit.t !== 'int' || limit.v < 0 || limit.v > LONGEST)) throw new Crash(tuple(atom('timeout_value'), NIL));
+          actor.wait = { since: thread.clock, until: limit.t === 'int' ? thread.clock + limit.v : Infinity, late: actor.pc };
+        }
+        if (actor.wait && actor.wait.until <= thread.clock) return;
         jump(i.label);
         if (actor.save < actor.mailbox.length) return;
+        if (actor.dooms.length) { fall(thread, actor); return; }
         actor.state = 'waiting';
         actor.live = 0;
         stop(thread, 'wait');
+        return;
+      }
+      case 'timeout':
+        thread.slice!.events.push({ kind: 'timeout', waited: actor.wait ? thread.clock - actor.wait.since : 0 });
+        timeouts++;
+        actor.wait = undefined;
+        actor.save = 0;
         return;
       case 'badmatch': case 'case_end': throw new Crash(tuple(tuple(atom(i.op === 'badmatch' ? 'badmatch' : 'case_clause'), get(i.from)), NIL));
     }
@@ -574,7 +812,10 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
         const at = thread.actor ? thread.clock : queue.length ? Math.max(thread.clock, queue[0].readyAt) : Infinity;
         if (at < earliest) { earliest = at; chosen = thread; }
       }
-      if (road.length && road[0].at <= earliest) { road.shift()!.arrive(); continue; }
+      const sleeper = actors.reduce<Actor | undefined>((first, actor) => (actor.state === 'waiting' && actor.wait && actor.wait.until < (first?.wait!.until ?? Infinity) ? actor : first), undefined);
+      const until = sleeper ? sleeper.wait!.until : Infinity;
+      if (road.length && road[0].at <= Math.min(earliest, until)) { road.shift()!.arrive(); continue; }
+      if (sleeper && until <= earliest) { wake(sleeper, until); continue; }
       if (!chosen) break;
       if (!chosen.actor) { start(chosen); continue; }
       const { actor } = chosen;
@@ -592,7 +833,7 @@ export function runActors(module: AcModule, way: AcWay): AcRun {
   }
   return {
     id: way.id, slices: machines.length > 1 ? finished : slices, actors: board(), prints, time: Math.max(...slices.map((slice) => slice.end)), longest, copied, collections, pause, stopped,
-    spared: actors.filter((actor) => actor.state === 'done' && actor.collections === 0).length, counted: actors.map((actor) => actor.counted), limited, over,
+    spared: actors.filter((actor) => actor.state === 'done' && actor.collections === 0).length, counted: actors.map((actor) => actor.counted), limited, over, timeouts, linked,
     machines: machines.map(({ name, down: since }) => ({ name, down: since })), letters,
   };
 }
@@ -629,7 +870,7 @@ export const acFunctionName = (code: AcCode) => (code.parent ? T('{#0} 里的 fu
 
 /** The instructions worth reading: without labels nobody jumps to, and without the failure that cannot happen. */
 export function acShown(code: AcCode): AcInstruction[] {
-  const used = new Set(code.instructions.flatMap((i) => ('fail' in i ? [i.fail] : i.op === 'jump' || i.op === 'wait' || i.op === 'loop_rec_end' ? [i.label] : [])));
+  const used = new Set(code.instructions.flatMap((i) => ('fail' in i ? [i.fail] : ['jump', 'wait', 'wait_timeout', 'loop_rec_end'].includes(i.op) ? [(i as { label: number }).label] : [])));
   return code.instructions.filter((i) => (i.op === 'label' ? used.has(i.label) : i.op !== 'func_info' || used.has(code.entry - 1)));
 }
 
@@ -663,8 +904,9 @@ export function acInstructionText(module: AcModule, i: AcInstruction): string {
     case 'loop_rec': return `loop_rec → x0 ⇥ ${i.fail}`;
     case 'loop_rec_end': return `loop_rec_end ⇥ ${i.label}`;
     case 'wait': return `wait ⇥ ${i.label}`;
+    case 'wait_timeout': return `wait_timeout ${o(i.time)} ⇥ ${i.label}`;
     case 'badmatch': case 'case_end': return `${i.op} ${o(i.from)}`;
-    case 'func_info': case 'return': case 'send': case 'remove_message': return i.op;
+    case 'func_info': case 'return': case 'send': case 'remove_message': case 'timeout': return i.op;
   }
 }
 
@@ -681,14 +923,32 @@ export function acMeaning(i: AcInstruction): string {
     case 'call': case 'call_only': return T('调用，记 1 次');
     case 'call_last': return T('先还掉栈帧再跳过去，记 1 次');
     case 'node': return i.of ? T('它在哪台机器上') : T('自己在哪台机器上');
-    case 'call_ext': return i.name === 'print' ? T('打印，记 1 次') : i.name === 'halt' ? T('关掉自己所在的机器') : i.arity === 2 ? T('在 x0 说的那台机器上启动一个新的 Actor，记 1 次') : T('启动一个新的 Actor，记 1 次');
+    case 'call_ext': return outsideMeaning(i.name, i.arity);
     case 'return': return T('返回，记 1 次');
     case 'send': return T('把 x1 里的信写给 x0，记 1 次');
     case 'loop_rec': return T('取信箱里的下一封，放进 x0');
     case 'remove_message': return T('对上了，把这封信拿走');
     case 'loop_rec_end': return T('没有对上，信留着，去看下一封，记 1 次');
     case 'wait': return T('都看过了，停下来等新的信');
+    case 'wait_timeout': return T('都看过了，停下来等新的信，等到时间用完为止');
+    case 'timeout': return T('时间用完了，没有等到：执行 after 后面的');
     default: return '';
+  }
+}
+function outsideMeaning(name: (AcInstruction & { op: 'call_ext' })['name'], arity: number): string {
+  switch (name) {
+    case 'print': return T('打印，记 1 次');
+    case 'halt': return T('关掉自己所在的机器');
+    case 'spawn': case 'spawn_monitor': return arity === 2 ? T('在 x0 说的那台机器上启动一个新的 Actor，记 1 次') : T('启动一个新的 Actor，记 1 次');
+    case 'spawn_link': return arity === 2 ? T('在 x0 说的那台机器上启动一个新的 Actor，和它连在一起，记 1 次') : T('启动一个新的 Actor，和它连在一起，记 1 次');
+    case 'link': return T('和 x0 连在一起，记 1 次');
+    case 'unlink': return T('解开和 x0 的链接，记 1 次');
+    case 'exit': return arity === 2 ? T('给 x0 发一个退出信号，原因在 x1 里，记 1 次') : T('自己停下，原因在 x0 里');
+    case 'process_flag': return T('以后收到退出信号怎么办，记 1 次');
+    case 'monitor': return T('开始看着 x1，记 1 次');
+    case 'demonitor': return T('不再看着，记 1 次');
+    case 'register': return T('给 x1 起一个名字，记 1 次');
+    case 'whereis': return T('查这个名字现在是谁，记 1 次');
   }
 }
 export function acEventText(event: AcEvent): string {
@@ -698,7 +958,22 @@ export function acEventText(event: AcEvent): string {
     case 'mail': return event.letter.lost ? T('写信给 {#0}：{#1}，写成 {#2} 个字节，走网络。到的时候它已经不在了，信丢掉', event.to, event.letter.text, event.letter.wire!.size) : T('写信给 {#0}：{#1}，写成 {#2} 个字节，走网络', event.to, event.letter.text, event.letter.wire!.size);
     case 'start': return event.letter.lost ? T('请 {#0} 启动一个 {#1}，写成 {#2} 个字节，走网络。那台机器连不上', event.on, event.name, event.letter.wire!.size) : T('请 {#0} 启动一个 {#1}，写成 {#2} 个字节，走网络', event.on, event.name, event.letter.wire!.size);
     case 'halt': return T('关掉了 {#0}，上面的 {#1} 个 Actor 全没了', event.name, event.gone);
-    case 'spawn': return T('启动 {#0}', event.name);
+    case 'spawn': return event.linked ? T('启动 {#0}，和它连在一起', event.name) : T('启动 {#0}', event.name);
+    case 'timeout': return event.waited ? T('等了 {#0} 步，没有等到，执行 after 后面的', event.waited) : T('信箱里没有对得上的，不等，执行 after 后面的');
+    case 'link': return T('和 {#0} 连在一起', event.to);
+    case 'unlink': return T('解开和 {#0} 的链接', event.to);
+    case 'monitor': return T('开始看着 {#0}', event.to);
+    case 'demonitor': return T('不再看着 {#0}', event.to);
+    case 'trap': return event.on ? T('以后收到的退出信号都变成信') : T('以后收到退出信号，又会跟着停下');
+    case 'name': return T('给 {#0} 起名叫 {#1}', event.to, event.name);
+    case 'struck': return T('收到 {#0} 的退出信号，原因是 {#1}，跟着停下', event.from, event.reason);
+    case 'exit': switch (event.effect) {
+      case 'letter': return T('退出信号给 {#0}，原因是 {#1}：在它那里变成一封信', event.to, event.reason);
+      case 'ignored': return T('退出信号给 {#0}，原因是 {#1}：正常结束，它不受影响', event.to, event.reason);
+      case 'stop': return T('退出信号给 {#0}，原因是 {#1}：轮到它的时候，它就跟着停下', event.to, event.reason);
+      case 'lost': return T('退出信号给 {#0}，原因是 {#1}：它已经不在了', event.to, event.reason);
+      case 'road': return T('退出信号给 {#0}，原因是 {#1}，走网络', event.to, event.reason);
+    }
     case 'print': return T('打印 {#0}', event.text);
     case 'collect': return event.grown ? T('地方不够，收一次垃圾：留下 {#0} 个字，再加大到 {#1} 个字', event.live, event.size) : T('地方不够，收一次垃圾：留下 {#0} 个字', event.live);
   }
@@ -713,6 +988,7 @@ function codeMessage(module: AcModule, index: number): string {
     T('{#0} 编译成 {#1} 条指令。', acFunctionName(code), all.filter((i) => i.op !== 'label').length),
     ...(index === 0 ? [T('x 开头的是寄存器，调用一次就不算数了；y 开头的是栈帧里的格子，调用以后还在。每次调用、返回和写信都记 1 次。')] : []),
     ...(has('loop_rec') ? [T('receive 一封一封地看信箱：对得上就拿走，对不上就留着看下一封，都看过了就停下来等。')] : []),
+    ...(has('wait_timeout') ? [T('写了 after，停下来等的时候就用 wait_timeout：第一次停下时记住等到哪一步为止，别的信来了也不重新计时。')] : has('timeout') ? [T('after 0 是不等：信箱里没有对得上的，马上往下走。')] : []),
     ...(again('call_last', 'call_only') ? [T('最后一步又调用自己，是尾调用，不会多占栈，所以可以一直循环下去。')] : []),
     ...(again('call') ? [T('调用自己以后还有事要做，所以每一层都要留一个栈帧。')] : []),
   ]);
@@ -727,7 +1003,8 @@ function sliceMessage(run: AcRun, index: number, shown: number): string {
       case 'message': return T('它处理完了一封信，让别的 Actor 先来。');
       case 'count': return T('次数用完了，它回到队伍最后，下次从函数开头接着执行。');
       case 'done': return T('它执行完了，栈和堆一次全部还掉。');
-      case 'crashed': return T('它出错停下了：{#0}。别的 Actor 不受影响。', error ?? '');
+      case 'crashed': return slice.events.some((event) => event.kind === 'exit') ? T('它出错停下了：{#0}。和它连在一起的都会收到退出信号。', error ?? '') : T('它出错停下了：{#0}。别的 Actor 不受影响。', error ?? '');
+      case 'stopped': return T('它停下了，原因是 {#0}。栈和堆一次全部还掉。', error ?? '');
       case 'limit': return T('走满了步数上限，停在这里。');
       case 'start': return T('它要等那台机器答复：新的 Actor 地址是什么。');
       case 'halt': return T('这台机器关了。它来不及写信告诉别人，别的机器要等连接断了才知道。');
@@ -751,15 +1028,18 @@ function completeMessage(module: AcModule, runs: AcRun[]): string {
   const [wait, , count, two, shared] = runs;
   const wired = acWired(count).length;
   const lost = acWired(count).filter((letter) => letter.lost).length;
+  const printed = (run: AcRun) => run.prints.map(({ text }) => text).sort().join('\n');
   if (runs.some((run) => run.limited)) return T('有的做法走满了 {#0} 步还没有做完，表里的数字只算到那里。', AC_LIMITS.steps);
   return sentences([
     wait.longest.steps === 0 && count.longest.steps === 0 ? T('没有谁排过队。') : wait.longest.steps === count.longest.steps
       ? T('最久的一次排队，等信时才换和数够 {#0} 次就换都是 {#1} 步。', module.program.budget, count.longest.steps)
       : T('最久的一次排队，等信时才换是 {#0} 步，数够 {#1} 次就换是 {#2} 步。', wait.longest.steps, module.program.budget, count.longest.steps),
-    module.program.nodes.length === 1 ? T('再加一个线程，全部做完从 {#0} 步变成 {#1} 步。', count.time, two.time)
+    module.program.nodes.length === 1 ? (count.time === two.time ? T('再加一个线程，全部做完还是 {#0} 步。', two.time) : T('再加一个线程，全部做完从 {#0} 步变成 {#1} 步。', count.time, two.time))
       : count.time === two.time ? T('每台机器再加一个线程，全部做完还是 {#0} 步。', two.time) : T('每台机器再加一个线程，全部做完从 {#0} 步变成 {#1} 步。', count.time, two.time),
     ...(wired > 0 ? [T('要走网络的有 {#0} 次，一共写成 {#1} 个字节。', wired, acBytes(count))] : []),
     ...(lost > 0 ? [T('其中 {#0} 次到的时候，对方已经不在了。', lost)] : []),
+    ...(count.timeouts > 0 ? [T('数够 {#0} 次就换的时候，receive 有 {#1} 次等到时间用完。', module.program.budget, count.timeouts)] : []),
+    ...(count.timeouts > 0 && runs.some((run) => printed(run) !== printed(count)) ? [T('五种做法打印的不全一样：等多久有了限制，谁先执行就会影响结果。')] : []),
     count.copied > 0 ? (module.program.nodes.length > 1 ? T('同一台机器上共用一个堆就不用复制，少搬 {#0} 个字。', count.copied) : T('共用一个堆就不用复制，少搬 {#0} 个字。', count.copied)) : module.program.nodes.length > 1 ? T('在同一台机器上没有复制什么。') : T('这段程序没有复制什么。'),
     module.program.nodes.length > 1 && shared.stopped === 1 ? T('机器之间不共用内存，收垃圾也只停下自己那一台上的 Actor。') : shared.collections > 0
       ? T('但共用的堆收一次垃圾，要 {#0} 个 Actor 一起停下，最多搬 {#1} 个字；各有各的堆，每次只停一个，最多搬 {#2} 个字。', shared.stopped, shared.pause, count.pause)

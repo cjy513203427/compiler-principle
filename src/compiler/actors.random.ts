@@ -116,3 +116,93 @@ export function randomActorProgram(seed: number, spread = false): string {
   const way = spread ? ` nodes=${nodes.join(',')} net=${random(200)} net(${nodes[random(2)]},${nodes[2 + random(2)]})=${random(400)}` : '';
   return `% budget=${2 + random(20)} heap=${20 + random(60)}${way}\nmain() ->\n  ${main.join(',\n  ')}.\n\n${functions.join('\n\n')}`;
 }
+
+/** The time without letters after which a program below takes it that nothing more will come. */
+export const QUIET = 9_000;
+/**
+ * A random program in which actors link, watch, stop and take each other along. One thing is done at a time, and main
+ * prints everything that is heard of it in a fixed order, so the lines do not depend on who runs first.
+ */
+export function randomLinkedProgram(seed: number, spread = false): string {
+  let state = (seed * 2654435761 + 977) >>> 0 || 1;
+  const random = (count: number) => {
+    state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0;
+    return state % count;
+  };
+  const pick = <X>(items: X[]): X => items[random(items.length)];
+  const nodes = ['a@pc1', 'b@pc2', 'c@pc3'];
+  const count = 2 + random(4);
+  const workers = Array.from({ length: count }, (_, index) => `W${index + 1}`);
+  const homes = workers.map(() => (spread ? pick(nodes) : nodes[0]));
+  const main = ['Me = self()', `process_flag(trap_exit, true)`];
+  workers.forEach((worker, index) => {
+    const start = `${spread ? `${homes[index]}, ` : ''}fun() -> ${random(3) === 0 ? 'process_flag(trap_exit, true), ' : ''}worker(Me) end`;
+    switch (random(3)) {
+      case 0: main.push(`${worker} = spawn_link(${start})`); break;
+      case 1: main.push(`{${worker}, _} = spawn_monitor(${start})`); break;
+      default: main.push(`${worker} = spawn(${start})`);
+    }
+  });
+  main.push(`All = [${workers.map((worker, index) => `{${index + 1}, ${worker}}`).join(', ')}, {0, Me}]`);
+  const local = workers.filter((_, index) => homes[index] === nodes[0]);
+  const named = local.filter(() => random(3) === 0);
+  named.forEach((worker) => main.push(`register(n${worker.slice(1)}, ${worker})`));
+  // Everybody has started before the first signal goes out.
+  main.push('say(Me, nothing, All)');
+  const reason = () => pick(['normal', 'kill', 'shutdown', 'bad', '{far, 1}']);
+  const any = () => (random(8) === 0 ? 'Me' : pick(workers));
+  for (let steps = 4 + random(5); steps > 0; steps--) {
+    const to = pick(workers);
+    // Main itself links and signals now and then; everything else is asked of a worker.
+    if (random(6) === 0) { main.push(pick([`link(${to})`, `unlink(${to})`, `exit(${to}, ${reason()})`, `monitor(process, ${to})`]), 'say(Me, nothing, All)'); continue; }
+    if (named.length && random(6) === 0) { const worker = pick(named); main.push(`print(who(whereis(n${worker.slice(1)}), All))`); continue; }
+    const what = pick([`{link, ${any()}}`, `{link, ${any()}}`, `{link, ${any()}}`, `{link, ${any()}}`, `{unlink, ${any()}}`, `{watch, ${any()}}`, `{watch, ${any()}}`, `{trap, ${pick(['true', 'false'])}}`, `{exit, ${pick(workers)}, ${reason()}}`, `{exit, ${pick(workers)}, ${reason()}}`, `{stop, ${reason()}}`, 'crash', 'done', `{nap, ${random(4)}}`]);
+    main.push(`say(${to}, ${what}, All)`);
+  }
+  const away = [...new Set(homes)].filter((home) => home !== nodes[0]);
+  if (away.length && random(2)) { const home = pick(away); main.push(`spawn(${home}, fun() -> halt() end)`, 'say(Me, nothing, All)'); }
+  const text = `main() ->
+  ${main.join(',\n  ')}.
+
+quiet() -> ${QUIET}.
+
+say(To, What, All) -> To ! What, print(hear([], All)).
+
+hear(Got, All) ->
+  receive
+    nothing -> hear(Got, All);
+    {'EXIT', P, {R, _}} -> hear(insert({exit, who(P, All), R}, Got), All);
+    {'EXIT', P, R} -> hear(insert({exit, who(P, All), R}, Got), All);
+    {'DOWN', _, process, P, {R, _}} -> hear(insert({down, who(P, All), R}, Got), All);
+    {'DOWN', _, process, P, R} -> hear(insert({down, who(P, All), R}, Got), All);
+    {Kind, S, P, R} -> hear(insert({Kind, who(S, All), who(P, All), R}, Got), All);
+    {Kind, S, R} -> hear(insert({Kind, who(S, All), R}, Got), All)
+  after quiet() -> Got
+  end.
+
+insert(X, [Y | L]) when X > Y -> [Y | insert(X, L)];
+insert(X, L) -> [X | L].
+
+who(P, [{N, P} | _]) -> N;
+who(P, [_ | L]) -> who(P, L);
+who(_, []) -> nobody.
+
+worker(M) ->
+  receive
+    {link, P} -> link(P);
+    {unlink, P} -> unlink(P);
+    {watch, P} -> monitor(process, P);
+    {exit, P, R} -> exit(P, R);
+    {trap, T} -> Old = process_flag(trap_exit, T), M ! {flag, self(), Old};
+    {stop, R} -> exit(R);
+    crash -> 1 div 0;
+    done -> exit(normal);
+    {nap, N} -> receive never -> ok after N -> M ! {woke, self(), N} end;
+    {'EXIT', P, {R, _}} -> M ! {saw, self(), P, R};
+    {'EXIT', P, R} -> M ! {saw, self(), P, R};
+    {'DOWN', _, process, P, {R, _}} -> M ! {lost, self(), P, R};
+    {'DOWN', _, process, P, R} -> M ! {lost, self(), P, R}
+  end,
+  worker(M).`;
+  return `% budget=${4 + random(30)} heap=${20 + random(60)}${spread ? ` nodes=${nodes.join(',')} net=${random(200)}` : ''}\n${text}`;
+}

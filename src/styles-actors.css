@@ -85,3 +85,27 @@
 .ac-mail td:nth-child(2) { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
 .ac-mail td:nth-child(3), .ac-mail td:nth-child(4), .ac-mail td:nth-child(5) { text-align: right; }
 .ac-mail tr.lost td { color: #8a2f1a; }
+/* Time limits, links and supervision */
+.ac-board li.stopped { background: #fdf0ed; border-color: #d59a8a; }
+.ac-board li.stopped h4 small { color: #8a2f1a; font-weight: 700; }
+.ac-track .life { background: #e6dccf; }
+.ac-track > .fallen { width: 3px; margin-left: -1px; background: #b3261e; }
+.ac-space .fallen { stroke: #b3261e; stroke-width: 2.2; fill: none; }
+.ac-space g.signal line { stroke: #7a4f9e; stroke-dasharray: 6 3; stroke-width: 1.5; }
+.ac-space g.signal circle { fill: #7a4f9e; }
+.ac-tree ul { list-style: none; margin: 0; padding: 0; }
+.ac-tree li { position: relative; }
+.ac-tree li ul { margin-left: 13px; padding-left: 0; }
+.ac-tree li li { padding-left: 20px; }
+/* The line down from a parent, and the short one to each child. */
+.ac-tree li li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid #8a7a68; }
+.ac-tree li li:last-child::before { bottom: auto; height: 20px; }
+.ac-tree li li::after { content: ''; position: absolute; left: 0; top: 20px; width: 16px; border-top: 2px solid #8a7a68; }
+.ac-tree li li.none::after, .ac-tree li li.monitor::after { border-top-style: dashed; }
+.ac-tree li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 4px 0; padding: 5px 10px; border: 1px solid #ddd3c8; border-radius: 6px; background: #fff; font-size: 13px; overflow-wrap: anywhere; }
+.ac-tree li > div.now { border-color: #a8651f; box-shadow: inset 3px 0 0 #a8651f; }
+.ac-tree li > div.crashed, .ac-tree li > div.stopped { background: #fdf0ed; border-color: #d59a8a; color: #6b2413; }
+.ac-tree li > div.done, .ac-tree li > div.gone { background: #f3f1ee; color: #5b524a; }
+.ac-tree strong { font-size: 13.5px; }
+.ac-tree .trap { padding: 0 6px; border: 1px solid #7a9bb5; border-radius: 4px; background: #eef4f9; color: #24475f; }
+.ac-tree small { color: #5f5145; font-size: 12.5px; }

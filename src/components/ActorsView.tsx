@@ -59,12 +59,13 @@ function CodeCard({ analysis, index }: { analysis: AcAnalysis; index: number }) 
   );
 }
 
-const stateOf = ({ state, error }: AcCard) => ({ ready: T('在排队'), running: T('正在执行'), waiting: T('在等信'), done: T('结束了'), crashed: T('出错停下'), gone: error ? T('没启动成') : T('跟着机器没了') })[state];
+const stateOf = ({ state, error }: AcCard) => ({ ready: T('在排队'), running: T('正在执行'), waiting: T('在等信'), done: T('结束了'), crashed: T('出错停下'), stopped: T('停下了'), gone: error ? T('没启动成') : T('跟着机器没了') })[state];
 
-function Card({ card, now }: { card: AcCard; now: boolean }) {
+function Card({ card, now, at }: { card: AcCard; now: boolean; at: number }) {
   return (
     <li className={[card.state, now ? 'now' : ''].join(' ').trim()} aria-label={card.name}>
-      <h4><code>{card.name}</code><small>{stateOf(card)}{now ? ` · ${T('刚执行过')}` : ''}</small></h4>
+      <h4><code>{card.name}</code><small>{stateOf(card)}{card.limit !== undefined && ` · ${T('最多再等 {#0} 步', Math.max(0, card.limit - at))}`}{now ? ` · ${T('刚执行过')}` : ''}</small></h4>
+      {card.alias && <p className="ac-alias">{card.ended === undefined ? T('名字：') : T('以前的名字：')}<code>{card.alias}</code></p>}
       {card.size > 0 ? (
         <>
           <p>{T('信箱：')}{card.mailbox.length ? card.mailbox.map((letter, at) => <code key={at} className="ac-letter">{letter}</code>) : T('空的')}</p>
@@ -79,9 +80,9 @@ function Card({ card, now }: { card: AcCard; now: boolean }) {
 /** Which actor a letter comes from or goes to; the request to start one goes to a machine. */
 const ends = (run: AcRun, letter: AcLetter): [string, string] => [
   letter.kind === 'answer' ? run.machines[letter.machines[0]].name : run.actors[letter.from].name,
-  letter.kind === 'start' ? run.machines[letter.machines[1]]?.name ?? T('连不上的机器') : run.actors[letter.to].name,
+  letter.kind === 'start' || letter.to === undefined ? run.machines[letter.machines[1]]?.name ?? T('连不上的机器') : run.actors[letter.to].name,
 ];
-const letterText = (letter: AcLetter) => (letter.kind === 'start' ? T('请启动 {#0}', letter.text) : letter.kind === 'answer' ? T('答复：{#0}', letter.text) : letter.text);
+const letterText = (letter: AcLetter) => (letter.kind === 'signal' ? T('信号：{#0}', letter.text) : letter.kind === 'start' ? T('请启动 {#0}', letter.text) : letter.kind === 'answer' ? T('答复：{#0}', letter.text) : letter.text);
 
 /** Every actor with its mailbox and its block of memory: the heap grows from the left, the stack from the right. */
 function Board({ run, slice }: { run: AcRun; slice: AcSlice }) {
@@ -91,7 +92,7 @@ function Board({ run, slice }: { run: AcRun; slice: AcSlice }) {
     <section className="loopopt-card" aria-label={T('所有的 Actor')}>
       <h3>{T('所有的 Actor')}</h3>
       {run.machines.map((machine, at) => {
-        const own = <ul className="ac-board">{cards.map((card, index) => card.machine === at && <Card key={card.name} card={card} now={index === slice.actor} />)}</ul>;
+        const own = <ul className="ac-board">{cards.map((card, index) => card.machine === at && <Card key={card.name} card={card} now={index === slice.actor} at={slice.end} />)}</ul>;
         if (run.machines.length === 1) return <div key={machine.name}>{own}</div>;
         const down = machine.down !== undefined && machine.down <= slice.end;
         return (
@@ -111,6 +112,49 @@ function Board({ run, slice }: { run: AcRun; slice: AcSlice }) {
     </section>
   );
 }
+const fallen = ({ state }: AcCard) => state === 'crashed' || state === 'stopped';
+
+/** Who started whom, and who is tied to whom. In the middle of a run only what matters now; at the end everybody. */
+function Tree({ run, slice }: { run: AcRun; slice?: AcSlice }) {
+  const cards = slice?.board ?? run.actors;
+  const children = (parent?: number) => cards.flatMap((card, index) => (card.parent === parent ? [index] : []));
+  const shown = (index: number): boolean => { const { ended } = cards[index]; return !slice || ended === undefined || ended >= slice.start || children(index).some(shown); };
+  const branch = (parent?: number): ReactNode => {
+    const own = children(parent).filter(shown);
+    if (!own.length) return null;
+    return (
+      <ul>
+        {own.map((index) => {
+          const card = cards[index];
+          const others = card.links.filter((id) => id !== card.parent && cards[id].parent !== index).map((id) => cards[id].name);
+          const tied = card.tie ?? 'none';
+          return (
+            <li key={index} className={tied}>
+              <div className={[card.state, slice && index === slice.actor ? 'now' : ''].join(' ').trim()}>
+                <strong><code>{card.name}</code>{card.alias && <> · <code>{card.alias}</code></>}</strong>
+                <span>{stateOf(card)}{card.error && card.state !== 'gone' && <>{T('：')}<code>{card.error}</code></>}</span>
+                {card.traps && <span className="trap">{T('退出信号变成信')}</span>}
+                {card.tie === 'monitor' && <span>{T('只是看着')}</span>}
+                {parent !== undefined && !card.tie && <span>{T('没有连着')}</span>}
+                {others.length > 0 && <span>{T('还连着 {#0}', others.join(', '))}</span>}
+                {!slice && <small>{card.ended === undefined ? T('第 {#0} 步启动', card.born) : T('第 {#0} 步启动，第 {#1} 步停下', card.born, card.ended)}</small>}
+              </div>
+              {branch(index)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+  return (
+    <section className="loopopt-card ac-tree" aria-label={T('谁启动了谁，谁和谁连着')}>
+      <h3>{T('谁启动了谁，谁和谁连着')}</h3>
+      {branch()}
+      <p className="figure-caption">{sentences([T('实线是连在一起，虚线是没有连着。'), slice && T('早就停下的不再画。')])}</p>
+    </section>
+  );
+}
+
 function Events({ slice }: { slice: AcSlice }) {
   return (
     <section className="loopopt-card" aria-label={T('这一段里发生的事')}>
@@ -150,6 +194,8 @@ function CompareTable({ runs }: { runs: AcRun[] }) {
     [T('一次最多搬几个字'), (run) => run.pause],
     [T('那一次停下几个 Actor'), (run) => run.stopped],
     [T('没收过垃圾就结束的'), (run) => run.spared],
+    ...(runs.some((run) => run.timeouts > 0) ? [[T('几次等到时间用完'), (run) => run.timeouts]] as [string, (run: AcRun) => ReactNode][] : []),
+    ...(runs.some((run) => run.linked > 0) ? [[T('一共启动过几个 Actor'), (run) => run.actors.length]] as [string, (run: AcRun) => ReactNode][] : []),
   ];
   return (
     <div className="table-scroll" tabIndex={0} aria-label={T('五种做法的对照，可横向滚动')}>
@@ -187,12 +233,12 @@ function SpaceTime({ run }: { run: AcRun }) {
         ) : (
           <g key={index}>
             <text x={6} y={top(index) + ROW / 2 + 4}>{run.actors[row.actor!].name}</text>
-            <line className="axis" x1={LEFT} x2={WIDE - 12} y1={top(index) + ROW / 2} y2={top(index) + ROW / 2} />
+            <line className="axis" x1={x(run.actors[row.actor!].born)} x2={x(run.actors[row.actor!].ended ?? end)} y1={top(index) + ROW / 2} y2={top(index) + ROW / 2} />
           </g>
         )))}
         {run.letters.map((letter, index) => {
           const from = letter.kind === 'answer' && letter.from === letter.to ? undefined : line(letter.from);
-          const to = letter.kind === 'start' && letter.lost ? undefined : line(letter.to);
+          const to = letter.kind === 'start' && letter.lost ? undefined : letter.to === undefined ? machineLine(letter.machines[1]) : line(letter.to);
           // The machine that a request never reached has no row.
           if (from === undefined || to === undefined) return null;
           const [x1, x2] = [x(letter.sent), x(letter.arrives)];
@@ -204,6 +250,7 @@ function SpaceTime({ run }: { run: AcRun }) {
           );
         })}
         {run.slices.map((slice, index) => <rect key={index} className={slice.thread % threads ? 'second' : 'first'} x={x(slice.start)} y={line(slice.actor) - 6} width={Math.max(1.5, x(slice.end) - x(slice.start))} height={12} rx={1.5} />)}
+        {run.actors.map((actor, index) => fallen(actor) && <path key={index} className="fallen" d={`M${x(actor.ended!) - 1} ${line(index) - 7}l8 14m0 -14l-8 14`} />)}
         {run.machines.map(({ down }, machine) => down !== undefined && (
           <g key={machine} className="off">
             <line x1={x(down)} x2={x(down)} y1={machineLine(machine) - ROW / 2 + 4} y2={machineLine(machine) + ROW * (0.5 + run.actors.filter((actor) => actor.machine === machine).length)} />
@@ -224,7 +271,7 @@ function Letters({ run }: { run: AcRun }) {
       <div className="table-scroll" tabIndex={0} aria-label={T('两台机器之间的信，可横向滚动')}>
         <table className="loopopt-table ac-mail">
           <thead><tr><th>{T('从哪里到哪里')}</th><th>{T('写的是什么')}</th><th>{T('字节')}</th><th>{T('寄出')}</th><th>{T('收到')}</th></tr></thead>
-          <tbody>{run.letters.slice(0, SHOWN).map((letter, index) => { const [from, to] = ends(run, letter); return <tr key={index} className={letter.lost ? 'lost' : undefined}><td><code>{from} → {to}</code></td><td>{letter.kind === 'cut' ? <>{T('连接断了：')}<code>{letter.text}</code></> : letter.kind === 'letter' ? <code>{letter.text}</code> : letterText(letter)}</td><td>{letter.wire?.size ?? '—'}</td><td>{letter.sent}</td><td>{letter.lost ? T('丢了') : letter.arrives}</td></tr>; })}</tbody>
+          <tbody>{run.letters.slice(0, SHOWN).map((letter, index) => { const [from, to] = ends(run, letter); return <tr key={index} className={letter.lost ? 'lost' : undefined}><td><code>{from} → {to}</code></td><td>{letter.kind === 'cut' ? <>{T('连接断了：')}<code>{letter.text}</code></> : letter.kind === 'signal' ? <>{T('信号：')}<code>{letter.text}</code></> : letter.kind === 'letter' ? <code>{letter.text}</code> : letterText(letter)}</td><td>{letter.wire?.size ?? '—'}</td><td>{letter.sent}</td><td>{letter.lost ? T('丢了') : letter.arrives}</td></tr>; })}</tbody>
         </table>
       </div>
       {run.letters.length > SHOWN && <p className="figure-caption">{T('后面还有 {#0} 封。', run.letters.length - SHOWN)}</p>}
@@ -252,18 +299,24 @@ function Timeline({ analysis }: { analysis: AcAnalysis }) {
               <div key={actor.name}>
                 <dt><code>{actor.name}</code></dt>
                 <dd><span className="ac-track" aria-hidden="true">
+                  {run.linked > 0 && <span className="life" style={place(actor.born, actor.ended ?? run.time)} />}
                   {own.map((slice) => <span key={slice.start} className="queued" style={place(slice.start - slice.waited, slice.start)} />)}
                   {own.map((slice) => <span key={`run ${slice.start}`} className={slice.thread ? 'second' : 'first'} style={place(slice.start, slice.end)} />)}
-                </span><small>{T('执行 {#0} 步，排队 {#1} 步', own.reduce((sum, slice) => sum + slice.end - slice.start, 0), own.reduce((sum, slice) => sum + slice.waited, 0))}</small></dd>
+                  {fallen(actor) && <span className="fallen" style={{ left: `${(100 * actor.ended!) / run.time}%` }} />}
+                </span><small>{T('执行 {#0} 步，排队 {#1} 步', own.reduce((sum, slice) => sum + slice.end - slice.start, 0), own.reduce((sum, slice) => sum + slice.waited, 0))}{fallen(actor) && <> · {stateOf(actor)}{T('：')}<code>{actor.error}</code></>}</small></dd>
               </div>
             );
           })}
         </dl>}
-        <p className="figure-caption">{far ? (acWay(way).threads > 1 ? T('从左到右是时间。色块是在执行，两种颜色是两个线程；斜线是走网络的信，虚线是请别的机器启动 Actor 和它的答复，叉是丢了的。') : T('从左到右是时间。色块是在执行；斜线是走网络的信，虚线是请别的机器启动 Actor 和它的答复，叉是丢了的。')) : acWay(way).threads > 1 ? T('从左到右是时间。深色是在执行，两种颜色是两个线程；浅色是可以执行、却在排队。') : T('从左到右是时间。深色是在执行，浅色是可以执行、却在排队。')}</p>
+        <p className="figure-caption">{sentences([
+          far ? (acWay(way).threads > 1 ? T('从左到右是时间。色块是在执行，两种颜色是两个线程；斜线是走网络的信，虚线是请别的机器启动 Actor 和它的答复，叉是丢了的。') : T('从左到右是时间。色块是在执行；斜线是走网络的信，虚线是请别的机器启动 Actor 和它的答复，叉是丢了的。')) : acWay(way).threads > 1 ? T('从左到右是时间。深色是在执行，两种颜色是两个线程；浅色是可以执行、却在排队。') : T('从左到右是时间。深色是在执行，浅色是可以执行、却在排队。'),
+          run.actors.some(fallen) && (far ? T('紫色的虚线是链接和退出信号；行上的红叉是出错，或者被带着停下。') : T('红线是出错，或者被带着停下。')),
+        ])}</p>
         <h4 className="ac-output">{T('打印出来的')}</h4>
         {run.prints.length ? <ol className="ac-prints">{run.prints.map(({ by, text }, index) => <li key={index}><code>{text}</code>{by !== 'main' && <small>{by}</small>}</li>)}</ol> : <p>{T('什么也没有打印。')}</p>}
         {far && <><h4 className="ac-output">{T('两台机器之间的信')}</h4><Letters run={run} /></>}
       </section>
+      {run.linked > 0 && <Tree run={run} />}
     </>
   );
 }
@@ -284,7 +337,7 @@ export function ActorsView({ analysis, step }: { analysis: AcAnalysis; step: num
         <p>{frame.message}</p>
       </section>
       {frame.kind === 'code' && <CodeCard analysis={analysis} index={frame.code} />}
-      {slice && <><Events slice={slice} /><Bytes slice={slice} /><Board run={count} slice={slice} /></>}
+      {slice && <><Events slice={slice} /><Bytes slice={slice} />{count.linked > 0 && <Tree run={count} slice={slice} />}<Board run={count} slice={slice} /></>}
       {frame.kind === 'complete' && (
         <>
           <section className="loopopt-card loopopt-equivalence" aria-label={T('五种做法的对照')}>

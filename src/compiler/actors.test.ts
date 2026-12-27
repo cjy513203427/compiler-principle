@@ -4,7 +4,7 @@ import { acAssembly } from './actorcode';
 import { AC_LIMITS } from './actorlang';
 import { AC_WAYS, acBytes, acInstructionText, acShown, acWired, analyzeActors, type AcRun, type AcTerm, type AcWayId } from './actors';
 import { acEncode } from './actorwire';
-import { randomActorProgram } from './actors.random';
+import { randomActorProgram, randomLinkedProgram } from './actors.random';
 
 const analyze = (source: string) => { const result = analyzeActors(source); if (!result.ok) throw new Error(result.issue.message); return result.analysis; };
 const preset = (id: string) => actorsPresets.find((item) => item.id === id)!.code;
@@ -28,6 +28,13 @@ const REAL: Record<string, string> = {
   // With 300 ms on the connection from a to c, added by a proxy.
   'ac-order': 'third first second',
   'ac-down': '{3,9,b@pc2} {4,b@pc2,noconnection} {4,16,c@pc3} {5,25,c@pc3}',
+  'ac-late': '{300,late} {5,90000} {260,late} {6,36}',
+  // With 80 ms on the connection, added by a proxy.
+  'ac-twice': '{again,{add,5}} {done,{add,5}} {total,10} {again,{once,r1,5}} {done,{once,r1,5}} {total,15}',
+  'ac-link': '{3,20} {line,badarith} still_here',
+  'ac-super': '{ann,3,16} {again,front} {bob,gold,no_answer} {cid,3,16} {dan,3,sold}',
+  'ac-strategy': 'one_for_one {start,db} {start,cache} {start,web} {start,cache} rest_for_one {start,db} {start,cache} {start,web} {start,cache} {start,web} one_for_all {start,db} {start,cache} {start,web} {start,db} {start,cache} {start,web}',
+  'ac-tree': '{start,top} {start,shop} {again,printer} {gives_up,shop} {again,{shop,[seller,printer]}} {start,shop} {again,printer} {gives_up,shop} {gives_up,top} {top,shutdown} undefined',
 };
 /** The same for some random programs, by their number. */
 const REAL_RANDOM: [number, string][] = [
@@ -77,12 +84,46 @@ const REAL_NODES: [number, string][] = [
 [27, 'b@pc2 {d@pc4,noconnection}'],
 ];
 
+/** Random programs with links, exit signals, monitors, names and time limits, on one machine or on four. */
+const REAL_LINKED: [number, boolean, string][] = [
+  [4, true, '[] [] [] [{down,1,noproc}] [{exit,1,noproc}]'],
+  [5, true, '[] [] [] [] [] [{exit,1,kill},{exit,2,kill}] [{exit,1,noproc}] [] []'],
+  [7, true, '[] [{woke,2,3}] [{down,1,shutdown}] [{down,2,killed}] [] [{exit,1,noproc}] [] [] []'],
+  [8, true, '[] [] [{flag,3,false}] [] [] [] [{flag,1,true}] [{down,3,noconnection},{saw,1,3,noconnection}]'],
+  [11, true, '[] [{exit,4,normal}] [{down,3,noproc}] [] [] [] [] [] [{flag,1,true}] [{down,2,noconnection}]'],
+  [12, true, '[] [] [] [] [{down,1,bad}]'],
+  [21, true, '[] [] [] [] 1 [{down,1,noconnection},{down,2,noconnection},{down,3,noconnection}]'],
+  [23, true, '[] [{woke,3,2}] [{exit,1,far}] [] [] [] [] [] [{down,3,noconnection},{exit,2,noconnection}]'],
+  [24, true, '[] [] [] [] [{flag,4,false}] [] [] [{exit,2,noconnection},{saw,1,2,noconnection}]'],
+  [28, true, '[] [{woke,4,3}] [] [] [] [{down,1,noconnection},{down,4,noconnection}]'],
+  [42, true, '[] [] [{down,4,far},{exit,4,far}] [{lost,2,4,noproc}] [] [] [] [{lost,1,2,far}]'],
+  [50, true, '[] [] [] 5 [] [{exit,1,badarith},{exit,5,badarith},{lost,4,1,badarith}] [{saw,3,0,bad}] [] [] [{exit,3,noconnection}]'],
+  [61, true, '[] [] [{exit,1,shutdown},{saw,3,1,shutdown}] [{down,1,noproc}] [] [{down,2,badarith}] [] [{exit,2,noproc}]'],
+  [71, true, '[] [{exit,4,normal}] [{exit,5,shutdown}] 1 [] 1 []'],
+  [75, true, '[] [] [] [{woke,2,0}] [{down,1,bad}] [{down,4,shutdown}] nobody'],
+  [5000, false, '[] [] [{exit,2,bad}] [] [] [] [] [] [{down,1,bad}]'],
+  [5002, false, '[] [] [{exit,3,killed}] [] [{flag,1,false}] [{down,5,badarith}] []'],
+  [5006, false, '[] [] [{flag,3,false}] [] 1 [{down,2,shutdown}] 4'],
+  [5008, false, '[] [] [] [{woke,3,1}] [{down,2,killed}] 1 [{down,1,shutdown}] [{flag,3,true}] []'],
+  [5019, false, '[] [] [] nobody [] [{exit,2,bad}] [] []'],
+  [5029, false, '[] [{woke,2,1}] [] [] [{flag,1,false}] [{down,2,killed},{exit,2,killed},{lost,1,2,killed}] [] [] [{down,2,noproc}]'],
+  [5046, false, '[] [] [] [] [{woke,2,3}] [] [{woke,2,1}] [{down,3,badarith},{exit,3,badarith}] []'],
+  [5048, false, '[] [] [{down,2,far}] [] [{exit,3,noproc},{saw,4,3,noproc}] [] [] []'],
+  [5049, false, '[] [{down,1,killed}] [] [] [] [] [{exit,1,noproc}] [{woke,4,2}]'],
+  [5068, false, '[] [{down,2,killed}] [{woke,1,2}] [] [] [{flag,4,false}] [] 4'],
+  [5082, false, '[] [] [] [{down,1,far},{down,3,far},{exit,2,far}] [{exit,1,noproc}]'],
+  [5085, false, '[] [] [{saw,2,1,far}] [{saw,2,0,bad}] [] []'],
+  [5086, false, '[] [] [] [{down,1,kill},{down,2,kill}] [{down,4,killed}] [] [] [] []'],
+  [5096, false, '[] [] [{exit,1,bad}] [] [{down,2,badarith}] [{down,3,normal}] [] [] []'],
+];
+
 describe('actors and mailboxes', () => {
   it('prints what the real Erlang prints', () => {
     const lines = (text: string, id: string) => (id === 'ac-nodes' ? text.split(' ').sort().join(' ') : text);
     for (const { id, code } of actorsPresets) expect(lines(prints(analyze(code).runs[0]), id), id).toBe(lines(REAL[id], id));
     for (const [seed, text] of REAL_RANDOM) expect(each(randomActorProgram(seed), prints), `${seed}`).toEqual(all(text));
     for (const [seed, text] of REAL_NODES) expect(each(randomActorProgram(seed, true), prints), `${seed}`).toEqual(all(text));
+    for (const [seed, spread, text] of REAL_LINKED) expect(each(randomLinkedProgram(seed, spread), prints), `linked ${seed}`).toEqual(all(text));
   });
 
   it('gives the numbers the lesson speaks of', () => {
@@ -205,9 +246,17 @@ value(N) -> receive {add, K} -> value(N + K); {get, From} -> From ! N, value(N) 
       ['main() -> f().', '没有函数 f/0。', 'f()'],
       ['main() -> f(1). f() -> 1.', '函数 f 有 0 个参数，这里写了 1 个。', 'f(1)'],
       ['main() -> 1/2.', '这里只有整数，除法写 div，取余数写 rem。', '/'],
-      ['main() -> receive X -> X after 5 -> 1 end.', '这里的 receive 没有 after：没有等到信就一直等下去。', 'after'],
-      ['main() -> lists:sum(1).', '这里不能调用别的模块。可以用的自带函数有 self、spawn、spawn_monitor、node、halt 和 print。', ':'],
-      ['main() -> F = fun() -> 1 end.', 'fun 只能写在 spawn 或 spawn_monitor 的括号里，例如 spawn(fun() -> work(3) end)。', 'fun'],
+      ['main() -> receive X -> X after -> 1 end.', '这里需要一个表达式。', '->'],
+      ['main() -> receive X -> X after 5 end.', '期望「->」，实际读到「end」。', 'end'],
+      ['main() -> receive end.', '匹配的样子只能用变量、原子、整数、元组和列表来写。', 'end'],
+      ['main() -> receive X -> X after 5 -> Y = 1 end, Y.', 'Y 只在前面某个分支里有值，出了 case 或 receive 就不能再用这个名字。请让分支返回这个值。', 'Y'],
+      ['main() -> lists:sum(1).', '这里不能调用别的模块。可以用的自带函数有 self, spawn, spawn_monitor, spawn_link, print, node, halt, link, unlink, exit, process_flag, monitor, demonitor, register, whereis。', ':'],
+      ['main() -> F = fun() -> 1 end.', 'fun 只能写在 spawn、spawn_monitor 或 spawn_link 的括号里，例如 spawn(fun() -> work(3) end)。', 'fun'],
+      ['main() -> process_flag(priority, high).', '这里 process_flag 的第一个参数只能写 trap_exit。', 'priority'],
+      ['main() -> monitor(port, 1).', '这里 monitor 的第一个参数只能写 process。', 'port'],
+      ['main() -> exit(1, 2, 3).', 'exit 要写 1–2 个参数。', 'exit(1, 2, 3)'],
+      ['main() -> link().', 'link 要写 1 个参数。', 'link()'],
+      ['main() -> 1. link(X) -> X.', 'link 是自带的函数，请换一个名字。', 'link'],
       ['main() -> case 1 of 1 -> X = 2 end, X.', 'X 只在前面某个分支里有值，出了 case 或 receive 就不能再用这个名字。请让分支返回这个值。', 'X'],
       ['main() -> 9999999.', '整数要在 −1000000 到 1000000 之间。', '9999999'],
       ['% budget=1\nmain() -> 1.', 'budget 要在 2 到 4000 之间。', '% budget=1'],
@@ -219,7 +268,7 @@ value(N) -> receive {add, K} -> value(N + K); {get, From} -> From ! N, value(N) 
       ['% nodes=a@x,b@x,c@x,d@x,e@x\nmain() -> 1.', '最多 4 台机器。', '% nodes=a@x,b@x,c@x,d@x,e@x'],
       ['% nodes=a@x net(a@x,b@x)=5\nmain() -> 1.', 'b@x 不在 nodes 里。', '% nodes=a@x net(a@x,b@x)=5'],
       ['% net=5000\nmain() -> 1.', 'net 要在 0 到 2000 之间。', '% net=5000'],
-      ['main() -> spawn(b@x, 1).', 'fun 只能写在 spawn 或 spawn_monitor 的括号里，例如 spawn(fun() -> work(3) end)。', '1'],
+      ['main() -> spawn(b@x, 1).', 'fun 只能写在 spawn、spawn_monitor 或 spawn_link 的括号里，例如 spawn(fun() -> work(3) end)。', '1'],
       ['main() -> halt(1).', 'halt 要写 0 个参数。', 'halt(1)'],
       ['main() -> node(1, 2).', 'node 要写 0–1 个参数。', 'node(1, 2)'],
       ['main() -> 1', '期望「.」，实际读到「文件结尾」。', ''],
@@ -334,5 +383,89 @@ value(N) -> receive {add, K} -> value(N + K); {get, From} -> From ! N, value(N) 
     expect(programs).toBeGreaterThan(200);
     expect(down).toBeGreaterThan(80);
     expect(lost).toBeGreaterThan(20);
+  });
+
+  it('waits only as long as it says', () => {
+    const run = (source: string) => analyze(source).runs[2];
+    // Letters that do not fit do not start the time again: ten of them come 20 steps apart.
+    const many = run(`main() -> Me = self(), spawn(fun() -> tick(10, Me) end), receive never -> ok after 100 -> print(late) end.
+tick(0, _) -> ok; tick(N, To) -> receive after 20 -> ok end, To ! other, tick(N - 1, To).`);
+    const waits = many.slices.filter((slice) => slice.actor === 0);
+    expect(prints(many)).toBe('late');
+    expect(waits.length).toBeGreaterThanOrEqual(4);
+    const first = waits[0].end; const last = waits.at(-1)!;
+    expect([last.start >= first + 90, last.start <= first + 110]).toEqual([true, true]);
+    // Not waiting at all still takes what is there, and leaves the rest.
+    expect(each('main() -> self() ! a, receive b -> print(b) after 0 -> print(none) end, receive a -> print(a) after 0 -> print(none) end.', prints)).toEqual(all('none a'));
+    // Nobody but the actor itself notices: a time that is no time ends it.
+    expect(each("main() -> {_, R} = spawn_monitor(fun() -> pause(soon) end), receive {'DOWN', R, process, _, {Why, _}} -> print(Why) end. pause(T) -> receive after T -> ok end.", prints)).toEqual(all('timeout_value'));
+
+    const { module } = analyze('main() -> receive X -> X after 9 -> no end, receive Y -> Y after 0 -> no end, receive Z -> Z after infinity -> no end.');
+    const ops = acShown(module.codes[0]).map((i) => i.op as string).filter((op) => op.startsWith('wait') || op === 'timeout');
+    expect(ops).toEqual(['wait_timeout', 'timeout', 'timeout', 'wait']);
+    expect(acAssembly(module, 'm')).toMatch(/\{wait_timeout,\{f,\d+\},\{integer,9\}\}\.\s+timeout\./);
+
+    // The answer to the first question is taken for the answer to the second, unless the number is compared.
+    const late = run(preset('ac-late'));
+    expect([late.timeouts, prints(late)]).toEqual([6, REAL['ac-late']]);
+    expect(300 * 300).toBe(90_000);
+    // Asked twice, added twice; with a number only once.
+    expect(each(preset('ac-twice'), (one) => [one.timeouts, one.prints.filter(({ text }) => text.startsWith('{total')).map(({ text }) => text)])).toEqual(all([2, ['{total,10}', '{total,15}']]));
+  });
+
+  it('takes along everybody who is linked, and starts again what has stopped', () => {
+    const run = analyze(preset('ac-link')).runs[2];
+    const state = Object.fromEntries(run.actors.map((actor) => [actor.name, actor.state]));
+    expect(state).toEqual({ main: 'done', other1: 'waiting', reader1: 'stopped', writer1: 'stopped', divider1: 'crashed' });
+    const signals = run.slices.flatMap((slice) => slice.events).flatMap((event) => (event.kind === 'exit' ? [event.effect] : []));
+    expect(signals.filter((effect) => effect === 'stop')).toHaveLength(2);
+    expect(signals).toContain('letter');
+
+    // How often each one is started: once per strategy, and again as the strategy says.
+    const starts = (id: string, name: string) => analyze(preset(id)).runs.map((one) => one.prints.filter(({ text }) => text === `{start,${name}}`).length);
+    expect(starts('ac-strategy', 'db')).toEqual(Array(5).fill(4));
+    expect(starts('ac-strategy', 'cache')).toEqual(Array(5).fill(6));
+    expect(starts('ac-strategy', 'web')).toEqual(Array(5).fill(5));
+    for (const tree of analyze(preset('ac-tree')).runs) {
+      expect(tree.actors.filter((actor) => actor.alias === 'printer' || actor.name.startsWith('printer')).length).toBe(4);
+      expect(tree.actors.every((actor) => ['done', 'crashed', 'stopped'].includes(actor.state)), tree.id).toBe(true);
+    }
+
+    const text = (source: string) => each(source, prints);
+    // Nobody can resist kill, and the others hear of it as killed.
+    expect(text(`main() -> process_flag(trap_exit, true), Me = self(), P = spawn_link(fun() -> process_flag(trap_exit, true), Me ! ready, stay(Me) end),
+  receive ready -> ok end, exit(P, shutdown), receive {got, X} -> print(X) end, exit(P, kill), receive {'EXIT', P, Why} -> print(Why) end.
+stay(Me) -> receive {'EXIT', Me, Why} -> Me ! {got, Why}, stay(Me) end.`)).toEqual(all('shutdown killed'));
+    // A normal end takes nobody along.
+    expect(text(`main() -> Me = self(), spawn(fun() -> spawn_link(fun() -> ok end), receive after 10 -> Me ! alive end end), receive X -> print(X) end.`)).toEqual(all('alive'));
+    // A name is free again as soon as its owner has stopped; writing to a free name is an error.
+    expect(text(`main() -> P = spawn(fun() -> receive stop -> ok end end), register(shop, P), R = monitor(process, P), shop ! stop,
+  receive {'DOWN', R, process, P, Why} -> print(Why) end, print(whereis(shop)),
+  {_, Q} = spawn_monitor(fun() -> shop ! hello end), receive {'DOWN', Q, process, _, {Error, _}} -> print(Error) end.`)).toEqual(all('normal undefined badarg'));
+    // Across machines: a machine that is switched off reaches everybody who is linked to one of its actors.
+    expect(text(`% nodes=a@pc1,b@pc2 net=30
+main() -> process_flag(trap_exit, true), P = spawn_link(b@pc2, fun() -> receive go -> halt() end end), P ! go, receive {'EXIT', P, Why} -> print(Why) end.`)).toEqual(all('noconnection'));
+  });
+
+  it('prints the same for random linked programs, whoever goes first', () => {
+    let programs = 0; let along = 0; let letters = 0; let timeouts = 0; let down = 0;
+    for (let seed = 9000; seed < 9120; seed++) {
+      const source = randomLinkedProgram(seed, seed % 2 === 0);
+      const result = analyzeActors(source);
+      if (!result.ok || result.analysis.runs.some((run) => run.limited)) continue;
+      const { runs } = result.analysis;
+      expect(runs.map(prints), source).toEqual(Array(5).fill(prints(runs[0])));
+      for (const run of runs) {
+        // Nobody does anything after the end, and links are only left between those who are still there.
+        run.actors.forEach((actor, index) => { if (actor.ended !== undefined) for (const slice of run.slices) if (slice.actor === index) expect(slice.start, source).toBeLessThanOrEqual(actor.ended); });
+      }
+      const events = runs[2].slices.flatMap((slice) => slice.events);
+      programs++; timeouts += runs[2].timeouts;
+      if (events.some((event) => event.kind === 'struck')) along++;
+      if (events.some((event) => event.kind === 'exit' && event.effect === 'letter')) letters++;
+      if (runs[2].machines.some((machine) => machine.down !== undefined)) down++;
+    }
+    expect(programs).toBeGreaterThan(110);
+    expect([along > 25, letters > 25, timeouts > 200, down > 15]).toEqual([true, true, true, true]);
   });
 });

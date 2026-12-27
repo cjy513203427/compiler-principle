@@ -78,9 +78,9 @@ test('counting, collecting, an error, the challenge and messages', async ({ page
   await toEnd();
   await expect(row('全部做完要几步')).toHaveText(['全部做完要几步', '926', '921', '921', '613', '764']);
 
-  await editor.fill('main() -> receive X -> X after 5 -> none end.');
+  await editor.fill('main() -> process_flag(priority, high).');
   await apply.click();
-  await expect(page.getByRole('alert')).toContainText('这里的 receive 没有 after：没有等到信就一直等下去。');
+  await expect(page.getByRole('alert')).toContainText('这里 process_flag 的第一个参数只能写 trap_exit。');
 });
 
 test('actors on several machines: letters as bytes, the diagram, and a machine that fails', async ({ page }) => {
@@ -123,11 +123,90 @@ test('actors on several machines: letters as bytes, the diagram, and a machine t
   await expect(region('谁在什么时候执行').locator('.ac-prints li code')).toHaveText(['third', 'first', 'second']);
 });
 
+test('time limits: an answer that comes too late, and asking twice', async ({ page }) => {
+  await page.goto('/?lab=actors');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const angle = page.getByLabel('选择一个观察角度');
+  const editor = page.getByLabel('Erlang 代码', { exact: true });
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const actor = (name: string) => region('所有的 Actor').getByRole('listitem', { name, exact: true });
+  const prints = region('谁在什么时候执行').locator('.ac-prints li code');
+  const toEnd = async () => slider.fill((await slider.getAttribute('max')) ?? '');
+
+  await angle.selectOption('ac-late');
+  await slider.fill('1');
+  await expect(region('careless/2 的指令').locator('tbody tr').filter({ hasText: 'wait_timeout' })).toContainText('停下来等新的信，等到时间用完为止');
+  await slider.fill('5');
+  await expect(actor('main')).toContainText('最多再等');
+  await slider.fill('7');
+  await expect(region('这一段里发生的事').getByRole('listitem').first()).toHaveText('等了 201 步，没有等到，执行 after 后面的');
+  await toEnd();
+  await expect(prints).toHaveText(['{300,late}', '{5,90000}', '{260,late}', '{6,36}']);
+
+  // Comparing the number is enough: with it, careless is careful too.
+  await editor.fill((await editor.inputValue()).replace('receive {_, X} ->', 'receive {N, X} ->'));
+  await page.getByRole('button', { name: '编译并执行' }).click();
+  await toEnd();
+  await expect(prints).toHaveText(['{300,late}', '{5,25}', '{260,late}', '{6,36}']);
+
+  await angle.selectOption('ac-twice');
+  await toEnd();
+  await expect(prints).toHaveText(['{again,{add,5}}', '{done,{add,5}}', '{total,10}', '{again,{once,r1,5}}', '{done,{once,r1,5}}', '{total,15}']);
+  const row = region('五种做法的对照').locator('tbody tr').filter({ has: page.getByRole('cell', { name: '几次等到时间用完', exact: true }) }).locator('td');
+  await expect(row).toHaveText(['几次等到时间用完', '2', '2', '2', '2', '2']);
+});
+
+test('links, exit signals and supervisors: the tree, a restart, and giving up', async ({ page }) => {
+  await page.goto('/?lab=actors');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const angle = page.getByLabel('选择一个观察角度');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const actor = (name: string) => region('所有的 Actor').getByRole('listitem', { name, exact: true });
+  const events = region('这一段里发生的事').getByRole('listitem');
+  const prints = region('谁在什么时候执行').locator('.ac-prints li code');
+  const tree = region('谁启动了谁，谁和谁连着');
+  const toEnd = async () => slider.fill((await slider.getAttribute('max')) ?? '');
+
+  await angle.selectOption('ac-link');
+  await slider.fill('10');
+  await expect(events.filter({ hasText: '退出信号给 reader1' })).toContainText('轮到它的时候，它就跟着停下');
+  await expect(actor('divider1')).toContainText('badarith');
+  await slider.fill('12');
+  await expect(events.first()).toContainText('收到 divider1 的退出信号');
+  await expect(events.filter({ hasText: '退出信号给 main' })).toContainText('在它那里变成一封信');
+  await expect(tree).toContainText('reader1停下了：badarith');
+  await toEnd();
+  await expect(prints).toHaveText(['{3,20}', '{line,badarith}', 'still_here']);
+
+  await angle.selectOption('ac-super');
+  await slider.fill('17');
+  await expect(events.filter({ hasText: '启动 seller3' })).toContainText('和它连在一起');
+  await expect(events.filter({ hasText: '起名叫' })).toHaveText('给 seller3 起名叫 front');
+  await expect(actor('seller3')).toContainText('名字：front');
+  await expect(actor('seller1')).toContainText('以前的名字：front');
+  await expect(tree).toContainText('seller3 · front在排队');
+  await toEnd();
+  await expect(prints).toHaveText(['{ann,3,16}', '{again,front}', '{bob,gold,no_answer}', '{cid,3,16}', '{dan,3,sold}']);
+
+  // Two levels that restart once each; without any restart the first error goes straight up.
+  await angle.selectOption('ac-tree');
+  await toEnd();
+  await expect(prints).toHaveCount(11);
+  await expect(prints.last()).toHaveText('undefined');
+  const total = region('五种做法的对照').locator('tbody tr').filter({ has: page.getByRole('cell', { name: '一共启动过几个 Actor', exact: true }) }).locator('td');
+  await expect(total).toHaveText(['一共启动过几个 Actor', '11', '11', '11', '11', '11']);
+  const editor = page.getByLabel('Erlang 代码', { exact: true });
+  await editor.fill((await editor.inputValue()).replace('watch(Name, start(Specs), Up, 1)', 'watch(Name, start(Specs), Up, 0)'));
+  await page.getByRole('button', { name: '编译并执行' }).click();
+  await toEnd();
+  await expect(prints).toHaveText(['{start,top}', '{start,shop}', '{gives_up,shop}', '{gives_up,top}', '{top,shutdown}', 'undefined']);
+});
+
 test('lab 70 fits a phone, sits after lab 69 on the route and says where its material comes from', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?lab=actors');
   const slider = page.getByRole('slider', { name: '当前步骤' });
-  for (const id of ['ac-tickets', 'ac-seats', 'ac-crash', 'ac-nodes', 'ac-down']) {
+  for (const id of ['ac-tickets', 'ac-seats', 'ac-crash', 'ac-nodes', 'ac-down', 'ac-super', 'ac-tree']) {
     await page.getByLabel('选择一个观察角度').selectOption(id);
     const last = Number(await slider.getAttribute('max'));
     for (let step = 0; step <= last; step++) {
@@ -147,6 +226,8 @@ test('lab 70 fits a phone, sits after lab 69 on the route and says where its mat
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();
   const source = page.locator('.reading-source');
   await expect(source).toContainText('2026-12-24 单页读取原书第 35 讲');
-  await expect(source).toContainText('下面两页文档这次没有打开');
+  await expect(source).toContainText('下面几页文档都没有打开');
+  await expect(source.getByRole('link', { name: /Supervisor Behaviour/ })).toHaveAttribute('href', 'https://www.erlang.org/doc/system/sup_princ.html');
+  await expect(source.getByRole('link', { name: /links, monitors and signals/ })).toHaveAttribute('href', 'https://www.erlang.org/doc/system/ref_man_processes.html');
   await expect(source.getByRole('link', { name: /Efficiency Guide/ })).toHaveAttribute('href', 'https://www.erlang.org/doc/system/eff_guide_processes.html');
 });
