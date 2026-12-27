@@ -76,14 +76,15 @@ function narrowed(operator: string, a: Interval, b: Interval): Interval | undefi
 }
 const FLIPPED: Record<string, string> = { '<': '>', '<=': '>=', '>': '<', '>=': '<=', '==': '==', '!=': '!=' };
 
-export function analyzeIntervals(code: Instruction[]): IntervalAnalysis {
+/** `entry` gives ranges that already hold where the code starts, such as those of the parameters. */
+export function analyzeIntervals(code: Instruction[], entry: Ranges = new Map()): IntervalAnalysis {
   const graph = buildCFG(code);
   const input = new Map<string, Ranges>();
   if (!code.length) return { graph, input, converged: true, passes: 0 };
   const thresholds = [...new Set(code.flatMap((instruction) => {
     const operands = instruction.op === 'binary' ? [instruction.left, instruction.right] : instruction.op === 'move' ? [instruction.value] : [];
     return operands.flatMap((operand) => (operand.kind === 'constant' && typeof operand.value === 'number' ? [operand.value - 1, operand.value, operand.value + 1] : []));
-  })), 0, LIMIT, -LIMIT].filter((value) => Math.abs(value) <= LIMIT).sort((a, b) => a - b);
+  })), ...[...entry.values()].flat(), 0, LIMIT, -LIMIT].filter((value) => Math.abs(value) <= LIMIT).sort((a, b) => a - b);
   const order = new Map(graph.blocks.map((block, index) => [block.id, index]));
   const headers = new Set(graph.edges.filter((edge) => order.get(edge.to)! <= order.get(edge.from)!).map((edge) => edge.to));
 
@@ -125,7 +126,7 @@ export function analyzeIntervals(code: Instruction[]): IntervalAnalysis {
     return result;
   };
   const arriving = (id: string, out: Map<string, Ranges | undefined>): Ranges | undefined => {
-    let merged: Ranges | undefined = id === graph.blocks[0].id ? new Map() : undefined;
+    let merged: Ranges | undefined = id === graph.blocks[0].id ? new Map(entry) : undefined;
     for (const edge of graph.edges) {
       const ranges = edge.to === id ? out.get(edge.id) : undefined;
       if (!ranges) continue;

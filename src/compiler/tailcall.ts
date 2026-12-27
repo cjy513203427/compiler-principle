@@ -1,4 +1,5 @@
 import { T } from '../i18n';
+import { accumulatorShape, identityOf, planAccumulator, programRanges, type AccumulatorPlan, type AccumulatorShape, type ShapeIssue } from './accumulate';
 import { compileFunctions, MAIN_FUNCTION, type CallProgram } from './functions';
 import { executeFunctions, MAX_CALL_DEPTH } from './functions-vm';
 import { lowerProgram, pInstructionText, runProgram, type PExecution, type PFunction, type PInstruction, type PProgram } from './interproc';
@@ -13,14 +14,16 @@ import {
 /** System V AMD64 passes the first six integer arguments in these registers. */
 export const ARGUMENT_REGISTERS: Reg64[] = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9'];
 export const START_LABEL = 'Lstart';
+/** Neither a variable of the program nor a temporary of lab 23 is called this. */
+export const ACCUMULATOR = 'acc';
 const MAX_MACHINE = 8000;
 const MAX_FRAMES = 240;
 const COMPARE = new Set(['<', '<=', '>', '>=', '==', '!=']);
 
 export const displayName = (name: string) => (name === MAIN_FUNCTION ? 'main' : name);
 
-/** A call site: `self` is tail recursion, `sibling` a tail call to another function. */
-export type SiteKind = 'self' | 'sibling' | 'none';
+/** A call site: `self` is tail recursion, `sibling` a tail call to another function, `accumulate` a call of itself with only + or only * left to do. */
+export type SiteKind = 'self' | 'sibling' | 'accumulate' | 'none';
 export interface CallSiteInfo {
   fn: string;
   index: number;
@@ -36,7 +39,11 @@ export interface Rewrite {
   /** The parameter copies of each rewritten site, in the order they run. */
   moves: string[][];
   temporaries: string[];
+  /** The calls that needed an accumulator, and the instructions that fill it. */
+  accumulator?: { sites: number; updates: string[]; returns: string[] };
 }
+/** What happens if the compiler changes the order without a proof. */
+export interface ForcedRun { fn: string; output: Value[]; error?: string; limited: boolean; same: boolean }
 export interface FunctionLayout {
   fn: string;
   label: string;
@@ -81,6 +88,7 @@ export interface TailRun {
 export type TailFrame =
   | { kind: 'initial'; message: string }
   | { kind: 'site'; site: number; message: string }
+  | { kind: 'prove'; plan: number; message: string }
   | { kind: 'rewrite'; fn?: string; message: string }
   | { kind: 'layout'; fn: string; message: string }
   | { kind: 'execute'; message: string }
@@ -92,6 +100,9 @@ export interface TailCallAnalysis {
   /** Indexes of instructions the rewrite added, per function. */
   marks: Record<string, number[]>;
   sites: CallSiteInfo[];
+  /** Functions whose recursion could become a loop with an accumulator, and whether that is safe. */
+  plans: AccumulatorPlan[];
+  forced: ForcedRun[];
   rewrites: Rewrite[];
   layouts: FunctionLayout[];
   machine?: { baseline: MachineVersion; optimized: MachineVersion };
@@ -118,6 +129,17 @@ function tailEnd(code: PInstruction[], index: number): { end?: number; next?: PI
   return {};
 }
 
+const operandName = (operand: Operand) => (operand.kind === 'ref' ? operand.name : String(operand.value));
+const termsOf = (shape: AccumulatorShape) => shape.links.map((link) => operandName(link.term)).join(T('、'));
+function shapeIssueText({ why, index }: ShapeIssue, fn: PFunction): string | undefined {
+  if (why === 'other') return undefined;
+  const item = textOf(fn.code[index]);
+  if (why === 'operator') return T('调用返回后还要执行 {#0}，不是尾调用。只有加法和乘法怎样结合、怎样换顺序都不变，这种运算不能提前做，所以也不能加累积参数。', item);
+  if (why === 'mixed') return T('调用返回后既有加法又有乘法（{#0}），不是尾调用。一个累积参数只能攒一种运算，本页不改。', item);
+  if (why === 'twice') return T('{#0} 不止一次用到调用的结果，不是尾调用，也不能先攒起来。', item);
+  return T('{#0} 改写了一个已经当实参传出去的变量，本页不把它提到调用前面，所以不改。', item);
+}
+
 export function findCallSites(program: PProgram): CallSiteInfo[] {
   const sites: CallSiteInfo[] = [];
   for (const fn of program.values())
@@ -135,6 +157,18 @@ export function findCallSites(program: PProgram): CallSiteInfo[] {
           : { ...site, kind: 'sibling', end, reason: T('{#0} 做的最后一件事是调用 {#1}，返回值原样交回：这是尾调用。{#0} 的栈帧之后再也用不到，可以先拆掉，再直接跳到 {#1}。', fn.name, instruction.name) });
         return;
       }
+      if (instruction.name === fn.name) {
+        const shape = accumulatorShape(fn.code, index);
+        if ('end' in shape) {
+          const left = shape.links.map((link) => textOf(fn.code[link.index])).join('; ');
+          sites.push({ ...site, kind: 'accumulate', end: shape.end, reason: shape.operator === '*'
+            ? T('调用返回后还要执行 {#0}，不是尾调用。不过剩下的只有乘法：如果先把 {#1} 乘进一个累积参数，调用就成了 {#2} 做的最后一件事。能不能这样改，要看后面的证明。', left, termsOf(shape), fn.name)
+            : T('调用返回后还要执行 {#0}，不是尾调用。不过剩下的只有加法：如果先把 {#1} 加进一个累积参数，调用就成了 {#2} 做的最后一件事。能不能这样改，要看后面的证明。', left, termsOf(shape), fn.name) });
+          return;
+        }
+        const issue = shapeIssueText(shape, fn);
+        if (issue) { sites.push({ ...site, kind: 'none', reason: issue }); return; }
+      }
       const reason = !next
         ? T('调用返回后 {#0} 还没有结束，不是尾调用。', fn.name)
         : next.op === 'label'
@@ -147,19 +181,53 @@ export function findCallSites(program: PProgram): CallSiteInfo[] {
   return sites;
 }
 
-/** Tail recursion becomes a parallel copy of the arguments into the parameters and a jump back to the start. */
-function eliminate(fn: PFunction, sites: CallSiteInfo[]) {
-  const starts = new Map(sites.map((site) => [site.index, site]));
+/**
+ * Tail recursion becomes a parallel copy of the arguments into the parameters and a jump back to the start.
+ * With an accumulator, what the call leaves to do is done first, and every other return adds the accumulator.
+ */
+function eliminate(fn: PFunction, tails: CallSiteInfo[], plan?: AccumulatorPlan) {
+  const ends = new Map(tails.map((site) => [site.index, site.end!]));
+  const shapes = new Map(plan?.sites.map((site) => [site.index, site.shape]));
   let temp = 0;
   const fresh = () => `tc${temp++}`;
-  const code: PInstruction[] = [{ op: 'label', name: START_LABEL, nodeId: 0 }];
-  const marks = [0];
+  const code: PInstruction[] = [];
+  const marks: number[] = [];
+  const add = (instruction: PInstruction) => {
+    marks.push(code.length);
+    code.push(instruction);
+    return textOf(instruction);
+  };
+  const acc: Operand = { kind: 'ref', name: ACCUMULATOR };
+  if (plan) add({ op: 'move', dest: ACCUMULATOR, value: constant(identityOf(plan.operator)), nodeId: 0 });
+  add({ op: 'label', name: START_LABEL, nodeId: 0 });
   const moves: string[][] = [];
   const temporaries: string[] = [];
+  const updates: string[] = [];
+  const returns: string[] = [];
   for (let index = 0; index < fn.code.length; index++) {
-    const site = starts.get(index);
-    if (!site) { code.push(fn.code[index]); continue; }
-    const call = fn.code[index] as Call;
+    const item = fn.code[index];
+    const shape = shapes.get(index);
+    const end = ends.get(index) ?? shape?.end;
+    if (end === undefined) {
+      if (item.op !== 'return' || !plan) { code.push(item); continue; }
+      const { nodeId } = item;
+      if (item.value.kind === 'constant' && item.value.value === identityOf(plan.operator)) returns.push(add({ op: 'return', value: acc, nodeId }));
+      else {
+        const dest = `ta${temp++}`;
+        returns.push(`${add({ op: 'binary', dest, operator: plan.operator, left: acc, right: item.value, nodeId })}; ${add({ op: 'return', value: { kind: 'ref', name: dest }, nodeId })}`);
+      }
+      continue;
+    }
+    const call = item as Call;
+    if (shape) {
+      const gone = new Set(shape.copies);
+      const links = new Map(shape.links.map((link) => [link.index, link.term]));
+      for (let at = index + 1; at < end; at++) {
+        const term = links.get(at);
+        if (term) updates.push(add({ op: 'binary', dest: ACCUMULATOR, operator: plan!.operator, left: acc, right: term, nodeId: fn.code[at].nodeId }));
+        else if (!gone.has(at)) code.push(fn.code[at]);
+      }
+    }
     const copies: ParallelCopy[] = [];
     const constants: { dest: string; value: Value }[] = [];
     call.args.forEach((arg, position) => {
@@ -168,20 +236,14 @@ function eliminate(fn: PFunction, sites: CallSiteInfo[]) {
     });
     const schedule = scheduleParallelCopies(copies, fresh);
     temporaries.push(...schedule.temporaries);
-    const texts: string[] = [];
     // A constant never reads a parameter, so writing constants last cannot clobber a pending read.
-    for (const move of [...schedule.moves.map((item) => ({ dest: item.dest, value: { kind: 'ref', name: item.source } as Operand })),
-      ...constants.map((item) => ({ dest: item.dest, value: constant(item.value) }))]) {
-      marks.push(code.length);
-      code.push({ op: 'move', dest: move.dest, value: move.value, nodeId: call.nodeId });
-      texts.push(pInstructionText(code.at(-1)!));
-    }
-    marks.push(code.length);
-    code.push({ op: 'jump', target: START_LABEL, nodeId: call.nodeId });
-    moves.push(texts);
-    index = site.end!;
+    moves.push([...schedule.moves.map((move) => ({ dest: move.dest, value: { kind: 'ref', name: move.source } as Operand })),
+      ...constants.map((move) => ({ dest: move.dest, value: constant(move.value) }))]
+      .map((move) => add({ op: 'move', dest: move.dest, value: move.value, nodeId: call.nodeId })));
+    add({ op: 'jump', target: START_LABEL, nodeId: call.nodeId });
+    index = end;
   }
-  return { fn: { ...fn, code }, marks, moves, temporaries };
+  return { fn: { ...fn, code }, marks, moves, temporaries, updates, returns };
 }
 
 function typesOf(fn: PFunction, program: CallProgram): Map<string, DataType> {
@@ -376,6 +438,35 @@ function emitProgram(program: PProgram, source: CallProgram, labels: Map<string,
   return { code, ranges };
 }
 
+/** Why the order may change, or the first reason why it may not. */
+function planMessage(plan: AccumulatorPlan, program: PProgram): string {
+  const { fn, operator, checks, disturbance } = plan;
+  const start = T('{#0} 要改成循环，得换一个次序来算：原来从最里层往外算，加了累积参数以后从最外层往里算。数学上结果一样，可这里的整数超出范围就报错，中间结果不同，报不报错也可能不同。', fn);
+  if (plan.conflict) return start + T('{#0} 里有的调用剩下加法，有的剩下乘法，一个累积参数只能攒一种，不改。', fn);
+  if (disturbance) {
+    const item = textOf(program.get(disturbance.fn)!.code[disturbance.index]);
+    return start + (disturbance.why === 'print'
+      ? T('{#0} 里有打印（{#1}）：换了次序，溢出可能在另一次打印之前就报出来，输出会变，所以不改。', displayName(disturbance.fn), item)
+      : T('{#0} 里的除法（{#1}）可能除以 0：换了次序，先报的可能是溢出，错误会变，所以不改。', displayName(disturbance.fn), item));
+  }
+  const bad = checks.find((check) => !check.ok);
+  const least = identityOf(operator);
+  if (bad) {
+    const name = operandName(bad.operand);
+    return start + (operator === '*'
+      ? T('改之前要证明每个乘数都至少是 1，这样每个中间结果都不超过最后的积。{#0} 的范围是 {#1}，证明不了至少是 {#2}，所以不改。', name, rangeText(bad.range), least)
+      : T('改之前要证明每个加数都不是负数，这样每个中间结果都不超过最后的和。{#0} 的范围是 {#1}，证明不了至少是 {#2}，所以不改。', name, rangeText(bad.range), least));
+  }
+  return start + (operator === '*'
+    ? T('把整个程序里各变量的范围算出来，每个乘数都至少是 1：两种次序的中间结果都不超过最后的积，要溢出就都溢出，要不溢出就都不溢出。可以改。')
+    : T('把整个程序里各变量的范围算出来，每个加数都不是负数：两种次序的中间结果都不超过最后的和，要溢出就都溢出，要不溢出就都不溢出。可以改。'));
+}
+/** The two ends of an int are written as words; nobody reads them as numbers. */
+export function rangeText([low, high]: [number, number]): string {
+  if (low === high) return String(low);
+  return T('{#0} 到 {#1}', low === -Number.MAX_SAFE_INTEGER ? T('最小整数') : low, high === Number.MAX_SAFE_INTEGER ? T('最大整数') : high);
+}
+
 function machineRun(emitted: Emitted, labels: Map<string, string>): MachineVersion {
   const execution = runX64(emitted.code, { record: false, budget: MAX_X64_BUDGET, depthLimit: MAX_CALL_DEPTH, entries: [...labels.values()] });
   return { ...emitted, execution };
@@ -395,18 +486,37 @@ export function analyzeTailCallProgram(program: CallProgram): TailCallAnalysis {
   push({ kind: 'initial', message: T('从实验 16 的函数程序出发，按实验 23 的办法降成三地址 IR：{#0} 个函数，{#1} 处调用。先逐个判断调用是不是函数做的最后一件事，再把尾递归改成循环，最后生成两版 x86-64 机器代码。', lowered.size - 1, sites.length) });
   sites.forEach((site, index) => push({ kind: 'site', site: index, message: site.reason }));
 
+  // A recursion with only + or only * left to do needs an accumulator, and a proof that the order may change.
+  const tailReturns = (name: string) => new Set(sites.flatMap((site) => (site.fn === name && site.kind === 'self' ? [site.end!] : [])));
+  const candidates = [...lowered.keys()].filter((name) => sites.some((site) => site.fn === name && site.kind === 'accumulate'));
+  const ranges = candidates.length ? programRanges(lowered, program) : undefined;
+  const plans = candidates.map((name) => planAccumulator(lowered, ranges!, name, tailReturns(name))!);
+  plans.forEach((plan, index) => push({ kind: 'prove', plan: index, message: planMessage(plan, lowered) }));
+
   // Tail recursion becomes a loop in the IR itself.
   const rewritten: PProgram = new Map();
   const marks: Record<string, number[]> = {};
   const rewrites: Rewrite[] = [];
   for (const [name, fn] of lowered) {
     const own = sites.filter((site) => site.fn === name && site.kind === 'self');
-    if (!own.length) { rewritten.set(name, fn); continue; }
-    const result = eliminate(fn, own);
+    const plan = plans.find((item) => item.fn === name && item.accepted);
+    if (!own.length && !plan) { rewritten.set(name, fn); continue; }
+    const result = eliminate(fn, own, plan);
     rewritten.set(name, result.fn);
     marks[name] = result.marks;
-    rewrites.push({ fn: name, sites: own.length, moves: result.moves, temporaries: result.temporaries });
+    rewrites.push({
+      fn: name, sites: own.length + (plan?.sites.length ?? 0), moves: result.moves, temporaries: result.temporaries,
+      ...(plan ? { accumulator: { sites: plan.sites.length, updates: result.updates, returns: result.returns } } : {}),
+    });
     const copies = result.moves.map((moves) => moves.join('; ') || T('（实参就是形参本身，不用复制）')).join(T('；另一处：'));
+    if (plan) {
+      push({
+        kind: 'rewrite', fn: name,
+        message: T('{#0} 加一个累积参数 {#1}：进函数时先写 {#2}，再放标签 {#3}。{#4} 处调用自己的地方改成先算 {#5}，再把实参赋给形参（{#6}），然后 goto {#3}。别的 return 都要把 {#1} 算进去：{#7}。', name, ACCUMULATOR, `${ACCUMULATOR} = ${identityOf(plan.operator)}`, START_LABEL, plan.sites.length, result.updates.join('; '), copies, result.returns.join('; ')) +
+          (own.length ? T('另有 {#0} 处本来就是尾递归，{#1} 不变，直接跳回去。', own.length, ACCUMULATOR) : ''),
+      });
+      continue;
+    }
     push({
       kind: 'rewrite', fn: name,
       message: result.temporaries.length
@@ -414,7 +524,7 @@ export function analyzeTailCallProgram(program: CallProgram): TailCallAnalysis {
         : T('{#0} 有 {#1} 处尾递归。在开头加标签 {#2}；每处调用改成先把实参赋给形参，再 goto {#2}：{#3}。形参就地更新，不再建新的栈帧。', name, own.length, START_LABEL, copies),
     });
   }
-  if (!rewrites.length) push({ kind: 'rewrite', message: T('没有尾递归，IR 保持不变。') });
+  if (!rewrites.length) push({ kind: 'rewrite', message: T('没有能改成循环的调用，IR 保持不变。') });
 
   // Machine code: every call keeps a frame, versus leaf functions without frames and tail calls as jumps.
   const order = [MAIN_FUNCTION, ...[...lowered.keys()].filter((name) => name !== MAIN_FUNCTION)];
@@ -445,7 +555,7 @@ export function analyzeTailCallProgram(program: CallProgram): TailCallAnalysis {
     const shown = displayName(name);
     const does = [...calls.map((callee) => T('调用 {#0}', displayName(callee))), ...(prints ? [T('打印')] : [])].join(T('、'));
     const message = redZone
-      ? (becameLeaf ? T('{#0} 的尾递归改成循环以后，它不再调用任何函数，也不打印，成了叶子函数。', shown) : T('{#0} 不调用任何函数，也不打印，是叶子函数。', shown)) +
+      ? (becameLeaf ? (plans.some((plan) => plan.fn === name && plan.accepted) ? T('{#0} 加上累积参数、改成循环以后，它不再调用任何函数，也不打印，成了叶子函数。', shown) : T('{#0} 的尾递归改成循环以后，它不再调用任何函数，也不打印，成了叶子函数。', shown)) : T('{#0} 不调用任何函数，也不打印，是叶子函数。', shown)) +
         T('它的 {#0} 个变量共 {#1} 字节，放得进 rsp 下方 {#2} 字节的 red zone：不用 push rbp，也不用移动 rsp，序曲和尾声都省掉，每次调用少执行 {#3} 条指令。', slots, slots * 8, RED_ZONE, framed(frameSize))
       : leaf
         ? T('{#0} 是叶子函数，可它的 {#1} 个变量要 {#2} 字节，超过 red zone 的 {#3} 字节，仍然建栈帧。', shown, slots, slots * 8, RED_ZONE)
@@ -482,6 +592,13 @@ export function analyzeTailCallProgram(program: CallProgram): TailCallAnalysis {
     machine ? fromMachine('x64', machine.baseline) : skipped('x64'),
     machine ? fromMachine('x64opt', machine.optimized) : skipped('x64opt'),
   ];
+  // Refused rewrites are carried out anyway, one function at a time, to show what the proof protects from.
+  const forced: ForcedRun[] = plans.filter((plan) => !plan.accepted && !plan.conflict).map((plan) => {
+    const fn = lowered.get(plan.fn)!;
+    const own = sites.filter((site) => site.fn === plan.fn && site.kind === 'self');
+    const execution = runProgram(new Map(rewritten).set(plan.fn, eliminate(fn, own, plan).fn));
+    return { fn: plan.fn, output: execution.output, error: execution.error?.message, limited: execution.limited, same: compareExecutions(base, execution) !== 'different' };
+  });
   const ran = runs.filter((run) => run.outcome !== 'skipped');
   push({
     kind: 'execute',
@@ -496,7 +613,7 @@ export function analyzeTailCallProgram(program: CallProgram): TailCallAnalysis {
         ? T('有版本达到步数或调用深度上限，只能对照已经产生的输出，不判定行为一致。')
         : T('每个版本的输出和错误都与实验 16 的函数字节码 VM 一致。'),
   });
-  return { program, lowered, rewritten, marks, sites, rewrites, layouts, machine, machineIssue, runs, frames, traceTruncated };
+  return { program, lowered, rewritten, marks, sites, plans, forced, rewrites, layouts, machine, machineIssue, runs, frames, traceTruncated };
 }
 
 export function analyzeTailCalls(source: string) {

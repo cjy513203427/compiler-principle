@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { identityOf, type AccumulatorPlan } from '../compiler/accumulate';
 import { MAIN_FUNCTION } from '../compiler/functions';
 import type { PInstruction } from '../compiler/interproc';
 import type { MInst } from '../compiler/codegen/x64';
 import {
-  countSites, displayName, irText, machineText, type RunId, type SiteKind, type TailCallAnalysis, type TailFrame, type TailRun,
+  countSites, displayName, irText, machineText, rangeText, type RunId, type SiteKind, type TailCallAnalysis, type TailFrame, type TailRun,
 } from '../compiler/tailcall';
 import { T } from '../i18n';
 import '../styles-loopopt.css';
@@ -12,9 +13,9 @@ import '../styles-tailcall.css';
 const runName = (id: RunId) => ({
   vm: T('实验 16 的 VM'), ir: T('实验 23 的 IR'), tre: T('尾递归消除后的 IR'), x64: T('机器代码 · 每次建栈帧'), x64opt: T('机器代码 · 优化后'),
 }[id]);
-const kindName = (kind: SiteKind) => (kind === 'self' ? T('尾递归') : kind === 'sibling' ? T('尾调用') : T('不是尾调用'));
+const kindName = (kind: SiteKind) => (kind === 'self' ? T('尾递归') : kind === 'sibling' ? T('尾调用') : kind === 'accumulate' ? T('只剩加或乘') : T('不是尾调用'));
 const stageTitle = (frame: TailFrame) => ({
-  initial: T('降成三地址 IR'), site: T('判断尾调用'), rewrite: T('尾递归改成循环'), layout: T('栈帧布局'), execute: T('执行与核对'), complete: T('执行与核对'),
+  initial: T('降成三地址 IR'), site: T('判断尾调用'), prove: T('能不能换次序'), rewrite: T('尾递归改成循环'), layout: T('栈帧布局'), execute: T('执行与核对'), complete: T('执行与核对'),
 }[frame.kind]);
 const runStatus = (run: TailRun) =>
   run.outcome === 'skipped' ? T('跳过') : run.fault || run.error?.message || (run.limited ? T('达到上限') : T('正常结束'));
@@ -79,12 +80,34 @@ function MachineRows({ code, range, fold, label }: { code: MInst[]; range: [numb
   );
 }
 
+function ProofTable({ analysis, plan }: { analysis: TailCallAnalysis; plan: AccumulatorPlan }) {
+  const { code } = analysis.lowered.get(plan.fn)!;
+  return (
+    <div className="table-scroll" tabIndex={0} aria-label={T('要证明的范围，可横向滚动')}>
+      <table className="loopopt-table">
+        <thead><tr><th>{T('要核对的值')}</th><th>{T('用在哪里')}</th><th>{T('算出的范围')}</th><th>{T('要求')}</th><th>{T('结论')}</th></tr></thead>
+        <tbody>
+          {plan.checks.map((check, index) => (
+            <tr key={index}>
+              <td><code>{check.operand.kind === 'ref' ? check.operand.name : String(check.operand.value)}</code></td>
+              <td><code>{irText(code[check.index])}</code></td>
+              <td>{rangeText(check.range)}</td>
+              <td><code>{`≥ ${identityOf(plan.operator)}`}</code></td>
+              <td className={check.ok ? 'loopopt-yes' : 'loopopt-no'}>{check.ok ? T('成立') : T('证明不了')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 type Pair = 'ir' | 'machine';
 
 export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; step: number }) {
   const frame = analysis.frames[step];
   const site = frame.kind === 'site' ? analysis.sites[frame.site] : undefined;
-  const focus = site?.fn ?? ('fn' in frame ? frame.fn : undefined);
+  const focus = site?.fn ?? (frame.kind === 'prove' ? analysis.plans[frame.plan].fn : 'fn' in frame ? frame.fn : undefined);
   const late = frame.kind === 'layout' || frame.kind === 'execute' || frame.kind === 'complete';
   const [selected, setSelected] = useState(focus ?? MAIN_FUNCTION);
   const defaultPair: Pair = late && analysis.machine ? 'machine' : 'ir';
@@ -104,8 +127,8 @@ export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; s
       <div className="loopopt-status" role="status">
         <strong>{stageTitle(frame)}</strong>
         <span>
-          {T('尾递归 {#0} 处改成循环 · 尾调用 {#1} 处直接跳转 · 叶子函数 {#2} 个不建栈帧',
-            countSites(analysis, 'self'), countSites(analysis, 'sibling'), analysis.layouts.filter((layout) => layout.redZone).length)}
+          {T('尾递归 {#0} 处改成循环 · 加累积参数的函数 {#1} 个 · 尾调用 {#2} 处直接跳转 · 叶子函数 {#3} 个不建栈帧',
+            countSites(analysis, 'self'), analysis.plans.filter((plan) => plan.accepted).length, countSites(analysis, 'sibling'), analysis.layouts.filter((layout) => layout.redZone).length)}
         </span>
       </div>
       {analysis.machineIssue && <p className="diagnostic" role="alert">{analysis.machineIssue}</p>}
@@ -132,6 +155,7 @@ export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; s
             </table>
           </div>
         )}
+        {frame.kind === 'prove' && <ProofTable analysis={analysis} plan={analysis.plans[frame.plan]} />}
         {(frame.kind === 'layout' || final) && (
           <div className="table-scroll" tabIndex={0} aria-label={T('每个函数的栈帧布局，可横向滚动')}>
             <table className="loopopt-table">
@@ -183,7 +207,7 @@ export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; s
               <h4>{T('{#0} · 尾递归消除以后', shown)}</h4>
               {analysis.marks[fn]
                 ? <IrRows code={analysis.rewritten.get(fn)!.code} marks={analysis.marks[fn]} label={T('{#0} 改写后的三地址 IR', shown)} mark={T('新加或改写')} />
-                : <p className="figure-caption">{T('{#0} 没有尾递归，IR 不变。', shown)}</p>}
+                : <p className="figure-caption">{T('{#0} 里没有能改成循环的调用，IR 不变。', shown)}</p>}
             </div>
           </div>
         ) : (
@@ -204,7 +228,7 @@ export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; s
         )}
         <p className="figure-caption">
           {pair === 'ir' || !analysis.machine
-            ? T('第一段代码标出本步判断的调用和它交回结果的那几行；第二段标出尾递归消除新加或改写的行。')
+            ? T('第一段代码标出本步判断的调用和它交回结果的那几行；第二段标出改成循环时新加或改写的行。')
             : T('蓝色是建栈帧和拆栈帧的指令，标“尾调用”的是拆掉栈帧以后直接跳到被调函数的 jmp。灰色小字是这条指令的说明。每个变量占一个 8 字节栈槽，指令按固定模板逐条翻译，所以代码很长。')}
         </p>
       </section>
@@ -245,6 +269,13 @@ export function TailCallView({ analysis, step }: { analysis: TailCallAnalysis; s
           {versions[0] && versions[1] && versions[0].outcome !== 'skipped' && (
             <p>{T('机器代码的栈帧指令 {#0} → {#1} 条，栈用量 {#2} → {#3} 字节。', versions[0].frameOps ?? 0, versions[1].frameOps ?? 0, versions[0].stackBytes ?? 0, versions[1].stackBytes ?? 0)}</p>
           )}
+          {analysis.forced.map((run) => (
+            <p key={run.fn}>
+              {T('{#0} 没有证明就不改。如果硬给它加上累积参数，IR 的输出是：{#1}（{#2}）。', displayName(run.fn), run.output.slice(-30).map(String).join(', ') || T('无'), run.error ? T('出错停下') : run.limited ? T('达到上限') : T('正常结束'))}
+              {run.error && T('报的错误：{#0}', run.error)}
+              {run.same ? T('这个程序碰巧没有差别，换一组数就不一定了。') : T('和原来的程序不一样。')}
+            </p>
+          ))}
           <p className="figure-caption">{T('调用次数只算程序自己的函数，不算打印；最深层数含顶层程序，上限 32 层。栈用量是机器代码运行时栈顶往下用到的字节数，含 red zone 里的变量。VM、IR 和机器代码的计步单位不同，执行步数只能在同一类里比较；本次一致不等于一般性的等价证明。')}</p>
         </section>
       )}

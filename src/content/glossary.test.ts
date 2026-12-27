@@ -485,6 +485,7 @@ describe('glossary', () => {
     'generics 重载': 'the note names a consequence of erasure in Java; lab 66 explains the word',
     'variance 最具体的方法': 'the note tells how Julia uses subtyping, as the book does; lab 66 is about it',
     'tailcall 累加器': 'the parameter that carries the partial result of a recursion; lab 65 uses the word for a register',
+    'tailcall 区间分析': 'one sentence says what it computes and names lab 56, which explains it',
     'macro 元类': 'a note names it as Python’s way to do this at run time',
     'macro 注解处理': 'a pointer to lab 79 stands next to it',
     'vectorize 通道': 'a lane of a vector register, explained in place; unrelated to channels in Go',

@@ -52,6 +52,25 @@ test('tail calls: judge each call, rewrite tail recursion, drop leaf frames and 
   await page.getByLabel('查看的函数').selectOption({ label: 'even' });
   await expect(page.getByLabel('even 的 x86-64 机器代码：机器代码 · 优化后')).toContainText('jmp odd');
 
+  // Lecture 39: the compiler adds the accumulating parameter, and refuses where another order would overflow.
+  await page.getByLabel('选择一个观察角度').selectOption('tail-book');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  await slider.focus();
+  await page.keyboard.press('Home');
+  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
+  await expect(status).toHaveText('能不能换次序');
+  await expect(page.getByLabel('要证明的范围，可横向滚动').locator('tbody tr').first()).toContainText('2 到 5');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('fact 改写后的三地址 IR')).toContainText('acc = acc * x#0');
+  await page.getByRole('button', { name: '看最终结果' }).click();
+  await expect(cell(2, 3)).toHaveText('1');
+  await expect(cell(4, 1)).toHaveText('120');
+  await page.getByLabel('选择一个观察角度').selectOption('tail-order');
+  await page.getByRole('button', { name: '看最终结果' }).click();
+  await expect(cell(4, 1)).toHaveText('9007199254740991');
+  await expect(check).toContainText('如果硬给它加上累积参数');
+  await expect(check).toContainText('和原来的程序不一样');
+
   // An edited program goes through the same analysis: seven parameters do not fit in registers.
   const editor = page.getByLabel('函数程序代码');
   await editor.fill('int wide(int a, int b, int c, int d, int e, int f, int g) {\n  return a + g;\n}\nprint(wide(1, 2, 3, 4, 5, 6, 7));');

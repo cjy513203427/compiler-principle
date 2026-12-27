@@ -134,12 +134,17 @@ describe('teaching claims hold for the presets', () => {
     ]);
   });
 
-  it('fact is not a tail call because of the multiplication; fact2 is', () => {
+  it('fact is not a tail call because of the multiplication, but an accumulator makes it a loop; fact2 is one', () => {
     const analysis = verify(preset('tail-fact'));
     const kinds = Object.fromEntries(analysis.sites.filter((site) => site.fn !== '@main').map((site) => [site.fn, site.kind]));
-    expect(kinds).toEqual({ fact: 'none', fact2: 'self' });
+    expect(kinds).toEqual({ fact: 'accumulate', fact2: 'self' });
     expect(analysis.sites.find((site) => site.fn === 'fact')!.reason).toContain('n#0 * t2');
-    expect(analysis.runs.map((row) => row.calls)).toEqual([12, 12, 7, 12, 7]);
+    expect(analysis.runs.map((row) => row.calls)).toEqual([12, 12, 2, 12, 2]);
+    expect(analysis.plans.map((plan) => [plan.fn, plan.accepted])).toEqual([['fact', true]]);
+    // Written by hand or by the compiler, both functions end up as the same loop.
+    expect(analysis.rewritten.get('fact')!.code.map(irText)).toEqual([
+      'acc = 1', 'Lstart:', 't0 = n#0 <= 1', 'ifFalse t0 goto L6', 'return acc', 'L6:', 't1 = n#0 - 1', 'acc = acc * n#0', 'n#0 = t1', 'goto Lstart',
+    ]);
   });
 
   it('swapping arguments needs a temporary, as in the parallel copy of lab 15', () => {
@@ -187,7 +192,32 @@ describe('teaching claims hold for the presets', () => {
   it('a copy into a local still leaves a tail call; adding 0 does not', () => {
     const analysis = verify(preset('tail-copy'));
     const kinds = Object.fromEntries(analysis.sites.filter((site) => site.fn !== '@main').map((site) => [site.fn, site.kind]));
-    expect(kinds).toEqual({ walk: 'self', plus: 'none' });
+    expect(kinds).toEqual({ walk: 'self', plus: 'accumulate' });
+  });
+
+  it('the function of lecture 39 needs its caller: only then is x known to stay between 1 and 5', () => {
+    const analysis = verify(preset('tail-book'));
+    expect(analysis.plans[0]).toMatchObject({ fn: 'fact', operator: '*', accepted: true });
+    expect(analysis.plans[0].checks.map((check) => [check.kind, check.range])).toEqual([['term', [2, 5]], ['base', [1, 1]]]);
+    expect(run(analysis, 'tre')).toMatchObject({ output: [120], calls: 1, maxDepth: 2 });
+    // With another caller x may be 0 or less, and then nothing is known about the product.
+    const other = verify(`${preset('tail-book')}\nprint(fact(0 - 3));`);
+    expect(other.plans[0].accepted).toBe(false);
+  });
+
+  it('another order overflows where the program did not, so the rewrite is refused', () => {
+    const analysis = verify(preset('tail-order'));
+    expect(analysis.rewrites).toEqual([]);
+    expect(analysis.plans[0].checks.filter((check) => !check.ok).map((check) => check.operand)).toEqual([{ kind: 'ref', name: expect.stringMatching(/^m#/) }]);
+    expect(run(analysis, 'vm').output).toEqual([Number.MAX_SAFE_INTEGER]);
+    expect(analysis.forced).toEqual([{ fn: 'total', output: [], error: '计算结果超出安全整数范围。', limited: false, same: false }]);
+  });
+
+  it('fib: the second call becomes a loop, the first stays, as in GCC and Clang', () => {
+    const analysis = verify(preset('tail-fib'));
+    expect(analysis.sites.map((site) => site.kind)).toEqual(['none', 'accumulate', 'none']);
+    expect(analysis.runs.map((row) => row.calls)).toEqual([67, 67, 34, 67, 34]);
+    expect(run(analysis, 'vm').output).toEqual([21]);
   });
 
   it('records frames from the first site to the final comparison', () => {
@@ -196,6 +226,68 @@ describe('teaching claims hold for the presets', () => {
     expect(analysis.frames.at(-1)!.kind).toBe('complete');
     expect(analysis.frames.filter((frame) => frame.kind === 'site')).toHaveLength(analysis.sites.length);
     expect(analysis.frames.filter((frame) => frame.kind === 'layout')).toHaveLength(analysis.layouts.length);
+  });
+});
+
+describe('accumulators', () => {
+  const plan = (body: string, call = 'f(5)') => analyze(`int f(int n) {\n  if (n <= 0) {\n    return 1;\n  }\n${body}\n}\nprint(${call});`);
+  const why = (body: string) => plan(body).sites[0].reason;
+
+  it('refuses what is not a chain of one associative operator', () => {
+    expect(why('  return n - f(n - 1);')).toContain('只有加法和乘法');
+    expect(why('  return 2 * f(n - 1) + 1;')).toContain('既有加法又有乘法');
+    expect(why('  int r = f(n - 1);\n  return r + r;')).toContain('不止一次用到调用的结果');
+    expect(why('  int r = f(n - 1);\n  int q = r + n;\n  return q + r;')).toContain('不止一次用到调用的结果');
+    // f(n − 1) has read n − 1 already when m changes; moved in front of the call, the change would come too early.
+    expect(why('  int m = n - 1;\n  int r = f(m);\n  m = m + 2;\n  return r + m;')).toContain('当实参传出去');
+    expect(plan('  print(f(n - 1));\n  return 2;').sites[0].kind).toBe('none');
+  });
+
+  it('takes longer chains, copies and work between the call and the operator', () => {
+    for (const body of ['  return 3 * f(n - 1) * n;', '  int r = f(n - 1);\n  int k = n + 4;\n  int s = r * k;\n  return s;', '  if (n > 3) {\n    return f(n - 2);\n  }\n  return f(n - 1) * n;']) {
+      const analysis = verify(`int f(int n) {\n  if (n <= 0) {\n    return 1;\n  }\n${body}\n}\nprint(f(6));`);
+      expect(analysis.plans[0].accepted, body).toBe(true);
+      expect(run(analysis, 'tre').calls, body).toBe(1);
+    }
+  });
+
+  it('keeps prints, possible divisions by zero and mixed operators as they are', () => {
+    expect(plan('  print(n);\n  return n + f(n - 1);').plans[0].disturbance).toMatchObject({ fn: 'f', why: 'print' });
+    expect(plan('  return n + f(n / (n - 2));').plans[0].disturbance).toMatchObject({ why: 'division' });
+    // n is at least 1 here, so this division cannot fail.
+    expect(plan('  return 60 / n + f(n - 1);').plans[0].accepted).toBe(true);
+    expect(plan('  if (n > 2) {\n    return n + f(n - 1);\n  }\n  return n * f(n - 1);').plans[0]).toMatchObject({ conflict: true, accepted: false });
+    const called = analyze('int g(int n) {\n  print(n);\n  return n;\n}\nint f(int n) {\n  if (n <= 0) {\n    return 1;\n  }\n  return g(n) + f(n - 1);\n}\nprint(f(3));');
+    expect(called.plans[0].disturbance).toMatchObject({ fn: 'g', why: 'print' });
+  });
+
+  it('never changes a program, not even where numbers get as large as they can', () => {
+    const random = seededRandom(39);
+    const seen = { accepted: 0, refused: 0, overflow: 0, saved: 0, inner: 0 };
+    for (let round = 0; round < 400; round++) {
+      const operator = random(2) ? '+' : '*';
+      const big = operator === '+' ? '9007199254740991' : '94906265';
+      const value = () => [String(random(4)), 'n', 'k', `(n + ${random(3)})`, `(n * ${1 + random(3)})`, `(${big} / ${1 + random(4)})`, big, `(k - n)`, `(0 - ${big})`, `(k / ${random(5) ? 1 + random(3) : 'n'})`][random(10)];
+      const lines = ['int f(int n, int k) {', `  if (n ${['<=', '==', '<'][random(3)]} ${random(2)}) {`, `    return ${random(3) ? String(random(3)) : value()};`, '  }'];
+      if (random(4) === 0) lines.push(`  int t = ${value()};`, `  if (n == ${1 + random(4)}) {`, `    t = ${value()};`, '  }', `  k = t;`);
+      const rest = random(3) ? 'k' : value();
+      const self = `f(n - 1, ${rest})`;
+      if (random(6) === 0) lines.push(`  if (n > ${1 + random(4)}) {`, `    return f(n - ${1 + random(2)}, k);`, '  }');
+      if (random(8) === 0) { lines.push(`  return f(n - 1, k) ${operator} f(n - 2, k);`); seen.inner++; }
+      else lines.push([`  return ${value()} ${operator} ${self};`, `  return ${self} ${operator} ${value()};`, `  int r = ${self};\n  int s = ${value()};\n  return s ${operator} r;`, `  return ${value()} ${operator} (${self} ${operator} ${value()});`][random(4)]);
+      lines.push('}', `print(f(${random(7)}, ${[String(random(5)), big, `0 - ${1 + random(4)}`][random(3)]}));`);
+      if (random(3) === 0) lines.push(`print(f(${random(5)}, ${random(4)}));`);
+      const analysis = verify(lines.join('\n'));
+      for (const item of analysis.plans) seen[item.accepted ? 'accepted' : 'refused']++;
+      if (analysis.plans.some((item) => item.accepted) && run(analysis, 'vm').error) seen.overflow++;
+      if (analysis.forced.some((item) => !item.same)) seen.saved++;
+    }
+    // Seed 39 gives 228 accepted, 172 refused, 54 accepted ones that overflow, 13 saved by the refusal and 42 like fib.
+    expect(seen.accepted).toBeGreaterThan(150);
+    expect(seen.refused).toBeGreaterThan(100);
+    expect(seen.overflow).toBeGreaterThan(30);
+    expect(seen.saved).toBeGreaterThan(6);
+    expect(seen.inner).toBeGreaterThan(25);
   });
 });
 
