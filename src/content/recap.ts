@@ -63,6 +63,7 @@ const picks: Record<Stage, string[]> = {
   generics: ['Parameter', 'Argument', 'Heap', 'Boxing', 'Indirect call', 'Recursion'],
   desugar: ['Constant folding', 'Bytecode', 'Operand stack', 'Temporary', 'Boxing', 'Type erasure'],
   macro: ['Abstract syntax tree (AST)', 'Constant folding', 'Bytecode', 'Production', 'Inlining', 'Hygiene'],
+  turbofan: ['Progressive lowering', 'Tagged value', 'Deoptimization', 'Sea of Nodes', 'Lowering', 'Feedback vector'],
   traits: ['Type inference', 'Type variable', 'Type constraint', 'Monomorphization', 'Dictionary', 'Polymorphic recursion', 'Structural induction'],
   proven: ['Peephole optimization', 'Immediate', 'Flags', 'Calling convention', 'Self-hosting', 'Contract', 'Prover', 'Induction hypothesis'],
   contracts: ['Semantic analysis', 'Type checking', 'Arithmetic overflow', 'Dataflow analysis', 'Conservative', 'Fixed point', 'Bounds check', 'Bounds-check elimination'],

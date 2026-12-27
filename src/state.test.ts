@@ -80,6 +80,7 @@ import { matchingPresets } from './content/matching';
 import { contractsPresets } from './content/contracts';
 import { provenPresets } from './content/proven';
 import { traitsPresets } from './content/traits';
+import { turbofanPresets } from './content/turbofan';
 import { memssaPresets } from './content/memssa';
 import { defaultOptions } from './content/lessons';
 it('restores SSA optimization lab with bounded inputs and local notes', () => {
@@ -838,4 +839,13 @@ it('opens the lab on trait solving with its preset and a bounded program', () =>
   expect(readUrl('?lab=traits&code=' + 'a'.repeat(2001)).source).toBe(traitsPresets[0].code);
   expect(validateNotebook({ version: 1, notes: { traits: 'trait 求解：编译器怎样找到该用的 impl' }, completed: ['traits'] }))
     .toEqual({ version: 1, notes: { traits: 'trait 求解：编译器怎样找到该用的 impl' }, completed: ['traits'] });
+});
+it('opens the lab on lowering in TurboFan with its preset and a bounded program', () => {
+  expect(readUrl('?lab=turbofan')).toMatchObject({ route: 'turbofan', source: turbofanPresets[0].code });
+  for (const preset of turbofanPresets) expect(preset.code.length).toBeLessThanOrEqual(2000);
+  const shared = shareUrl('http://localhost:5173', 'turbofan', turbofanPresets[2].code, 3, defaultOptions);
+  expect(readUrl(new URL(shared).search)).toMatchObject({ route: 'turbofan', source: turbofanPresets[2].code, step: 3 });
+  expect(readUrl('?lab=turbofan&code=' + 'a'.repeat(2001)).source).toBe(turbofanPresets[0].code);
+  expect(validateNotebook({ version: 1, notes: { turbofan: '逐级降低：a + b 怎样变成机器操作' }, completed: ['turbofan'] }))
+    .toEqual({ version: 1, notes: { turbofan: '逐级降低：a + b 怎样变成机器操作' }, completed: ['turbofan'] });
 });

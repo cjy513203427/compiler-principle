@@ -1,0 +1,58 @@
+/* Lab 94 reuses the cards of lab 25. The colours of the node levels follow V8's turbolizer. */
+.tf-status { background: #edf1fa; border-color: #c5d0ea; }
+.tf-status span { color: #33477c; }
+.tf-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.tf-legend li { display: flex; align-items: center; gap: 6px; }
+.tf-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid; }
+.tf-legend .shared { background: #e8f3fa; border-color: #5b93b5; }
+.tf-legend .js { background: #fdeae6; border-color: #b8483a; }
+.tf-legend .middle { background: #e6eaf8; border-color: #3f56a6; }
+.tf-legend .machine { background: #e8f5e9; border-color: #3b7f49; }
+.tf-scroll { overflow: auto; max-height: 640px; border: 1px solid #d5dbe8; border-radius: 6px; background: #fcfcfe; }
+.tf-graph { display: block; margin: 0 auto; }
+.tf-graph text { font: 11px/1 var(--mono); fill: #232a3a; }
+.tf-graph .tf-small { fill: #55607a; font-size: 10.5px; }
+.tf-box rect { stroke-width: 1.3; }
+.tf-box.shared rect { fill: #e8f3fa; stroke: #5b93b5; }
+.tf-box.js rect { fill: #fdeae6; stroke: #b8483a; }
+.tf-box.middle rect { fill: #e6eaf8; stroke: #3f56a6; }
+.tf-box.machine rect { fill: #e8f5e9; stroke: #3b7f49; }
+.tf-box.marked rect { stroke-width: 3; }
+.tf-box circle { fill: #ffffff; stroke: #55607a; }
+.tf-graph .tf-turn { font-size: 10px; text-anchor: middle; }
+.tf-edge { fill: none; stroke: #7a86a3; stroke-width: 1.3; }
+.tf-table th { min-width: 4.8em; }
+.tf-table td { white-space: normal; vertical-align: top; }
+.tf-table code { white-space: normal; overflow-wrap: break-word; }
+.tf-table small { display: block; color: #55607a; font-size: 12.5px; }
+.tf-table td:first-child { min-width: 7em; }
+.tf-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.tf-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 640px; overflow: auto; }
+.tf-blocks li { display: flex; gap: 10px; padding: 6px 8px; border: 1px solid #d5dbe8; border-radius: 6px; background: #fff; }
+.tf-blocks .tf-idle { background: #f4f5f8; }
+.tf-blocks .tf-idle code { color: #6a7386; }
+.tf-blocks b { flex: 0 0 3.6em; color: #33477c; font-size: 13px; line-height: 1.7; }
+.tf-blocks b small { display: block; font-weight: 400; color: #55607a; line-height: 1.3; }
+.tf-blocks li > div { flex: 1 1 0; min-width: 0; }
+.tf-blocks code { display: block; font: 13px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tf-blocks .tf-free { color: #6a7386; }
+.tf-blocks code span { color: #1f5f33; margin-left: 10px; }
+.tf-blocks .tf-stop { background: #fdeae6; color: #8c2f24; font-weight: 700; }
+.tf-blocks .tf-stop span { color: #8c2f24; }
+.tf-blocks .tf-end { color: #96382f; }
+.tf-line em { display: block; margin: 5px 0 1px; font: 600 12px/1.4 var(--mono); color: #33477c; overflow-wrap: anywhere; }
+.tf-source { margin: 0; padding: 10px 12px; background: #1f2738; color: #eaf0fb; border-radius: 6px; font: 13px/1.6 var(--mono); overflow: auto; }
+.tf-pick { display: grid; gap: 4px; margin: 12px 0; font-size: 14px; }
+.tf-pick select { max-width: 100%; min-height: 40px; padding: 6px 8px; font: 14px var(--mono); }
+.tf-merged { margin: 0; padding-left: 20px; }
+.tf-merged code { overflow-wrap: anywhere; }
+.tf-wrong { color: #8c2f24; font-weight: 700; }
+.tf-details summary { cursor: pointer; min-height: 32px; }
+.tf-levels { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.tf-levels > li { padding: 9px 12px; border: 1px solid #d5dbe8; border-radius: 6px; background: #fff; }
+.tf-levels strong { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.tf-levels small { color: #33477c; font-size: 13px; }
+.tf-levels dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; font-size: 14px; }
+.tf-levels dt { color: #55607a; }
+.tf-levels dd { margin: 0; min-width: 0; }
+.tf-levels code { overflow-wrap: anywhere; }

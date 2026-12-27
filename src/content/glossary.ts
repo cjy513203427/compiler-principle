@@ -657,4 +657,12 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'traits', step: 10, term: T('孤儿规则'), english: 'Orphan rule', definition: T('trait 和类型至少有一个是自己的，才能写这条 impl。') },
   { lab: 'traits', step: 12, term: T('余归纳'), english: 'Coinduction', definition: T('绕了一圈没有找到反对的理由就算成立；只适合“里面没有坏东西”这一类性质。') },
   { lab: 'traits', step: 13, term: T('具名实现'), english: 'Named impl', definition: T('有名字的 impl；同一个类型可以有几份，用的时候点名。') },
+  { lab: 'turbofan', step: 1, term: T('内置函数'), english: 'Builtin function', definition: T('引擎自带的、用来完成一种运算或标准库功能的机器代码，解释器和编译出来的代码都会调用它。') },
+  { lab: 'turbofan', step: 2, term: 'Smi', english: 'Small integer (Smi)', definition: T('V8 直接写在标记值里的整数，不占别的内存；没有指针压缩时是 32 位，用了指针压缩是 31 位。') },
+  { lab: 'turbofan', step: 2, term: 'HeapNumber', english: 'Heap number', definition: T('V8 给放不进 Smi 的数字单独建的对象，里面是一个浮点数。') },
+  { lab: 'turbofan', step: 3, term: T('推测节点'), english: 'Speculative node', definition: T('按反馈假设操作数是某一种，猜错就逆优化的 IR 节点。') },
+  { lab: 'turbofan', step: 5, term: T('截断'), english: 'Truncation', definition: T('使用者只看一个值的一部分，例如只看低 32 位；编译器因此可以少算、少检查。') },
+  { lab: 'turbofan', step: 6, term: T('存法'), english: 'Representation', definition: T('一个值在寄存器里的样子：整数、浮点数、真假，或者标记值。') },
+  { lab: 'turbofan', step: 10, term: T('检查点'), english: 'Checkpoint', definition: T('逆优化时解释器可以接着执行的位置；它后面到猜错的地方只有可以重做的运算。') },
+  { lab: 'turbofan', step: 11, term: 'CodeStubAssembler', english: 'CodeStubAssembler (CSA)', definition: T('V8 用来写内置函数的一套宏，每个宏生成几个机器层的节点，由优化编译器的后端变成指令。') },
 ];

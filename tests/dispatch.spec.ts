@@ -87,7 +87,7 @@ test('a tie between two methods, the challenge, remembered choices and messages'
   await expect(region('这一步')).toContainText('函数调用超过 60 层，已停止。');
 });
 
-test('lab 66 fits a phone, sits after lab 65 on the route and says where its material comes from', async ({ page }) => {
+test('lab 66 fits a phone, sits after labs 65 and 94 on the route and says where its material comes from', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?lab=dispatch');
   const slider = page.getByRole('slider', { name: '当前步骤' });
@@ -105,7 +105,8 @@ test('lab 66 fits a phone, sits after lab 65 on the route and says where its mat
   const button = route.getByRole('button', { name: '打开实验 66 多重分派' });
   await expect(button).toBeVisible();
   const names = await route.getByRole('button', { name: /^打开实验/ }).evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label') ?? ''));
-  expect(names.indexOf('打开实验 66 多重分派')).toBe(names.indexOf('打开实验 65 带累加器的字节码') + 1);
+  const before = names.indexOf('打开实验 65 带累加器的字节码');
+  expect(names.slice(before, before + 3)).toEqual(['打开实验 65 带累加器的字节码', '打开实验 94 逐级降低：a + b 怎样变成机器操作', '打开实验 66 多重分派']);
   await button.click();
   await expect(page).toHaveURL(/lab=dispatch/);
   await page.getByRole('button', { name: '原理笔记', exact: true }).click();

@@ -84,6 +84,7 @@ import { matchingLesson } from './matching';
 import { contractsLesson } from './contracts';
 import { provenLesson } from './proven';
 import { traitsLesson } from './traits';
+import { turbofanLesson } from './turbofan';
 import { contextFreeLesson } from './contextfree';
 
 export const BOOK = 'https://learn.lianglianglee.com/专栏/编译原理实战课';
@@ -1215,6 +1216,7 @@ export const lessons: Lesson[] = [
   contractsLesson,
   provenLesson,
   traitsLesson,
+  turbofanLesson,
 ];
 export const flowPresets = [
   {

@@ -62,6 +62,7 @@ import { analyzeMatching } from '../compiler/matching';
 import { analyzeContracts } from '../compiler/contracts';
 import { analyzeProven } from '../compiler/proven';
 import { analyzeTraits } from '../compiler/traits';
+import { analyzeTurbofan } from '../compiler/turbofan';
 import { analyzeMemssa } from '../compiler/memssa';
 import { analyzeFunctions } from '../compiler/functions';
 import { analyzeGc } from '../compiler/gc';
@@ -130,6 +131,7 @@ import { matchingPresets } from './matching';
 import { contractsPresets } from './contracts';
 import { provenPresets } from './proven';
 import { traitsPresets } from './traits';
+import { turbofanPresets } from './turbofan';
 import { memssaPresets } from './memssa';
 import { attributePresets } from './attribute';
 import { automataPresets } from './automata';
@@ -254,6 +256,7 @@ const ownInputs: [string, { code: string }[], (text: string) => unknown][] = [
   ['contracts', contractsPresets, analyzeContracts],
   ['proven', provenPresets, analyzeProven],
   ['traits', traitsPresets, analyzeTraits],
+  ['turbofan', turbofanPresets, analyzeTurbofan],
 ];
 
 /**
@@ -382,6 +385,7 @@ const panelFiles: Record<string, string> = {
   'ContractsView.tsx': 'contracts',
   'ProvenView.tsx': 'proven',
   'TraitsView.tsx': 'traits',
+  'TurbofanView.tsx': 'turbofan',
 };
 /** Headings, legends, labels and hints those panels write themselves. */
 function panelTexts() {
@@ -494,6 +498,12 @@ describe('glossary', () => {
     'desugar 模式匹配': 'names a step of the Java compiler; lab 90 explains it',
     'symtab 模式匹配': 'names a step of the Java compiler; lab 90 explains it',
     'borrowck 契约': 'lab 89 says what Rattle has to prove; lab 91 explains contracts',
+    'automata 截断': 'the replay is cut off, the everyday meaning',
+    'dominance 截断': 'the replay is cut off, the everyday meaning',
+    'ssa 截断': 'the replay is cut off, the everyday meaning',
+    'safepoint 检查点': 'a place that polls for a pause, explained in place',
+    'linking 内置函数': 'a function that GCC provides itself, explained in place',
+    'specialize 内置函数': 'the source of the operation, explained in place',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

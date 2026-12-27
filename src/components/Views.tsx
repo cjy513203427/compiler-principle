@@ -165,6 +165,7 @@ export function traceLength(result: Compilation, stage: Stage): number {
     case 'contracts':
     case 'proven':
     case 'traits':
+    case 'turbofan':
     case 'gc':
       // These labs read their own input (rules / grammar); see analyzeAutomata and analyzeGrammar.
       return 0;
@@ -295,6 +296,7 @@ export function traceMessage(result: Compilation, stage: Stage, step: number): s
     case 'contracts':
     case 'proven':
     case 'traits':
+    case 'turbofan':
     case 'gc':
       return '';
   }
