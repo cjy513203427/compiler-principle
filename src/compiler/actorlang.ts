@@ -4,7 +4,7 @@ import { CompileError } from './model';
 // The language of lab 70: a small part of Erlang. Every program is also a valid Erlang module once `print/1`, a module
 // line and the exports are added, so the tests can give the same text to the real compiler.
 
-export const AC_LIMITS = { source: 4_000, functions: 10, instructions: 400, actors: 40, steps: 20_000, words: 20_000, slices: 48, budget: [2, 4_000], heap: [20, 2_000] } as const;
+export const AC_LIMITS = { source: 4_000, functions: 10, instructions: 400, actors: 40, steps: 20_000, words: 20_000, slices: 48, budget: [2, 4_000], heap: [20, 2_000], nodes: 4, net: [0, 2_000] } as const;
 export interface AcSpan { start: number; end: number }
 export const acFail = (at: AcSpan, message: string): never => { throw new CompileError({ stage: 'actors', message, start: at.start, end: at.end }); };
 
@@ -25,7 +25,10 @@ export type AcExpr = AcSpan & (
   | { kind: 'send'; to: AcExpr; message: AcExpr }
   | { kind: 'call'; name: string; args: AcExpr[] }
   | { kind: 'self' }
-  | { kind: 'spawn'; monitor: boolean; body: AcExpr[]; free: string[] }
+  /** The machine an actor lives on; without `of`, the machine of the actor that asks. */
+  | { kind: 'node'; of?: AcExpr }
+  | { kind: 'halt' }
+  | { kind: 'spawn'; monitor: boolean; node?: AcExpr; body: AcExpr[]; free: string[] }
   | { kind: 'print'; value: AcExpr }
   | { kind: 'case'; value: AcExpr; clauses: AcClause[] }
   | { kind: 'receive'; clauses: AcClause[] }
@@ -33,13 +36,17 @@ export type AcExpr = AcSpan & (
 export interface AcClause extends AcSpan { pattern: AcExpr; guards: AcExpr[]; body: AcExpr[] }
 export interface AcFunctionClause extends AcSpan { patterns: AcExpr[]; guards: AcExpr[]; body: AcExpr[] }
 export interface AcFunction extends AcSpan { name: string; arity: number; clauses: AcFunctionClause[] }
-export interface AcProgram { source: string; budget: number; heap: number; functions: AcFunction[] }
+/** The machines, the steps a letter spends on the way between two of them, and pairs with a way of their own. */
+export interface AcNetwork { nodes: string[]; net: number; links: { from: string; to: string; net: number }[] }
+export interface AcProgram extends AcNetwork { source: string; budget: number; heap: number; functions: AcFunction[] }
 
 interface Token extends AcSpan { kind: 'atom' | 'variable' | 'number' | 'mark' | 'word' | 'eof'; text: string }
 const WORDS = new Set(['case', 'of', 'end', 'receive', 'when', 'fun', 'div', 'rem', 'after', 'if', 'begin', 'catch', 'try', 'andalso', 'orelse', 'and', 'or', 'not', 'xor', 'band', 'bor', 'bnot', 'bxor', 'bsl', 'bsr', 'maybe', 'else']);
 const MARKS = ['=:=', '=/=', '->', '=<', '>=', '==', '/=', '++', '--', '||', '<', '>', '=', '!', '|', ',', ';', '.', ':', '(', ')', '{', '}', '[', ']', '+', '-', '*', '/', '#', '?'];
 const COMPARE = ['<', '=<', '>', '>=', '=:=', '=/=', '==', '/='];
-const BUILT_IN = new Set(['self', 'spawn', 'spawn_monitor', 'print']);
+const BUILT_IN = new Set(['self', 'spawn', 'spawn_monitor', 'print', 'node', 'halt']);
+/** What Erlang calls a machine that has not been given a name. */
+const ALONE = 'nonode@nohost';
 
 function scan(source: string): Token[] {
   const tokens: Token[] = [];
@@ -89,7 +96,7 @@ class Parser {
   }
 
   program(): AcProgram {
-    const { budget, heap } = this.settings();
+    const settings = this.settings();
     const functions: AcFunction[] = [];
     while (this.peek().kind !== 'eof') {
       const read = this.function();
@@ -104,21 +111,31 @@ class Parser {
       const same = functions.find((item) => item.name === call.name);
       acFail(call, same ? T('函数 {#0} 有 {#1} 个参数，这里写了 {#2} 个。', call.name, same.arity, call.arity) : T('没有函数 {#0}。', `${call.name}/${call.arity}`));
     }
-    return { source: this.source, budget, heap, functions };
+    return { source: this.source, ...settings, functions };
   }
 
-  /** `% budget=12 heap=60` in the first line; both are optional. */
+  /** `% budget=12 heap=60 nodes=a@pc1,b@pc2 net=80 net(a@pc1,b@pc2)=200` in the first line; everything is optional. */
   private settings() {
     const first = /^\s*%([^\n]*)/.exec(this.source);
-    const read = (name: 'budget' | 'heap', usual: number) => {
-      const found = first && new RegExp(`\\b${name}\\s*=\\s*(\\d+)`).exec(first[1]);
-      if (!found) return usual;
+    const line = first?.[1] ?? '';
+    const fail = (message: string) => acFail({ start: 0, end: first![0].length }, message);
+    const inside = (name: 'budget' | 'heap' | 'net', text: string) => {
       const [least, most] = AC_LIMITS[name];
-      const value = Number(found[1]);
-      if (value < least || value > most) acFail({ start: 0, end: first![0].length }, T('{#0} 要在 {#1} 到 {#2} 之间。', name, least, most));
+      const value = Number(text);
+      if (value < least || value > most) fail(T('{#0} 要在 {#1} 到 {#2} 之间。', name, least, most));
       return value;
     };
-    return { budget: read('budget', 20), heap: read('heap', 60) };
+    const read = (name: 'budget' | 'heap' | 'net', usual: number) => { const found = new RegExp(`\\b${name}\\s*=\\s*(\\d+)`).exec(line); return found ? inside(name, found[1]) : usual; };
+    const listed = /\bnodes\s*=\s*([^\s=]+)/.exec(line)?.[1].split(',');
+    const nodes = listed ?? [ALONE];
+    if (nodes.length > AC_LIMITS.nodes) fail(T('最多 {#0} 台机器。', AC_LIMITS.nodes));
+    for (const node of listed ?? []) if (!/^[a-z][a-z0-9_]{0,11}@[a-z][a-z0-9]{0,11}$/.test(node)) fail(T('机器的名字要写成 {#0} 这样，几台机器之间用逗号隔开，不加空格。', 'a@pc1'));
+    if (new Set(nodes).size < nodes.length) fail(T('两台机器不能叫同一个名字。'));
+    const links = [...line.matchAll(/\bnet\(([^,()]*),([^,()]*)\)\s*=\s*(\d+)/g)].map(([, from, to, net]) => {
+      for (const node of [from, to]) if (!nodes.includes(node.trim())) fail(T('{#0} 不在 nodes 里。', node.trim()));
+      return { from: from.trim(), to: to.trim(), net: inside('net', net) };
+    });
+    return { budget: read('budget', 20), heap: read('heap', 60), nodes, net: read('net', 60), links };
   }
 
   private function(): AcFunction {
@@ -164,7 +181,7 @@ class Parser {
     return guards;
   }
   private touchesWorld(expr: AcExpr): boolean {
-    if (['call', 'self', 'spawn', 'print'].includes(expr.kind)) return true;
+    if (['call', 'self', 'node', 'halt', 'spawn', 'print'].includes(expr.kind)) return true;
     if (expr.kind === 'tuple') return expr.items.some((item) => this.touchesWorld(item));
     if (expr.kind === 'cons') return this.touchesWorld(expr.head) || this.touchesWorld(expr.tail);
     if (expr.kind === 'arithmetic' || expr.kind === 'compare') return this.touchesWorld(expr.left) || this.touchesWorld(expr.right);
@@ -347,7 +364,7 @@ class Parser {
         return value;
       }
       if (from.kind === 'atom' && this.is('(', 1)) return this.call(from, scope);
-      if (from.kind === 'atom' && this.is(':', 1)) acFail(this.peek(1), T('这里不能调用别的模块。可以用的自带函数有 self、spawn、spawn_monitor 和 print。'));
+      if (from.kind === 'atom' && this.is(':', 1)) acFail(this.peek(1), T('这里不能调用别的模块。可以用的自带函数有 self、spawn、spawn_monitor、node、halt 和 print。'));
       if (this.is('case') || this.is('receive')) acFail(from, T('case 和 receive 要单独写成一步，或者写在等号右边。'));
       if (this.is('fun')) acFail(from, T('fun 只能写在 spawn 或 spawn_monitor 的括号里，例如 {#0}。', 'spawn(fun() -> work(3) end)'));
       return this.simple(from, () => this.compare(scope), T('这里需要一个表达式。'));
@@ -359,6 +376,8 @@ class Parser {
     this.take('(');
     const { text: name } = from;
     if (name === 'spawn' || name === 'spawn_monitor') {
+      let node: AcExpr | undefined;
+      if (!this.is('fun')) { node = this.compare(scope); this.take(','); }
       if (!this.is('fun')) acFail(this.peek(), T('fun 只能写在 spawn 或 spawn_monitor 的括号里，例如 {#0}。', 'spawn(fun() -> work(3) end)'));
       this.take();
       this.take('(');
@@ -368,7 +387,7 @@ class Parser {
       this.take('end');
       this.take(')');
       const free = [...new Set(names(body))].filter((item) => scope.bound.has(item));
-      return { kind: 'spawn', monitor: name === 'spawn_monitor', body, free, ...this.span(from) };
+      return { kind: 'spawn', monitor: name === 'spawn_monitor', node, body, free, ...this.span(from) };
     }
     const args: AcExpr[] = [];
     while (!this.is(')')) {
@@ -378,6 +397,8 @@ class Parser {
     this.take(')');
     const span = this.span(from);
     if (name === 'self') { if (args.length) acFail(span, T('{#0} 要写 {#1} 个参数。', name, 0)); return { kind: 'self', ...span }; }
+    if (name === 'halt') { if (args.length) acFail(span, T('{#0} 要写 {#1} 个参数。', name, 0)); return { kind: 'halt', ...span }; }
+    if (name === 'node') { if (args.length > 1) acFail(span, T('{#0} 要写 {#1} 个参数。', name, '0–1')); return { kind: 'node', of: args[0], ...span }; }
     if (name === 'print') { if (args.length !== 1) acFail(span, T('{#0} 要写 {#1} 个参数。', name, 1)); return { kind: 'print', value: args[0], ...span }; }
     this.calls.push({ name, arity: args.length, ...span });
     return { kind: 'call', name, args, ...span };
@@ -396,7 +417,8 @@ export function names(exprs: AcExpr[]): string[] {
       case 'match': return names([expr.value, expr.pattern]);
       case 'send': return names([expr.to, expr.message]);
       case 'call': return names(expr.args);
-      case 'spawn': return names(expr.body);
+      case 'node': return names(expr.of ? [expr.of] : []);
+      case 'spawn': return names([...(expr.node ? [expr.node] : []), ...expr.body]);
       case 'print': return names([expr.value]);
       case 'case': return [...names([expr.value]), ...expr.clauses.flatMap(clause)];
       case 'receive': return expr.clauses.flatMap(clause);

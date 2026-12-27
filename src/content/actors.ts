@@ -1,14 +1,17 @@
 import type { Lesson } from './lessons';
-import { T } from '../i18n';
+import { sentences, T } from '../i18n';
 
 export const ACTORS_GUIDE = 'https://www.erlang.org/doc/system/eff_guide_processes.html';
 export const ACTORS_MESSAGES = 'https://www.erlang.org/blog/message-passing/';
 
+/** Random programs compared with real Erlang nodes. */
+const REMOTE = 520;
+
 export const actorsLesson: Lesson = {
   id: 'actors', number: '70', title: T('Actor 与信箱'), english: 'Actors and mailboxes',
   question: T('不共用内存，也不用锁，很多个 Actor 怎样一起工作？其中一个算得太久，运行时怎样让它停下来？'),
-  intro: T('上一个实验里，几个线程共用字段，少一把锁、少一道屏障就会出错。原书第 35 讲介绍另一条路：Actor 之间什么也不共用，只互相写信，Erlang 就是这样设计的。这一页把一小段 Erlang 程序编译成它的虚拟机的指令，再一段一段地执行，看信箱、排队和每个 Actor 自己的堆。同一段程序有五种做法：什么时候换下一个 Actor，用几个线程，堆是各有各的还是共用一个。'),
-  chapter: '35', minutes: 35, icon: '✉', color: 'orange',
+  intro: T('上一个实验里，几个线程共用字段，少一把锁、少一道屏障就会出错。原书第 35 讲介绍另一条路：Actor 之间什么也不共用，只互相写信，Erlang 就是这样设计的。这一页把一小段 Erlang 程序编译成它的虚拟机的指令，再一段一段地执行，看信箱、排队和每个 Actor 自己的堆。同一段程序有五种做法：什么时候换下一个 Actor，用几个线程，堆是各有各的还是共用一个。最后把 Actor 放到几台机器上：信要走网络，机器会坏。'),
+  chapter: '35', minutes: 45, icon: '✉', color: 'orange',
   walkthrough: [
     { title: T('不共用，只写信'),
       body: T('第 69 个实验的麻烦都来自共用：几个线程碰同一个字段，就要靠锁和屏障。原书换了一个想法：那就不共用。Actor 模型（Actor model）是 Carl Hewitt 在 1973 年提出的：每个 Actor 只管自己的数据，别人看不到，也改不了；想让它做事，就写信给它。原书用卖电影票来说明：前半场的票归一个 Actor 管，后半场归另一个。同一个座位的请求总是到同一个 Actor 那里，它一封一封地处理，就不会把一个座位卖给两个人，也用不着锁。'),
@@ -34,16 +37,24 @@ export const actorsLesson: Lesson = {
     { title: T('出了错，只停下一个'),
       body: T('一个 Actor 出了错，比如除以 0（Erlang 报 badarith，算术出错），停下的只有它自己。别人的数据都不在它手里，不会被它弄坏。另一个 Actor 可以事先说好要看着它：它一停下，看着它的就收到一封信，信里写着原因，然后决定要不要再启动一个。这样安排叫监督（Supervision）。原书说，用 Erlang 写的软件非常可靠，靠的就是这个：一部分出了故障，甚至一台机器坏了，都可以在别处重新启动，整个系统不用停。'),
       example: T('{_, Ref} = spawn_monitor(fun() -> 7 div 0 end)\n\n收到：\n{\'DOWN\', Ref, process, Pid, {badarith, …}}'), exampleLanguage: 'text' },
+    { title: T('放到几台机器上'),
+      body: T('原书说，Actor 可以分布在多台机器上，相互之间的通讯和在同一台机器上没有区别。“订票，放到三台机器上”那个预设和“原书的订票”只差两处：程序的第一行写上机器的名字，spawn 里先写在哪台机器上启动。写信、收信的代码一个字都没改，因为地址里已经记着它在哪台机器上，这叫位置透明（Location transparency）。运行时做的事却不一样了：两台机器没有共用的内存，信要先写成一串字节，这叫序列化（Serialization），走过网络，那边再读成数据。写信的还是不等；只有在别的机器上启动 Actor 要等一个来回，因为地址要由那台机器来定。同一个 Actor 写给同一个 Actor，先写的先到；绕过第三个 Actor 的信就说不准了，可能反而先到。'),
+      example: T('Front = spawn(b@pc2, fun() -> seller([1, 2]) end)\n\nFront ! {buy, Me, ann, 3}\n\n131                  版本号\n104 4                有 4 项的元组\n119 3 98 117 121     原子 buy\n88 119 5 97 64 …     main 的地址\n119 3 97 110 110     原子 ann\n97 3                 整数 3'), exampleLanguage: 'text' },
+    { title: T('一台机器坏了怎么办'),
+      body: T('一台机器停了，上面的 Actor 全没了，也来不及写信告诉谁。这时靠看着它们的一方：连接断了，运行时替那些 Actor 写一封信放进它的信箱，原因是 noconnection。它收到以后，在另一台机器上再启动一个，这就是原书说的“可以在其他机器上重新启动该 Actor”。但只能从头做，不能接着做：信箱和内存都跟着机器没了，做到哪里，要自己另外记下来。还有一件事谁也说不准：没有消息，可能是对方坏了，也可能只是网断了，对方还在做。所以换一台机器重做，同一件事可能做了两遍，要设计成做两遍也不出错。'),
+      example: T('{_, Ref} = spawn_monitor(b@pc2, fun() -> work(4, Me) end)\n\nb@pc2 关了，收到：\n{\'DOWN\', Ref, process, Pid, noconnection}\n\n换一台再做：\nspawn_monitor(c@pc3, fun() -> work(4, Me) end)'), exampleLanguage: 'text' },
   ],
   note: [
     { title: T('一课一思：用消息连接几个系统'), body: T('原书问，有没有用消息传递连接过几个系统，得到了什么经验。常见的教训有三条。写信的比处理的快，信箱就会越积越长，所以要有上限，或者让写信的等一等。对方可能已经不在了，信也可能白写，所以等答复要有时间限制。同一件事可能要再问一遍，所以处理两遍也不能出错。真正的 Erlang 在 receive 里用 after 写等待的时间，这一页没有做。') },
     { title: T('读写文件和网络时怎么办'), body: T('原书还讲了 I/O：如果读网络时线程停在那里等，排在这个线程上的 Actor 就都走不了。所以运行时用非阻塞的 I/O：发出请求就去做别的事，数据到了再通知。Erlang 从最底层就是这样做的，对写程序的人来说，等网络和等一封信没有区别。这一页没有 I/O，只有 Actor 之间的信。') },
     { title: T('Actor 和面向对象'), body: T('原书引用了 Smalltalk 的发明人 Alan Kay 的话：对象应该像细胞，或者像网络上的计算机，只能靠消息来往；他说的面向对象，是传递消息、藏起自己的状态、尽量晚地决定由谁来做。照这个说法，Actor 比今天常见的面向对象语言更像他想要的对象：不能直接调用它的方法，只能写信给它。') },
     { title: T('编译器配合了什么'), body: T('原书说，字节码能看出一种语言看重什么。Erlang 的字节码里有写信和收信的指令，有留栈帧和还栈帧的指令，还有一条 test_heap：造元组和列表之前，先问一次还放不放得下，放不下就在这里收垃圾，并写明哪些寄存器还有用。等一个刚造出来的引用时，真正的编译器还会做个记号，让 receive 跳过更早的信，这一页没有做。计数不用另加指令，调用函数时顺便就数了。现在的 Erlang 在装入字节码时再翻译成机器码，机器码里照样数次数。') },
-    { title: T('怎样知道结果是对的'), body: T('这一页的指令就是 Erlang 虚拟机的指令，可以存成文件，交给真正的 Erlang。写这一页时，随机生成了 {#0} 段程序，每一段都让 Erlang 25 执行两次，一次从源码编译，一次直接用这一页生成的指令；打印的结果和五种做法都相同。它的检查器也没有挑出错误。计数的规则在 {#1} 段程序上和真正的 Erlang 比过，只有 1 段不同：往自己的信箱里写了 100 多封信，差 5 次。', 1557, 157) },
+    { title: T('是坏了，还是只是没有消息'), body: T('机器关掉时，连接马上就断，另一边很快知道。如果是网线松了，或者对方忙得没空回答，就只能等：真正的 Erlang 每隔一段时间问候一下对方，默认约 60 秒没有回音，就当它已经不在。写这一页时试过：把一台机器上的 Erlang 暂停住，问候的时间设成 4 秒，5 秒后看着它的一方收到了 noconnection；再让它继续，它照样把活做完，结果也寄了回来。等得短，容易错怪只是慢的机器；等得长，真坏了又要很久才换。两边都以为对方坏了，各自接着做，叫脑裂（Split brain），要靠多数票之类的办法来避免，这一页没有做。') },
+    { title: T('怎样知道结果是对的'), body: sentences([T('这一页的指令就是 Erlang 虚拟机的指令，可以存成文件，交给真正的 Erlang。写这一页时，随机生成了 {#0} 段程序，每一段都让 Erlang 25 执行两次，一次从源码编译，一次直接用这一页生成的指令；打印的结果和五种做法都相同。它的检查器也没有挑出错误。计数的规则在 {#1} 段程序上和真正的 Erlang 比过，只有 1 段不同：往自己的信箱里写了 100 多封信，差 5 次。', 1557, 157),
+      T('几台机器的部分另用 {#0} 段随机程序，放在四个真正连着网络的 Erlang 节点上执行，有的节点中途关掉，打印的结果全部相同；信写成的字节也和 Erlang 写出来的一样，只有地址里的编号是自己编的。', REMOTE)]) },
   ],
   misconception: T('“用了 Actor，没有共用的数据，就不会有并发错误了”不对。一封信处理到一半不会被别人插进来，两封信之间却可以。“先问再写”那个预设里，两个 Actor 都先问到 0，再各自写回 1，照样少加一次，和第 50 个实验的丢失更新是同一个毛病。要把“加 1”整件事写在一封信里。两个 Actor 互相等对方的信，也会像死锁一样谁都走不动。'),
-  limit: T('这里只有 Erlang 的一小部分：整数、原子、元组、列表，没有小数、字符串、模块、after 和给 Actor 起名字。写死的列表也当场造出来，真正的编译器会事先放在常量区。步数是自己定的：一条指令、复制一个字、收垃圾时留下一个字都算一步，不是真的时间。只在进入函数时看要不要换，返回和写信也记次数，所以一段可能多记几次；没有别人排队，就接着执行。收垃圾每次都把有用的全部搬一遍，不分新旧。两个线程共用一条运行队列，真正的 Erlang 每个线程各有一条，还会互相匀一匀。只在一台机器上，没有网络。最多 {#0} 个 Actor、{#1} 步。', 40, 20000),
+  limit: T('这里只有 Erlang 的一小部分：整数、原子、元组、列表，没有小数、字符串、模块、after 和给 Actor 起名字。写死的列表也当场造出来，真正的编译器会事先放在常量区。步数是自己定的：一条指令、复制一个字、收垃圾时留下一个字都算一步，不是真的时间。只在进入函数时看要不要换，返回和写信也记次数，所以一段可能多记几次；没有别人排队，就接着执行。收垃圾每次都把有用的全部搬一遍，不分新旧。两个线程共用一条运行队列，真正的 Erlang 每个线程各有一条，还会互相匀一匀。网络上的时间是事先定好的，不会丢包，断了也不再连；机器只会因为 halt() 关掉；print 总是印在第一台机器上，不算走网络的时间。fun 只写明是哪个模块的第几个和它带着的值，代码要事先在每台机器上装好。真正的 Erlang 还会记住发过的原子，不用每次都写全。最多 {#0} 台机器、{#1} 个 Actor、{#2} 步。', 4, 40, 20000),
   challenge: T('在“原书的订票”里，把 false 那一条也改成写给 Front，所有请求都归一个 Actor 管。只有一个线程时差多少？有两个线程时呢？'),
   answer: T('数够次数就换的那一列，从 {#0} 步变成 {#1} 步，差得不多，因为一个线程本来就只能一件一件地做；多出来的，是 Front 要在更长的列表里找。再加一个线程的那一列，从 {#2} 步变成 {#3} 步，差得多了：所有请求都在一个信箱里排着，另一个线程帮不上忙。原书说分成两个 Actor，性能可以提高到原来的两倍，前提是有两个线程，而且活主要在卖票的 Actor 身上。', 805, 921, 437, 613),
   quiz: { question: T('Erlang 的编译器为什么只要在调用函数的地方数次数，就能让任何一个 Actor 停下来？'),
@@ -76,4 +87,16 @@ export const actorsPresets = [
   { id: 'ac-lost', label: T('先问再写，照样少加'),
     code: '% budget=20 heap=60\nmain() ->\n  Me = self(),\n  Value = spawn(fun() -> value(0) end),\n  spawn(fun() -> add(Value, Me) end),\n  spawn(fun() -> add(Value, Me) end),\n  receive done -> ok end,\n  receive done -> ok end,\n  Value ! {get, Me},\n  receive {value, X} -> print(X) end.\n\nvalue(X) ->\n  receive\n    {get, From} -> From ! {value, X}, value(X);\n    {set, New} -> value(New);\n    {add, N} -> value(X + N)\n  end.\n\nadd(Value, Me) ->\n  Value ! {get, self()},\n  receive {value, X} -> Value ! {set, X + 1} end,\n  Me ! done.',
     prediction: T('两个 Actor 各加 1，没有共用任何数据。最后一定是 2 吗？') },
+  { id: 'ac-nodes', label: T('订票，放到三台机器上'),
+    code: '% nodes=a@pc1,b@pc2,c@pc3 net=60 budget=20 heap=60\nmain() ->\n  Front = spawn(b@pc2, fun() -> seller([1, 2, 4, 6, 7, 8, 9]) end),\n  Back = spawn(c@pc3, fun() -> seller([11, 13, 14, 15, 16, 17, 19]) end),\n  sell([{ann, 3}, {bob, 12}, {cid, 3}, {dan, 18}, {eve, 5}, {fay, 12}], Front, Back, self()),\n  answers(6).\n\nsell([], _, _, _) -> done;\nsell([{Who, Seat} | More], Front, Back, Me) ->\n  case Seat =< 10 of\n    true -> Front ! {buy, Me, Who, Seat};\n    false -> Back ! {buy, Me, Who, Seat}\n  end,\n  sell(More, Front, Back, Me).\n\nanswers(0) -> done;\nanswers(N) ->\n  receive {Who, Seat, Answer} -> print({Who, Seat, Answer}) end,\n  answers(N - 1).\n\nseller(Sold) ->\n  receive\n    {buy, From, Who, Seat} ->\n      case member(Seat, Sold) of\n        true -> From ! {Who, Seat, sold}, seller(Sold);\n        false -> From ! {Who, Seat, ok}, seller([Seat | Sold])\n      end\n  end.\n\nmember(_, []) -> false;\nmember(X, [X | _]) -> true;\nmember(X, [_ | Rest]) -> member(X, Rest).',
+    prediction: T('写信和收信的代码一个字都没改。哪些信要走网络？每一封写成多少个字节？') },
+  { id: 'ac-trips', label: T('问一次等一次，还是一起问'),
+    code: '% nodes=a@pc1,b@pc2 net=80 budget=20 heap=60\nmain() ->\n  Store = spawn(b@pc2, fun() -> store([{1, ann}, {2, bob}, {3, cid}]) end),\n  each(3, Store, self()),\n  ask(3, Store, self()),\n  answers(3).\n\neach(0, _, _) -> done;\neach(N, Store, Me) ->\n  Store ! {find, Me, N},\n  answers(1),\n  each(N - 1, Store, Me).\n\nask(0, _, _) -> done;\nask(N, Store, Me) -> Store ! {find, Me, N}, ask(N - 1, Store, Me).\n\nanswers(0) -> done;\nanswers(N) -> receive Answer -> print(Answer) end, answers(N - 1).\n\nstore(Table) ->\n  receive {find, From, N} -> From ! {N, find(N, Table)} end,\n  store(Table).\n\nfind(N, [{N, Name} | _]) -> Name;\nfind(N, [_ | Rest]) -> find(N, Rest).',
+    prediction: T('同样三个问题，先问一个等一个，再一次全问出去。哪一半更快？各要走几个来回？') },
+  { id: 'ac-order', label: T('绕路的信先到'),
+    code: '% nodes=a@pc1,b@pc2,c@pc3 net=40 net(a@pc1,c@pc3)=300\nmain() ->\n  C = spawn(c@pc3, fun() -> show(3) end),\n  B = spawn(b@pc2, fun() -> pass(C) end),\n  C ! first,\n  C ! second,\n  B ! third.\n\npass(C) -> receive X -> C ! X end.\n\nshow(0) -> done;\nshow(N) -> receive X -> print(X) end, show(N - 1).',
+    prediction: T('main 先写给 show1 两封信，再请 b@pc2 转交第三封。哪一封先到？a 和 c 之间的网络很慢。') },
+  { id: 'ac-down', label: T('坏了一台，换一台再做'),
+    code: '% nodes=a@pc1,b@pc2,c@pc3 net=40 budget=20 heap=60\nmain() -> serve([3, 4, 5], b@pc2, self()).\n\nserve([], _, _) -> done;\nserve([N | Jobs], Where, Me) ->\n  {_, Ref} = spawn_monitor(Where, fun() -> work(N, Me) end),\n  receive\n    {\'DOWN\', Ref, process, _, normal} ->\n      receive {result, From, X} -> print({N, X, From}) end,\n      serve(Jobs, Where, Me);\n    {\'DOWN\', Ref, process, _, Reason} ->\n      print({N, Where, Reason}),\n      serve([N | Jobs], c@pc3, Me)\n  end.\n\nwork(N, Me) ->\n  case {N, node()} of\n    {4, b@pc2} -> halt();\n    {_, Here} -> Me ! {result, Here, N * N}\n  end.',
+    prediction: T('算 4 的时候，b@pc2 关了。main 怎样知道？剩下的两件事由谁来做？') },
 ];

@@ -45,3 +45,43 @@
 .loopopt-card .ac-output { margin: 18px 0 4px; font-size: 14px; }
 .ac-prints { margin: 0; padding-left: 26px; display: flex; flex-wrap: wrap; gap: 2px 34px; font-size: 13px; }
 .ac-prints small { margin-left: 8px; color: #5f5145; }
+/* Several machines */
+.ac-machine { margin-bottom: 12px; padding: 8px 10px 10px; border: 1px solid #c9d3dc; border-radius: 8px; background: #f7f9fb; }
+.ac-machine > h4, .ac-road h4 { margin: 0 0 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 14px; }
+.ac-machine > h4 small { font-weight: 400; color: #46586a; font-size: 12.5px; }
+.ac-machine > p, .ac-road p { margin: 0; font-size: 13px; color: #46586a; }
+.ac-machine.down { background: #f3f1ef; border-color: #d59a8a; }
+.ac-machine.down > h4 small { color: #8a2f1a; font-weight: 700; }
+.ac-board li.gone { background: #f0eeec; color: #5b524a; border-style: dashed; }
+.ac-road ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.ac-road li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.ac-road .ac-letter { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; min-width: 0; }
+.ac-road small { color: #46586a; font-size: 12.5px; }
+.ac-wire { margin: 0 0 8px; border: 1px solid #ddd3c8; border-radius: 6px; background: #fff; }
+.ac-wire summary { min-height: 40px; padding: 8px 10px; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.ac-wire summary small { margin-left: 12px; color: #5f5145; font-size: 12.5px; }
+.ac-wire ol { list-style: none; margin: 0; padding: 0 10px 8px; display: grid; gap: 4px; }
+.ac-wire li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 14px; padding-top: 4px; border-top: 1px solid #eee6dc; font-size: 13px; }
+.ac-wire li code { overflow-wrap: anywhere; }
+.ac-wire li span { overflow-wrap: anywhere; color: #4c4037; }
+.ac-space { display: block; width: 100%; min-width: 600px; height: auto; }
+.ac-space text { font: 12.5px var(--mono); fill: #2f2a25; }
+.ac-space text.name { font-weight: 700; }
+.ac-space text.mark { fill: #5f5145; font-size: 12px; }
+.ac-space .machine { fill: #e9eff4; }
+.ac-space .axis { stroke: #e2dad0; }
+.ac-space .first { fill: #a8651f; }
+.ac-space .second { fill: #3f6f96; }
+.ac-space g.letter line { stroke: #2f6b4f; stroke-width: 1.5; }
+.ac-space g.letter circle { fill: #2f6b4f; }
+.ac-space g.start line, .ac-space g.answer line { stroke: #6b6b6b; stroke-dasharray: 4 3; }
+.ac-space g.start circle, .ac-space g.answer circle { fill: #6b6b6b; }
+.ac-space g.cut line { stroke: #8a2f1a; stroke-dasharray: 2 3; }
+.ac-space g.cut circle { fill: #8a2f1a; }
+.ac-space g.lost line, .ac-space g.lost path { stroke: #8a2f1a; stroke-width: 1.8; fill: none; }
+.ac-space g.off line { stroke: #8a2f1a; stroke-width: 2; }
+.ac-space g.off text { fill: #8a2f1a; font-weight: 700; paint-order: stroke; stroke: #e9eff4; stroke-width: 5px; }
+.ac-mail th, .ac-mail td { white-space: nowrap; }
+.ac-mail td:nth-child(2) { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
+.ac-mail td:nth-child(3), .ac-mail td:nth-child(4), .ac-mail td:nth-child(5) { text-align: right; }
+.ac-mail tr.lost td { color: #8a2f1a; }

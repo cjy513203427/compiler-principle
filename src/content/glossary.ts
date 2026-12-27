@@ -512,6 +512,8 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'actors', step: 6, term: T('抢占式调度'), english: 'Preemptive scheduling', definition: T('执行得太久就被停下来，换别的先执行，不管它自己愿不愿意。') },
   { lab: 'actors', step: 7, term: T('私有堆'), english: 'Private heap', definition: T('只属于一个 Actor 的堆：收垃圾时只停下它自己，它一结束，整块内存就还掉。') },
   { lab: 'actors', step: 8, term: T('监督'), english: 'Supervision', definition: T('让一个 Actor 看着另一个：它出错停下时会收到通知，再决定要不要重新启动。') },
+  { lab: 'actors', step: 9, term: T('位置透明'), english: 'Location transparency', definition: T('写信的代码不用管对方在哪台机器上：地址里已经记着，运行时自己决定要不要走网络。') },
+  { lab: 'actors', step: 9, term: T('序列化'), english: 'Serialization', definition: T('把内存里的数据写成一串字节，好走网络或存进文件；另一边再照着字节造出一份同样的数据。') },
   { lab: 'objects', step: 1, term: T('封装'), english: 'Encapsulation', definition: T('只让外面看到该用的字段和方法，内部怎么做藏起来，以后改了也不影响别人。') },
   { lab: 'objects', step: 2, term: T('字段偏移'), english: 'Field offset', definition: T('字段离对象开头有几个字节。编译时就算好，机器码用对象的地址加上它来找字段。') },
   { lab: 'objects', step: 3, term: T('多重继承'), english: 'Multiple inheritance', definition: T('一个类直接继承好几个父类。只有一个能放在对象的开头，转换成其余的父类时地址要变。') },

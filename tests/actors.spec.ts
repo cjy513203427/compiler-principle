@@ -83,11 +83,51 @@ test('counting, collecting, an error, the challenge and messages', async ({ page
   await expect(page.getByRole('alert')).toContainText('这里的 receive 没有 after：没有等到信就一直等下去。');
 });
 
+test('actors on several machines: letters as bytes, the diagram, and a machine that fails', async ({ page }) => {
+  await page.goto('/?lab=actors');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const angle = page.getByLabel('选择一个观察角度');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const toEnd = async () => slider.fill((await slider.getAttribute('max')) ?? '');
+
+  await angle.selectOption('ac-nodes');
+  await slider.fill('9');
+  await expect(page.locator('.ac-status span')).toHaveText('第 5 段，main · 第 281 到 501 步');
+  await expect(region('这一段里发生的事').getByRole('listitem').first()).toHaveText('写信给 seller1：{buy,<main>,ann,3}，写成 35 个字节，走网络');
+  const wires = region('写成字节').locator('details');
+  await expect(wires).toHaveCount(6);
+  await expect(wires.first().getByRole('listitem').nth(2)).toHaveText('119 3 98 117 121原子 buy');
+  await expect(wires.nth(1).getByRole('listitem').first()).toBeHidden();
+  await wires.nth(1).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(wires.nth(1).getByRole('listitem').last()).toHaveText('97 12整数 12');
+  await expect(region('机器 b@pc2').getByRole('listitem', { name: 'seller1', exact: true })).toContainText('正在执行');
+  await expect(region('还在路上的').getByRole('listitem').first()).toContainText('main → seller1{buy,<main>,eve,5}还要 15 步');
+
+  await toEnd();
+  const row = (label: string) => region('五种做法的对照').locator('tbody tr').filter({ has: page.getByRole('cell', { name: label, exact: true }) }).locator('td');
+  await expect(row('写成几个字节')).toHaveText(['写成几个字节', '424', '424', '424', '424', '424']);
+  await expect(page.getByRole('img', { name: /每个 Actor 一行/ })).toBeVisible();
+  await expect(region('谁在什么时候执行').locator('.ac-mail tbody tr')).toHaveCount(16);
+
+  await angle.selectOption('ac-down');
+  await slider.fill('8');
+  await expect(region('这一段里发生的事').getByRole('listitem')).toHaveText(['关掉了 b@pc2，上面的 1 个 Actor 全没了']);
+  await expect(region('机器 b@pc2').getByRole('listitem', { name: 'work2', exact: true })).toContainText('跟着机器没了');
+  await toEnd();
+  await expect(region('谁在什么时候执行').locator('.ac-prints li code')).toHaveText(['{3,9,b@pc2}', '{4,b@pc2,noconnection}', '{4,16,c@pc3}', '{5,25,c@pc3}']);
+
+  // The letter that takes the detour is first.
+  await angle.selectOption('ac-order');
+  await toEnd();
+  await expect(region('谁在什么时候执行').locator('.ac-prints li code')).toHaveText(['third', 'first', 'second']);
+});
+
 test('lab 70 fits a phone, sits after lab 69 on the route and says where its material comes from', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?lab=actors');
   const slider = page.getByRole('slider', { name: '当前步骤' });
-  for (const id of ['ac-tickets', 'ac-seats', 'ac-crash']) {
+  for (const id of ['ac-tickets', 'ac-seats', 'ac-crash', 'ac-nodes', 'ac-down']) {
     await page.getByLabel('选择一个观察角度').selectOption(id);
     const last = Number(await slider.getAttribute('max'));
     for (let step = 0; step <= last; step++) {

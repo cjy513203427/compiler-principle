@@ -1,5 +1,8 @@
-/** A random program for lab 70 whose printed lines do not depend on who runs first. Used by the tests only. */
-export function randomActorProgram(seed: number): string {
+/**
+ * A random program for lab 70 whose printed lines do not depend on who runs first. Used by the tests only.
+ * With `spread`, the workers live on up to four machines, and at the end some of these may be switched off.
+ */
+export function randomActorProgram(seed: number, spread = false): string {
   let state = (seed * 2654435761) >>> 0 || 1;
   const random = (count: number) => {
     state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0;
@@ -84,17 +87,32 @@ export function randomActorProgram(seed: number): string {
   functions.push(`worker(${now}) ->\n  receive\n    {ask, ${from}, ${key}, ${load}} -> ${from} ! {${key}, ${value(pick(['int', 'list', 'pair']), scope, 2)}}, worker((${value('int', scope, 1)}) rem 100);\n    {set, ${load}} when ${guard([{ name: load, kind: 'int' }, { name: now, kind: 'int' }])} -> worker(${load});\n    {set, _} -> worker(${now} + 1);\n    stop -> gone\n  end.`);
   const workers = 1 + random(3);
   const main = ['Me = self()'];
-  for (let index = 0; index < workers; index++) main.push(random(2) ? `W${index} = spawn(fun() -> worker(${random(9)}) end)` : `{W${index}, R${index}} = spawn_monitor(fun() -> Start = ${value('int', [], 2)}, worker(Start) end)`);
+  const nodes = ['a@pc1', 'b@pc2', 'c@pc3', 'd@pc4'];
+  // `x@pc9` is a machine that nobody can reach.
+  const homes = Array.from({ length: spread ? workers : 0 }, () => (random(12) === 0 ? 'x@pc9' : pick(nodes)));
+  const at = (index: number) => (spread ? `${homes[index]}, ` : '');
+  for (let index = 0; index < workers; index++) main.push(random(2) ? `W${index} = spawn(${at(index)}fun() -> worker(${random(9)}) end)` : `{W${index}, R${index}} = spawn_monitor(${at(index)}fun() -> Start = ${value('int', [], 2)}, worker(Start) end)`);
+  if (spread) for (let index = 0; index < workers; index++) if (random(3) === 0) main.push(`print(node(W${index}))`);
   const monitored = main.flatMap((line, index) => (line.startsWith('{') ? [index - 1] : []));
-  const asked: string[] = [];
+  let asked: string[] = [];
+  const asks = new Map<string, number>();
   for (let count = 2 + random(4); count > 0; count--) {
-    const to = `W${random(workers)}`;
+    const worker = random(workers);
+    const to = `W${worker}`;
     if (random(3) === 0) main.push(`${to} ! {set, ${random(9)}}`);
-    else { asked.push(`k${count}`); main.push(`${to} ! {ask, Me, k${count}, ${value('list', [], 2)}}`); }
+    else { asked.push(`k${count}`); asks.set(`k${count}`, worker); main.push(`${to} ! {ask, Me, k${count}, ${value('list', [], 2)}}`); }
   }
-  for (let index = 0; index < workers; index++) main.push(`W${index} ! stop`);
+  const answer = (name: string) => `receive {${name}, Got_${name}} -> print({${name}, Got_${name}}) end`;
+  // Machines that are switched off take their workers with them, once these have answered.
+  const off = spread ? nodes.slice(1).filter(() => random(4) === 0) : [];
+  for (let index = 0; index < workers; index++) if (!off.includes(homes[index])) main.push(`W${index} ! stop`);
+  const leaves = (name: string) => off.includes(homes[asks.get(name)!]);
+  main.push(...asked.filter(leaves).map(answer));
+  asked = asked.filter((name) => !leaves(name));
+  off.forEach((node, index) => main.push(`{_, Off${index}} = spawn_monitor(${node}, fun() -> halt() end)`, `receive {'DOWN', Off${index}, process, _, Gone${index}} -> print({${node}, Gone${index}}) end`));
   // A worker may fail; its monitored end is printed, and answers are only awaited while nothing can have gone wrong.
-  for (const index of monitored) main.push(`receive {'DOWN', R${index}, process, _, Why${index}} -> case Why${index} of {Reason${index}, _} -> print({down, Reason${index}}); normal -> print(normal) end end`);
-  for (const name of [...asked].sort(() => random(3) - 1)) main.push(`receive {${name}, Got_${name}} -> print({${name}, Got_${name}}) end`);
-  return `% budget=${2 + random(20)} heap=${20 + random(60)}\nmain() ->\n  ${main.join(',\n  ')}.\n\n${functions.join('\n\n')}`;
+  for (const index of monitored) main.push(off.includes(homes[index]) ? `receive {'DOWN', R${index}, process, _, _} -> print(gone) end` : `receive {'DOWN', R${index}, process, _, Why${index}} -> case Why${index} of {Reason${index}, _} -> print({down, Reason${index}}); ${spread ? `Other${index} -> print(Other${index})` : 'normal -> print(normal)'} end end`);
+  for (const name of [...asked].sort(() => random(3) - 1)) main.push(answer(name));
+  const way = spread ? ` nodes=${nodes.join(',')} net=${random(200)} net(${nodes[random(2)]},${nodes[2 + random(2)]})=${random(400)}` : '';
+  return `% budget=${2 + random(20)} heap=${20 + random(60)}${way}\nmain() ->\n  ${main.join(',\n  ')}.\n\n${functions.join('\n\n')}`;
 }

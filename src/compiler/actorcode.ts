@@ -25,13 +25,14 @@ export type AcInstruction = Partial<AcSpan> & (
   | { op: 'put_tuple'; items: AcOperand[]; to: AcRegister }
   | { op: 'make_fun'; lambda: number; free: AcRegister[]; to: AcRegister; live: number }
   | { op: 'self'; to: AcRegister }
+  | { op: 'node'; of?: AcRegister; to: AcRegister }
   | { op: 'allocate'; slots: number; live: number }
   | { op: 'init_yregs'; slots: number[] }
   | { op: 'deallocate'; slots: number }
   | { op: 'call'; target: number }
   | { op: 'call_last'; target: number; slots: number }
   | { op: 'call_only'; target: number }
-  | { op: 'call_ext'; name: 'spawn' | 'spawn_monitor' | 'print' }
+  | { op: 'call_ext'; name: 'spawn' | 'spawn_monitor' | 'print' | 'halt'; arity: number }
   | { op: 'return' }
   | { op: 'jump'; label: number }
   | { op: 'send' }
@@ -59,7 +60,9 @@ type Step = AcSpan & (
   | { op: 'call'; into?: string; name: string; args: AcExpr[] }
   | { op: 'tail'; name: string; args: AcExpr[] }
   | { op: 'self'; into?: string }
-  | { op: 'spawn'; into?: string; lambda: number; free: string[]; monitor: boolean }
+  | { op: 'node'; into?: string; of?: AcExpr }
+  | { op: 'halt'; into?: string }
+  | { op: 'spawn'; into?: string; lambda: number; node?: AcExpr; free: string[]; monitor: boolean }
   | { op: 'print'; into?: string; value: AcExpr }
   | { op: 'send'; into?: string; to: AcExpr; message: AcExpr }
   | { op: 'match'; pattern: AcExpr; value: AcExpr }
@@ -69,7 +72,8 @@ type Step = AcSpan & (
 type Destination = 'return' | 'drop' | { into: string };
 
 const read = (name: string, at: AcSpan): AcExpr => ({ kind: 'var', name, bound: true, start: at.start, end: at.end });
-const busy = (expr: AcExpr): boolean => ['call', 'self', 'spawn', 'print'].includes(expr.kind) || parts(expr).some(busy);
+const OUTSIDE = ['call', 'self', 'node', 'halt', 'spawn', 'print'];
+const busy = (expr: AcExpr): boolean => OUTSIDE.includes(expr.kind) || parts(expr).some(busy);
 /** Arithmetic can fail, so it may not move past a call. */
 const risky = (expr: AcExpr): boolean => expr.kind === 'arithmetic' || parts(expr).some(risky);
 function parts(expr: AcExpr): AcExpr[] {
@@ -144,7 +148,13 @@ class Compiler {
       }
       case 'self': out.push({ op: 'self', into, ...at }); return finish();
       case 'print': out.push({ op: 'print', into, value: this.simple([expr.value], out, parent)[0], ...at }); return finish();
-      case 'spawn': out.push({ op: 'spawn', into, lambda: this.lambda(expr, parent), free: expr.free, monitor: expr.monitor, ...at }); return finish();
+      case 'halt': out.push({ op: 'halt', into, ...at }); return finish();
+      case 'node': out.push({ op: 'node', into, of: expr.of && this.simple([expr.of], out, parent)[0], ...at }); return finish();
+      case 'spawn': {
+        const node = expr.node && this.simple([expr.node], out, parent)[0];
+        out.push({ op: 'spawn', into, lambda: this.lambda(expr, parent), node, free: expr.free, monitor: expr.monitor, ...at });
+        return finish();
+      }
       case 'case': case 'receive': {
         const value = expr.kind === 'case' ? this.simple([expr.value], out, parent)[0] : undefined;
         out.push({ op: expr.kind, into: destination === 'return' ? undefined : into, last: destination === 'return', value, branches: expr.clauses.map((clause) => ({ clause, steps: this.steps(clause.body, destination, parent) })), ...at });
@@ -164,7 +174,7 @@ class Compiler {
     return exprs.map((expr, index) => {
       if (index > last) return expr;
       let value = expr;
-      if (['call', 'self', 'spawn', 'print'].includes(expr.kind)) {
+      if (OUTSIDE.includes(expr.kind)) {
         const into = this.temporary();
         this.step(expr, { into }, out, parent);
         return read(into, expr);
@@ -207,7 +217,9 @@ class Compiler {
           case 'call': keep(); values(...step.args).forEach((name) => live.add(name)); break;
           case 'tail': live = new Set(values(...step.args)); break;
           case 'self': break;
-          case 'spawn': keep(); step.free.forEach((name) => live.add(name)); break;
+          case 'node': values(...(step.of ? [step.of] : [])).forEach((name) => live.add(name)); break;
+          case 'halt': keep(); break;
+          case 'spawn': keep(); [...step.free, ...values(...(step.node ? [step.node] : []))].forEach((name) => live.add(name)); break;
           case 'print': keep(); values(step.value).forEach((name) => live.add(name)); break;
           case 'send': keep(); values(step.to, step.message).forEach((name) => live.add(name)); break;
           case 'match': values(step.pattern).forEach((name) => live.delete(name)); values(step.value, ...tested(step.pattern)).forEach((name) => live.add(name)); break;
@@ -257,7 +269,7 @@ class Compiler {
 
 /** Bound variables that a pattern compares with. */
 const tested = (pattern: AcExpr): AcExpr[] => (pattern.kind === 'var' ? (pattern.bound ? [pattern] : []) : parts(pattern).flatMap(tested));
-const calls = (steps: Step[]): boolean => steps.some((step) => ['call', 'spawn', 'print', 'send', 'receive'].includes(step.op) || ((step.op === 'case') && step.branches.some((branch) => calls(branch.steps))));
+const calls = (steps: Step[]): boolean => steps.some((step) => ['call', 'spawn', 'print', 'halt', 'send', 'receive'].includes(step.op) || ((step.op === 'case') && step.branches.some((branch) => calls(branch.steps))));
 
 /** Places the values of one clause in registers and writes its instructions. */
 class Places {
@@ -464,14 +476,36 @@ class Places {
         case 'self':
           if (step.into) { const to = this.fresh(); this.push({ op: 'self', to }); this.bind(step.into, to); }
           break;
-        case 'spawn':
-          this.push({ op: 'make_fun', lambda: step.lambda, free: step.free.map((name) => this.at.get(name)!), to: X(0), live: this.next });
-          this.push({ op: 'call_ext', name: step.monitor ? 'spawn_monitor' : 'spawn' });
+        case 'node': {
+          if (!step.of && !step.into) break;
+          const of = step.of && this.register(this.value(step.of));
+          const to = this.fresh();
+          this.push({ op: 'node', of, to });
+          if (step.into) this.bind(step.into, to);
+          break;
+        }
+        case 'halt':
+          this.push({ op: 'call_ext', name: 'halt', arity: 0 });
           this.result(step.into);
           break;
+        case 'spawn': {
+          const name = step.monitor ? 'spawn_monitor' : 'spawn';
+          const free = step.free.map((item) => this.at.get(item)!);
+          if (step.node) {
+            const node = this.register(this.value(step.node));
+            const made = this.fresh();
+            this.push({ op: 'make_fun', lambda: step.lambda, free, to: made, live: made.index });
+            this.at.set('$node', node);
+            this.at.set('$fun', made);
+            this.arguments([read('$node', step), read('$fun', step)]);
+          } else this.push({ op: 'make_fun', lambda: step.lambda, free, to: X(0), live: this.next });
+          this.push({ op: 'call_ext', name, arity: step.node ? 2 : 1 });
+          this.result(step.into);
+          break;
+        }
         case 'print':
           this.arguments([step.value]);
-          this.push({ op: 'call_ext', name: 'print' });
+          this.push({ op: 'call_ext', name: 'print', arity: 1 });
           this.result(step.into);
           break;
         case 'send':
@@ -598,12 +632,13 @@ export function acAssembly({ codes, labels }: AcModule, name: string): string {
       case 'put_tuple': return `{put_tuple2,${o(i.to)},${list(i.items)}}`;
       case 'make_fun': return `{test_heap,{alloc,[{words,0},{floats,0},{funs,1}]},${i.live}}.\n    {make_fun3,${f(codes[i.lambda].entry)},${lambdas++},0,${o(i.to)},${list(i.free)}}`;
       case 'self': return `{bif,self,{f,0},[],${o(i.to)}}`;
+      case 'node': return `{bif,node,{f,0},[${i.of ? o(i.of) : ''}],${o(i.to)}}`;
       case 'allocate': return `{allocate,${i.slots},${i.live}}`;
       case 'init_yregs': return `{init_yregs,{list,[${i.slots.map((slot) => `{y,${slot}}`).join(',')}]}}`;
       case 'deallocate': return `{deallocate,${i.slots}}`;
       case 'call': case 'call_only': return `{${i.op},${codes.find((item) => item.entry === i.target)!.arity},${f(i.target)}}`;
       case 'call_last': return `{call_last,${codes.find((item) => item.entry === i.target)!.arity},${f(i.target)},${i.slots}}`;
-      case 'call_ext': return `{call_ext,1,{extfunc,erlang,${i.name === 'print' ? 'display' : i.name},1}}`;
+      case 'call_ext': return `{call_ext,${i.arity},{extfunc,erlang,${i.name === 'print' ? 'display' : i.name},${i.arity}}}`;
       case 'return': case 'send': case 'remove_message': return i.op;
       case 'jump': return `{jump,${f(i.label)}}`;
       case 'loop_rec': return `{loop_rec,${f(i.fail)},{x,0}}`;
