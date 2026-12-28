@@ -1,5 +1,5 @@
 import { T } from '../i18n';
-import { tfAccesses, type TfAccess, type TfCache, type TfMaps } from './turboshape';
+import { tfAccesses, type TfAccess, type TfCache, type TfFieldRep, type TfMaps } from './turboshape';
 import { TF_BUILTIN, tfIsCompare, tfIsUnary, tfOperate, type TfCondition, type TfExpr, type TfFunction, type TfOperator, type TfSmi, type TfStmt, type TfValue } from './turbolang';
 
 // Lab 94: the levels a JavaScript operator goes through in V8's optimizing compiler. The steps, the names of the nodes
@@ -55,8 +55,9 @@ export function tfWithin(type: TfType, other: TfType): boolean {
   return ordinary && (['minus', 'nan', 'text', 'truth', 'big', 'gap', 'other', 'box'] as const).every((key) => !type[key] || other[key]);
 }
 function meet(a: TfType, b: TfType): TfType {
-  const lo = a.lo === undefined || b.lo === undefined ? undefined : Math.max(a.lo, b.lo);
-  const hi = lo === undefined ? undefined : Math.min(a.hi!, b.hi!);
+  const whole = !a.fraction || !b.fraction;
+  const lo = a.lo === undefined || b.lo === undefined ? undefined : whole ? Math.ceil(Math.max(a.lo, b.lo)) : Math.max(a.lo, b.lo);
+  const hi = lo === undefined ? undefined : whole ? Math.floor(Math.min(a.hi!, b.hi!)) : Math.min(a.hi!, b.hi!);
   const some = lo !== undefined && lo <= hi!;
   return { lo: some ? lo : undefined, hi: some ? hi : undefined, fraction: some && a.fraction && b.fraction, minus: a.minus && b.minus, nan: a.nan && b.nan, text: a.text && b.text, truth: a.truth && b.truth, big: a.big && b.big, gap: a.gap && b.gap, other: a.other && b.other, box: a.box && b.box };
 }
@@ -241,8 +242,16 @@ export interface TfNode {
   maps?: string[];
   /** Objects have been moved to one of these maps: one that still has the old map is brought up to date here, which counts as an effect. */
   migrates?: boolean;
-  /** For reads: where the property comes from. */
+  /** For reads of a constant property: where the property comes from. */
   owner?: object;
+  /** For reads and writes: which property of the object it is, counted from 0; the number inside a box has -1. */
+  index?: number;
+  /** For writes: what the property can hold. */
+  field?: TfFieldRep;
+  /** For writes: what the garbage collector has to be told. */
+  barrier?: 'none' | 'pointer' | 'full';
+  /** For writes: the value is an object that is always there, such as `true`. */
+  fixed?: boolean;
   /** It can only be a pointer, never a small integer. */
   pointer?: boolean;
   /** Whether -0 has to be told from 0. */
@@ -263,7 +272,7 @@ export interface TfNode {
   ordered?: boolean;
   /** Values the interpreter needs if it takes over after this call, or at the end of a round of a loop. */
   keeps?: number[];
-  /** For a TypeGuard: what its value cannot exceed, although its input could. */
+  /** For a TypeGuard: what its value cannot exceed, although its input could. For checks of a Smi: the range of a Smi. */
   bound?: TfType;
 }
 export type TfEnd = { kind: 'goto'; to: number } | { kind: 'branch'; condition: number; yes: number; no: number } | { kind: 'return'; value: number } | { kind: 'stop' };
@@ -314,13 +323,15 @@ export function tfLevel(op: string): TfLevel {
   if (/^(Int32|Int64|Uint32|Float64|Word32|Call$)/.test(op)) return 'machine';
   return 'middle';
 }
+/** What V8 calls the ways of telling the garbage collector about a write. */
+export const TF_BARRIERS: Record<NonNullable<TfNode['barrier']>, string> = { none: 'NoWriteBarrier', pointer: 'PointerWriteBarrier', full: 'FullWriteBarrier' };
 /** Name and parameters of a node, as V8 prints them. */
 export function tfLabel(node: TfNode): string {
   if (node.op === 'Parameter') return `Parameter[${node.value}]`;
   if (node.op === 'HeapConstant') return node.gap ? 'undefined' : JSON.stringify(node.value);
   if (/Constant$/.test(node.op)) return `${node.op}[${Object.is(node.value, -0) ? '-0' : node.value}]`;
   if (node.op === 'Call' || node.op === 'Deoptimize') return `${node.op}[${node.value}]`;
-  if (/^(JSLoadNamed|LoadField)$/.test(node.op)) return `${node.op}[${node.value}]`;
+  if (/^(JSLoadNamed|JSSetNamedProperty|LoadField|StoreField|CheckIf)$/.test(node.op)) return `${node.op}[${node.value}]`;
   if (node.maps) return `${node.op}[${node.maps.join(', ')}]`;
   if (node.op === 'Phi') return node.rep ? `Phi[${node.rep}]` : 'Phi';
   if (node.op === 'TypeGuard') return `TypeGuard[${node.bound!.lo}…${node.bound!.hi}]`;
@@ -462,6 +473,9 @@ function argsInOrder(expr: Operator, chained: boolean): TfExpr[] {
 }
 /** The names that are still read on some way: from the start of an operator on, once it is done, and from the head of a loop on. */
 interface Needed { before: Map<number, Set<string>>; after: Map<number, Set<string>>; heads: Map<number, Set<string>> }
+/** Whether `continue` is used for the loop around these statements. */
+const goesOn = (list: TfStmt[]): boolean => list.some((item) => item.kind === 'continue' || (item.kind === 'if' && (goesOn(item.then) || goesOn(item.otherwise ?? []))));
+const itself = (item: TfStmt) => item.kind === 'assign' && item.value.kind === 'name' && item.value.name === item.name;
 function namesNeeded(fn: TfFunction): Needed {
   type Names = Set<string>;
   const [before, after, heads] = [new Map<number, Names>(), new Map<number, Names>(), new Map<number, Names>()];
@@ -488,10 +502,16 @@ function namesNeeded(fn: TfFunction): Needed {
       case 'or': return condition(item.left, yes, condition(item.right, yes, no));
     }
   };
-  const statements = (list: TfStmt[], rest: Names, out: { break: Names; continue: Names }): Names => list.reduceRight((names, item) => {
+  const statements = (list: TfStmt[], rest: Names, out: { break: Names; continue: Names }, last = false): Names => list.reduceRight((names, item, index) => {
     switch (item.kind) {
       case 'return': return expression(item.value, none);
-      case 'assign': return expression(item.value, new Set([...names].filter((name) => name !== item.name)));
+      case 'store': {
+        after.set(item.site, names);
+        before.set(item.site, new Set([...names, item.object]));
+        return expression(item.value, before.get(item.site)!);
+      }
+      // `r = r` is nothing at all, unless a jump or the head of a loop comes next: up to there V8 puts off loading r.
+      case 'assign': return itself(item) && !(index === list.length - 1 ? !last : /^(break|continue|loop)$/.test(list[index + 1].kind)) ? names : expression(item.value, new Set([...names].filter((name) => name !== item.name)));
       case 'if': return condition(item.condition, statements(item.then, names, out), statements(item.otherwise ?? [], names, out));
       case 'break': return out.break;
       case 'continue': return out.continue;
@@ -499,7 +519,8 @@ function namesNeeded(fn: TfFunction): Needed {
         // What a round needs, the round before has to leave behind: repeat until nothing is added.
         for (let head = heads.get(item.loop) ?? none; ;) {
           const next = statements(item.step, head, out);
-          const body = statements(item.body, next, { break: names, continue: next });
+          // What a `for` does after a round follows the body directly, unless `continue` jumps there.
+          const body = statements(item.body, next, { break: names, continue: next }, item.step.length > 0 && !goesOn(item.body));
           const start = item.condition ? condition(item.condition, body, names) : body;
           const grown = new Set([...head, ...start]);
           heads.set(item.loop, grown);
@@ -509,11 +530,11 @@ function namesNeeded(fn: TfFunction): Needed {
       }
     }
   }, rest);
-  statements(fn.body, none, { break: none, continue: none });
+  statements(fn.body, none, { break: none, continue: none }, true);
   return { before, after, heads };
 }
 /** The names to which these statements give a new value. */
-const assigned = (list: TfStmt[]): string[] => list.flatMap((item) => (item.kind === 'assign' ? [item.name] : item.kind === 'if' ? assigned([...item.then, ...(item.otherwise ?? [])]) : item.kind === 'loop' ? assigned([...item.body, ...item.step]) : []));
+const assigned = (list: TfStmt[]): string[] => list.flatMap((item) => (item.kind === 'assign' ? (itself(item) ? [] : [item.name]) : item.kind === 'if' ? assigned([...item.then, ...(item.otherwise ?? [])]) : item.kind === 'loop' ? assigned([...item.body, ...item.step]) : []));
 /** Step 1: the operators become nodes; the feedback decides which. */
 export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGraph {
   const env: Env = new Map();
@@ -626,6 +647,13 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
       const value = expression(item.value);
       if (!make.enter()) continue;
       if (item.kind === 'assign') { make.env.set(item.name, value); continue; }
+      if (item.kind === 'store') {
+        const at = point(item.site, [value]);
+        if (!hints[item.site]) { unseen(item.site, at, TF_UNSEEN.load); continue; }
+        make.add('JSSetNamedProperty', [make.env.get(item.object)!, value], { site: item.site, value: item.field, ordered: true, keeps: behind(item.site) });
+        make.wrote();
+        continue;
+      }
       const [out] = make.leave(rounds, [value]);
       make.finish({ kind: 'return', value: out });
     }
@@ -760,8 +788,9 @@ export function tfSequence(graph: TfGraph, frames = false): TfNode[] {
 }
 /* ------------------------------------------------------------ properties */
 
-/** Step 2, for a function that reads properties: the maps in the feedback turn a read into a check and a plain load. */
-export interface TfRead { site: number; field: string; /** Empty where the inline cache has given up. */ ways: TfAccess[]; /** Every map it has seen is out of use. */ lost?: boolean }
+/** Step 2, for a function that uses properties: the maps in the feedback turn a read into a check and a plain load, and a
+ * write into checks and a plain store. */
+export interface TfRead { site: number; field: string; writes?: boolean; /** Empty where the inline cache has given up. */ ways: TfAccess[]; /** Every map it has seen is out of use. */ lost?: boolean; /** Too many maps were seen here, but the object was checked further up. */ sure?: boolean }
 /** The maps that a check on the way to this place has let through; not where ways meet. */
 function tfPassed(graph: TfGraph, at: TfBlock, object: number): string[] | undefined {
   for (let block: TfBlock | undefined = at; block;) {
@@ -776,6 +805,7 @@ function tfPassed(graph: TfGraph, at: TfBlock, object: number): string[] | undef
 export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], maps: TfMaps): { graph: TfGraph; reads: TfRead[] } {
   const graph = tfCopy(given);
   const reads: TfRead[] = [];
+  const small = tfRange(-(2 ** (maps.smi - 1)), 2 ** (maps.smi - 1) - 1);
   const add = (block: TfBlock, op: string, inputs: number[], more: Partial<TfNode>) => {
     const id = graph.next++;
     graph.nodes.set(id, { id, op, inputs, ordered: true, ...more });
@@ -786,21 +816,23 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
   /** The maps in the order in which the compiler came across them. */
   const order: string[] = [];
   for (const node of [...graph.nodes.values()]) {
-    if (node.op !== 'JSLoadNamed') continue;
+    const writes = node.op === 'JSSetNamedProperty';
+    if (node.op !== 'JSLoadNamed' && !writes) continue;
     const site = node.site!;
     const field = node.value as string;
     const cache = hints[site] as TfCache;
-    const [object] = node.inputs;
+    const [object, given] = node.inputs;
     const block = homeOf(graph, node.id);
     if (!block) continue;
     const seen = cache.maps.flatMap((id) => maps.current(id)?.id ?? []);
     for (const id of seen) if (!order.includes(id)) order.push(id);
     const passed = tfPassed(graph, block, object);
-    const ways = cache.many ? [] : tfAccesses(passed ? order.filter((id) => passed.includes(id)) : seen, field, maps);
+    // What was checked further up is worth more than what was seen here, even if too much was seen here.
+    const ways = tfAccesses(passed ? order.filter((id) => passed.includes(id)) : seen, field, maps, writes);
     if (!cache.many && !seen.length) {
       // As good as no feedback at all.
       const resume = tfResume(graph).resume.get(site)!.site;
-      reads.push({ site, field, ways: [], lost: true });
+      reads.push({ site, field, ...(writes && { writes }), ways: [], lost: true });
       block.order.splice(block.order.indexOf(node.id));
       add(block, 'Deoptimize', [], { site, resume, value: TF_UNSEEN.load, keeps: graph.points.get(resume) });
       cut(graph, block);
@@ -808,15 +840,25 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
       settle(graph);
       continue;
     }
-    reads.push({ site, field, ways });
+    reads.push({ site, field, ...(writes && { writes }), ...(cache.many && ways.length && { sure: true }), ways });
     if (!ways.length) continue;
     const rest = block.order.splice(block.order.indexOf(node.id)).slice(1);
     const load = (into: TfBlock, way: TfAccess): number => {
       if (way.index === undefined) { const id = graph.next++; graph.nodes.set(id, { id, op: 'HeapConstant', inputs: [], gap: true }); return id; }
-      const type = way.rep === 'Smi' ? tfRange(-(2 ** (maps.smi - 1)), 2 ** (maps.smi - 1) - 1) : way.rep === 'Double' ? { ...NOTHING, box: true } : ANY;
-      const id = add(into, 'LoadField', [object], { site, value: field, type, owner: way.owner, pointer: way.rep === 'HeapObject' });
-      return way.rep === 'Double' ? add(into, 'LoadField', [id], { site, value: BOXED, type: NUMBER, owner: way.owner }) : id;
+      const type = way.rep === 'Smi' ? small : way.rep === 'Double' ? { ...NOTHING, box: true } : ANY;
+      const id = add(into, 'LoadField', [object], { site, value: field, index: way.index, type, owner: way.owner, field: way.rep, pointer: way.rep === 'HeapObject' });
+      return way.rep === 'Double' ? add(into, 'LoadField', [id], { site, value: BOXED, index: IN_BOX, type: NUMBER, field: way.rep, owner: way.owner }) : id;
     };
+    /** What the property cannot hold is found out before anything is written. */
+    const store = (into: TfBlock, { rep, index, owner }: TfAccess): number => {
+      // No object with this map has had the property written, and other code may take it for constant: the interpreter has to do it.
+      if (owner) { const no = graph.next++; graph.nodes.set(no, { id: no, op: 'HeapConstant', inputs: [], value: false }); return add(into, 'CheckIf', [no], { site, value: 'StoreToConstant' }); }
+      const check = { Smi: 'CheckSmi', HeapObject: 'CheckHeapObject', Double: 'CheckNumber', Tagged: undefined }[rep!];
+      const value = check ? add(into, check, [given], { site, ...(rep !== 'Double' && { bound: small }) }) : given;
+      const box = rep === 'Double' ? add(into, 'LoadField', [object], { site, value: field, index, type: { ...NOTHING, box: true }, owner }) : undefined;
+      return add(into, 'StoreField', [box ?? object, value], { site, value: box === undefined ? field : BOXED, index: box === undefined ? index : IN_BOX, field: rep });
+    };
+    const access = writes ? store : load;
     const { end } = block;
     const later = block.sites.splice(block.sites.indexOf(site) + 1);
     const more: TfBlock[] = [];
@@ -824,11 +866,11 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     let here = block;
     const found: { block: TfBlock; value: number }[] = [];
     ways.forEach((way, index) => {
-      if (index === ways.length - 1) { add(here, 'CheckMaps', [object], { site, maps: way.maps, migrates: ways.some((item) => item.maps.some((id) => maps.get(id).target)) }); found.push({ block: here, value: load(here, way) }); return; }
+      if (index === ways.length - 1) { add(here, 'CheckMaps', [object], { site, maps: way.maps, migrates: way.maps.some((id) => maps.get(id).target) }); found.push({ block: here, value: access(here, way) }); return; }
       const condition = add(here, 'CompareMaps', [object], { site, maps: way.maps });
       const [yes, no] = [make([{ block: here.id, side: 'yes' }]), make([{ block: here.id, side: 'no' }])];
       here.end = { kind: 'branch', condition, yes: yes.id, no: no.id };
-      found.push({ block: yes, value: load(yes, way) });
+      found.push({ block: yes, value: access(yes, way) });
       here = no;
     });
     let value = found[0].value;
@@ -836,29 +878,47 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     if (found.length > 1) {
       last = make(found.map((item) => ({ block: item.block.id })));
       for (const item of found) item.block.end = { kind: 'goto', to: last.id };
-      value = graph.next++;
-      graph.nodes.set(value, { id: value, op: 'Phi', inputs: found.map((item) => item.value), block: last.id });
+      if (!writes) {
+        value = graph.next++;
+        graph.nodes.set(value, { id: value, op: 'Phi', inputs: found.map((item) => item.value), block: last.id });
+      }
       for (const id of new Set(tfNext({ ...block, end }))) for (const edge of tfBlock(graph, id).from) if (edge.block === block.id) edge.block = last.id;
       graph.blocks.splice(graph.blocks.indexOf(block) + 1, 0, ...more);
     }
     last.order.push(...rest);
     last.sites.push(...later);
     last.end = end;
-    replace(graph, node.id, value);
+    if (!writes) replace(graph, node.id, value);
     graph.nodes.delete(node.id);
   }
   return { graph: tfTrim(graph), reads };
 }
 /** The number inside the box of a property. */
 const BOXED = 'HeapNumber.value';
+const IN_BOX = -1;
 /** Whether a node runs code that could change objects. */
 const changes = ({ op, still }: TfNode) => (op === 'Call' && !still) || (op.startsWith('JS') && op !== 'JSStackCheck');
-/** A property that is known already is not read again, and maps that are known are not checked again. */
+/** What a property is known to hold: the value last read or written, and whether it is a number out of its box. */
+interface Held { value: number; name: string; boxed: boolean; rep?: TfFieldRep; owner?: object }
+/** For each property, by its place in the object, what is known of which object. */
+type Known = Map<number, Map<number, Held>>;
+/** Two parameters may be the same object, and so may two boxes: a write to one may change the other. */
+function overwrite(known: Known, index: number, name: string): Known {
+  const kept = [...(known.get(index) ?? [])].filter(([, held]) => held.name !== name);
+  return new Map([...known, [index, new Map(kept)]]);
+}
+/** What is known already is not read again: a property that was read or written before, and maps that have been checked.
+ * A property that nobody has ever written keeps its value whatever happens. */
 function forget(graph: TfGraph): TfMerge[] {
-  interface State { maps: Map<number, string>; fields: Map<string, number> }
+  interface State { maps: Map<number, string>; fields: Known; constant: Known }
   const merged: TfMerge[] = [];
   const states = new Map<number, State>();
-  const both = <Key, Item>(list: Map<Key, Item>[]) => new Map([...(list[0] ?? [])].filter(([key, item]) => list.every((other) => other.get(key) === item)));
+  const both = <Key, Item>(list: Map<Key, Item>[], same = (a: Item, b: Item | undefined) => a === b) => new Map([...(list[0] ?? [])].filter(([key, item]) => list.every((other) => same(item, other.get(key)))));
+  /** The same value, or the same constant. */
+  const equal = (a: number, b: number) => { const [one, other] = [graph.nodes.get(a)!, graph.nodes.get(b)!]; return a === b || (/Constant$/.test(one?.op) && one.op === other?.op && one.gap === other.gap && Object.is(one.value, other.value)); };
+  const alike = (a: Held, b?: Held) => !!b && equal(a.value, b.value) && a.name === b.name && a.boxed === b.boxed && a.rep === b.rep && a.owner === b.owner;
+  const every = (list: Known[]): Known => new Map([...(list[0] ?? new Map<number, Map<number, Held>>()).keys()].map((index) => [index, both(list.map((known) => known.get(index) ?? new Map<number, Held>()), alike)]));
+  const note = (known: Known, index: number, object: number, held: Held): Known => new Map([...known, [index, new Map([...(known.get(index) ?? []), [object, held]])]]);
   for (const block of graph.blocks) {
     const ways = forward(block).map(({ block: id, side }): State => {
       const state = states.get(id)!;
@@ -866,26 +926,39 @@ function forget(graph: TfGraph): TfMerge[] {
       const test = side === 'yes' && end.kind === 'branch' ? graph.nodes.get(end.condition)! : undefined;
       return test?.op === 'CompareMaps' ? { ...state, maps: new Map(state.maps).set(test.inputs[0], [...test.maps!].sort().join()) } : state;
     });
-    const state: State = { maps: both(ways.map((way) => way.maps)), fields: both(ways.map((way) => way.fields)) };
+    const state: State = { maps: both(ways.map((way) => way.maps)), fields: every(ways.map((way) => way.fields)), constant: every(ways.map((way) => way.constant)) };
     // What a round may change is not known when the next one begins.
-    if (block.loop && [...roundBlocks(graph, block)].some((id) => tfBlock(graph, id).order.some((item) => changes(graph.nodes.get(item)!)))) state.maps.clear();
+    if (block.loop) for (const id of roundBlocks(graph, block)) for (const item of tfBlock(graph, id).order) {
+      const node = graph.nodes.get(item)!;
+      if (changes(node)) { state.maps.clear(); state.fields = new Map(); }
+      if (node.op === 'StoreField') state.fields = overwrite(state.fields, node.index!, node.value as string);
+    }
     states.set(block.id, state);
     for (const id of [...block.order]) {
       const node = graph.nodes.get(id)!;
-      const [object] = node.inputs;
+      const [object, value] = node.inputs;
       const drop = (kept: number) => { setFree(graph, id); graph.nodes.delete(id); merged.push({ kept, gone: node }); };
-      if (changes(node)) state.maps.clear();
+      if (changes(node)) { state.maps.clear(); state.fields = new Map(); }
       if (node.op === 'CheckMaps' || node.op === 'CompareMaps') {
         const known = state.maps.get(object)?.split(',');
         if (known?.every((map) => node.maps!.includes(map))) {
           if (node.op === 'CheckMaps') drop(object); else { setFree(graph, id); Object.assign(node, { op: 'HeapConstant', inputs: [], value: true, maps: undefined, ordered: undefined }); }
         } else if (node.op === 'CheckMaps') state.maps.set(object, [...node.maps!].sort().join());
       }
-      if (node.op === 'LoadField') {
-        const key = `${object} ${node.value}`;
-        const kept = state.fields.get(key);
-        if (kept === undefined || graph.nodes.get(kept)!.owner !== node.owner) state.fields.set(key, id); else { replace(graph, id, kept); drop(kept); }
+      if (node.op !== 'LoadField' && node.op !== 'StoreField') continue;
+      const index = node.index!;
+      const held: Held = { value: node.op === 'LoadField' ? id : value, name: node.value as string, boxed: node.value === BOXED, rep: node.field, owner: node.owner };
+      const changed = state.fields.get(index)?.get(object);
+      if (node.op === 'StoreField') {
+        if (alike(held, changed)) { drop(value); continue; }
+        state.fields = note(overwrite(state.fields, index, held.name), index, object, held);
+        continue;
       }
+      const before = node.owner && state.constant.get(index)?.get(object);
+      const known = before && before.owner === node.owner ? before : changed;
+      if (known && known.boxed === held.boxed) { replace(graph, id, known.value); drop(known.value); }
+      else if (node.owner) state.constant = note(state.constant, index, object, held);
+      else state.fields = note(state.fields, index, object, held);
     }
   }
   return merged;
@@ -894,7 +967,7 @@ function forget(graph: TfGraph): TfMerge[] {
 /* ---------------------------------------------------------- control flow */
 
 /** What happened to the ways through the function, in words. */
-export type TfTidy = 'returns' | 'empty' | 'known' | 'again' | 'same' | 'through';
+export type TfTidy = 'returns' | 'empty' | 'known' | 'again' | 'same' | 'through' | 'never';
 const phisOf = (graph: TfGraph, block: number) => [...graph.nodes.values()].filter((node) => node.op === 'Phi' && node.block === block);
 function removeEdge(graph: TfGraph, to: number, gone: (edge: TfEdge) => boolean) {
   const block = tfBlock(graph, to);
@@ -1024,6 +1097,23 @@ function through(graph: TfGraph): TfTidy[] {
   }
   return done;
 }
+/** Where a check before a write cannot succeed, nothing that comes behind it is ever reached. */
+function barred(graph: TfGraph, type: (id: number) => TfType): TfTidy[] {
+  const done: TfTidy[] = [];
+  for (const block of [...graph.blocks]) {
+    if (!graph.blocks.includes(block)) continue;
+    const at = block.order.findIndex((id) => { const node = graph.nodes.get(id)!; return node.op === 'StoreField' && node.inputs.some((input) => tfWithin(type(input), NOTHING)); });
+    if (at < 0) continue;
+    const id = graph.next++;
+    graph.nodes.set(id, { id, op: 'Unreachable', inputs: [], ordered: true, site: graph.nodes.get(block.order[at])!.site, type: NOTHING });
+    block.order.splice(at, Infinity, id);
+    cut(graph, block);
+    block.end = { kind: 'stop' };
+    settle(graph);
+    done.push('never');
+  }
+  return done;
+}
 /** Which way a branch goes when that is known, from a constant or from an earlier branch on the same value. */
 function decide(graph: TfGraph, constants = false): TfTidy[] {
   const done: TfTidy[] = [];
@@ -1068,12 +1158,19 @@ function decide(graph: TfGraph, constants = false): TfTidy[] {
   return done;
 }
 
+const cannotBe = (type: TfType, small: TfType) => { const both = meet(type, small); return both.lo === undefined; };
+/** A check before a write that the type of its input answers. */
+const needless = (node: TfNode, type: (id: number) => TfType) => (node.op === 'CheckNumber' && isNumber(type(node.inputs[0]))) || (node.op === 'CheckHeapObject' && cannotBe(type(node.inputs[0]), node.bound!));
 /** Step 2: types from the inputs to the result. */
 function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
   const operator = tfOperatorOf(node.op);
   if (node.op === 'Parameter') return ANY;
   if (node.op === 'LoadField') return node.type!;
   if (node.op === 'JSLoadNamed') return ANY;
+  if (node.op === 'CheckSmi') return meet(type(node.inputs[0]), node.bound!);
+  if (node.op === 'CheckNumber') return meet(type(node.inputs[0]), NUMBER);
+  if (node.op === 'CheckHeapObject') return type(node.inputs[0]);
+  if (node.op === 'StoreField' || node.op === 'JSSetNamedProperty') return NOTHING;
   if (node.gap) return GAP;
   if (typeof node.value === 'boolean') return TRUTH;
   if (/Constant$/.test(node.op)) return constantType(node.value!);
@@ -1244,6 +1341,11 @@ function settled(op: string, given: TfType[]): boolean | undefined {
   // A NaN on either side still makes it false.
   return answer && (a.nan || b.nan) ? undefined : answer;
 }
+/** The same for `<` alone, where V8 also looks at fractions once the types are known better. */
+function apart(op: string, [a, b]: TfType[]): boolean | undefined {
+  if (op !== 'NumberLessThan' || [a, b].some((item) => !tfWithin(item, PLAIN) || item.lo === undefined)) return undefined;
+  return a.hi! < b.lo! ? true : a.lo! >= b.hi! ? false : undefined;
+}
 export interface TfRewrite { node: number; before: string; why: string }
 /** A number whose type leaves only one value is a constant, and so is its text. */
 function fold(node: TfNode): boolean {
@@ -1297,6 +1399,8 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
   const counters = infer(graph);
   const early = new Map([...graph.nodes.values()].map((node) => [node.id, node.type!]));
   const inFront = (node: TfNode, ids: number[]) => putBefore(graph, node.id, ids);
+  /** A constant whose value V8 knows at this step, not only later. */
+  const settledEarly = (id: number) => { const { op } = graph.nodes.get(id)!; const { lo, hi } = early.get(id) ?? type(id); return op === 'NumberConstant' && lo !== undefined && lo === hi; };
   /** Both inputs as strings, with a check where the type does not say so. */
   const strings = (node: TfNode) => node.inputs.map((id) => {
     if (tfWithin(type(id), TEXT)) return id;
@@ -1311,6 +1415,7 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
     const before = node.op;
     if ((node.op === 'Phi' || node.op === 'LoopExitValue') && fold(node)) { if (before === 'Phi') rewrites.push({ node: node.id, before, why: T('类型里只有一个值：换成常数。') }); return; }
     if (node.op === 'ToBoolean') { rewrites.push({ node: node.inputs[0], before: tfLabel(node), why: T('输入已经是真假：不用再转换。') }); replace(graph, node.id, node.inputs[0]); return; }
+    if (needless(node, type) || (node.op === 'CheckSmi' && settledEarly(node.inputs[0]) && tfWithin(type(node.inputs[0]), node.bound!))) { rewrites.push({ node: node.inputs[0], before: tfLabel(node), why: T('输入的类型已经说明了：不用再检查。') }); replace(graph, node.id, node.inputs[0]); setFree(graph, node.id); graph.nodes.delete(node.id); return; }
     const operator = tfOperatorOf(node.op);
     if (!operator) return;
     const was = tfLabel(node);
@@ -1336,7 +1441,7 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       if (tfIsCompare(operator)) {
         change(`NumberLessThan${operator.length > 1 ? 'OrEqual' : ''}`, operator[0] === '>' ? list.reverse() : list, why);
         // V8 looks at the ranges once more after this step, but only for `<`.
-        const late = operator.length === 1 && node.inputs.every((id) => !type(id).minus && !type(id).nan) ? settled(node.op, node.inputs.map(type)) : undefined;
+        const late = apart(node.op, node.inputs.map(type));
         if (late !== undefined) Object.assign(node, { op: 'HeapConstant', inputs: [], value: late, type: TRUTH });
       }
       else if (operator === 'inc' || operator === 'dec') change(operator === 'inc' ? 'NumberAdd' : 'NumberSubtract', [list[0], make('NumberConstant', [], { value: 1 })], why);
@@ -1351,7 +1456,7 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
         node.inputs = node.inputs.map((id) => {
           if (!isNumber(type(id))) return id;
           const text = textOf(type(id));
-          return text ? make('HeapConstant', [], { value: text, joined: true }) : make('NumberToString', [id], { site: node.site });
+          return text ? make('HeapConstant', [], { value: text, joined: text !== 'NaN' }) : make('NumberToString', [id], { site: node.site });
         });
         inputs.splice(0, 2, TEXT, TEXT);
       }
@@ -1375,7 +1480,11 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
         inFront(node, [bound]);
         change('StringConcat', [bound, ...list], why);
       } else if (inputs.every((item) => tfWithin(item, { ...PRIMITIVE, big: true })) && node.inputs.some((id) => graph.nodes.get(id)!.value === '')) {
-        change('JSToString', node.inputs.filter((id) => graph.nodes.get(id)!.value !== ''), T('一边是空字符串：只要把另一边变成字符串。'), true);
+        const [other] = node.inputs.map((id) => graph.nodes.get(id)!).filter(({ value }) => value !== '');
+        if (other?.op === 'HeapConstant' && typeof other.value !== 'string') {
+          change('HeapConstant', [], T('两边都是常数：编译的时候就拼好。'));
+          Object.assign(node, { value: String(other.value), type: TEXT });
+        } else change('JSToString', node.inputs.filter((id) => graph.nodes.get(id)!.value !== ''), T('一边是空字符串：只要把另一边变成字符串。'), true);
       } else if (known.some(Boolean)) {
         change('Call', node.inputs, T('有一边一定是字符串：改成调用只处理这种情况的内置函数。'), true);
         node.value = known[0] ? 'StringAddConvertRight' : 'StringAddConvertLeft';
@@ -1395,7 +1504,7 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
     if (now === last) break;
     last = now;
   }
-  tidied.push(...decide(graph, true));
+  tidied.push(...barred(graph, type), ...decide(graph, true));
   // What only the interpreter would need is not part of the picture.
   return { graph: tfTrim(graph), rewrites: rewrites.filter((item) => shown.has(item.node) || item.node >= start), tidied, counters };
 }
@@ -1482,9 +1591,20 @@ export function tfKnown(given: TfGraph): { graph: TfGraph; merged: TfMerge[]; ti
   const folded = narrow(graph);
   const tidied = decide(graph, true);
   const merged = [...forget(graph), ...mergeRepeated(tfTrim(graph))];
+  // A value that was written takes the place of a read, and may tell more than the read did.
+  for (let more = merged.length; more;) {
+    folded.push(...narrow(graph));
+    const sides = decide(graph, true);
+    const gone = [...forget(tfTrim(graph)), ...mergeRepeated(tfTrim(graph))];
+    tidied.push(...sides);
+    merged.push(...gone);
+    more = sides.length + gone.length;
+  }
   // Leaving out blocks can bring questions together that were apart before.
   tidied.push(...decide(graph), ...through(graph), ...tidy(graph), ...decide(graph), ...tidy(graph));
   merged.push(...mergeRepeated(tfTrim(graph)));
+  folded.push(...narrow(graph));
+  merged.push(...forget(tfTrim(graph)));
   return { graph: tfTrim(graph), merged: merged.filter((item) => shown.has(item.gone.id)), tidied, folded };
 }
 /** Types that have become smaller since the first round of a loop stands on its own. */
@@ -1502,8 +1622,10 @@ function narrow(graph: TfGraph): TfRewrite[] {
         if (value === undefined) change({ op: node.op.replace('Speculative', ''), hint: undefined, ordered: undefined }, T('两边的类型已经是数字：不需要推测，也就不会逆优化。'));
         else { change({ op: 'HeapConstant', inputs: [], value, type: TRUTH, hint: undefined, ordered: undefined }, T('从两边的取值范围就能知道结果：换成常数。')); continue; }
       }
+      const less = apart(node.op, inputs);
+      if (less !== undefined) { change({ op: 'HeapConstant', inputs: [], value: less, type: TRUTH, hint: undefined, ordered: undefined }, T('从两边的取值范围就能知道结果：换成常数。')); continue; }
       if (/^SpeculativeNumber(Add|Subtract|Multiply)$/.test(node.op) && node.hint !== 'SignedSmall' && inputs.every((item) => tfWithin(item, PLAINER))) change({ op: node.op.replace('Speculative', ''), inputs: numbers(node), hint: undefined, ordered: undefined }, T('两边的类型已经是数字：不需要推测，也就不会逆优化。'));
-      if (node.op === 'CheckString' && tfWithin(inputs[0], TEXT)) { replace(graph, node.id, node.inputs[0]); setFree(graph, node.id); graph.nodes.delete(node.id); again = true; continue; }
+      if ((node.op === 'CheckString' && tfWithin(inputs[0], TEXT)) || needless(node, type)) { replace(graph, node.id, node.inputs[0]); setFree(graph, node.id); graph.nodes.delete(node.id); again = true; continue; }
       const zero = node.op === 'NumberToString' ? textOf(inputs[0]) : undefined;
       if (zero) { change({ op: 'HeapConstant', inputs: [], value: zero, joined: true }, T('两边都是常数：编译的时候就拼好。')); continue; }
       const text = node.op === 'StringLength' ? graph.nodes.get(node.inputs[0])! : undefined;
@@ -1515,9 +1637,8 @@ function narrow(graph: TfGraph): TfRewrite[] {
       }
       if (!/^(Phi|TypeGuard|Number(?!Constant))/.test(node.op) || circles(graph, node)) continue;
       const now = meet(typeOfNode(node, type), node.type!);
-      if (tfWithin(node.type!, now)) continue;
+      if (!tfWithin(node.type!, now)) again = true; else if (!node.op.startsWith('Number')) continue;
       node.type = now;
-      again = true;
       if (fold(node)) { setFree(graph, node.id); folded.push({ node: node.id, before, why: T('类型里只有一个值：换成常数。') }); }
     }
   }
@@ -1561,7 +1682,7 @@ export function tfResume(graph: TfGraph): { resume: Map<number, TfPoint>; points
       if (node.op === 'JSStackCheck') { reach(ROUND); state = { last: String(id), at: state.at && { ...state.at, rounds: state.at.rounds + 1 } }; continue; }
       reach(node.site!);
       if (!resume.has(node.site!)) resume.set(node.site!, node.resume !== undefined ? { site: node.resume, rounds: 0 } : state.at!);
-      state = { last: String(id), at: node.op === 'Call' || node.op.startsWith('JS') || node.migrates ? undefined : state.at };
+      state = { last: String(id), at: node.op === 'Call' || node.op === 'StoreField' || node.op.startsWith('JS') || node.migrates ? undefined : state.at };
     }
     // Nothing can fail between here and the return, so the checkpoint is not needed.
     if (alive(block)) reach();
@@ -1595,8 +1716,11 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
   const list = tfSequence(graph, true);
   const shown = tfUsed(graph, false);
   const HALF = withMinus(tfRange(-(2 ** 52), 2 ** 52));
+  const SMALL = tfRange(-(2 ** (smi - 1)), 2 ** (smi - 1) - 1);
   const needs = new Map<number, Truncation>(list.map((node) => [node.id, { need: 'nothing', zeros: true }]));
   const reps = new Map<number, TfRep>();
+  /** Checks that turned out to be unnecessary. */
+  const gone = new Set<number>();
   const limits = new Map<number, TfType>();
   const known = new Map<number, TfType>();
   const typeOf = (id: number) => known.get(id) ?? graph.nodes.get(id)!.type!;
@@ -1622,12 +1746,12 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
       const rep = repOfPhi(node);
       return { uses: node.inputs.map(() => ({ rep, need, zeros })), rep, lower: () => { node.rep = rep; } };
     }
-    if (node.op === 'Deoptimize' || node.op === 'JSStackCheck') return { uses: [], rep: 'tagged' };
+    if (node.op === 'Deoptimize' || node.op === 'JSStackCheck' || node.op === 'Unreachable') return { uses: [], rep: 'tagged' };
     if (node.op === 'TypeGuard') { const rep = repOfPhi(node); return { uses: [{ rep, need, zeros }], rep, lower: () => { node.rep = rep; } }; }
     // Nobody asks for the value, so nobody asks for its inputs either.
     if (phase === 'needs' && need === 'nothing' && (!node.ordered || (node.op.startsWith('SpeculativeSafeInteger') && both(HALF)))) return { uses: node.inputs.map((): Use => ({ rep: 'tagged', need, zeros })), rep: 'tagged' };
     if (phase === 'needs' && need === 'nothing' && node.op === 'LoadField') return { uses: node.inputs.map((): Use => ({ rep: 'tagged', need, zeros })), rep: 'tagged' };
-    if (node.op.startsWith('JS') || node.op === 'Call') return { uses: node.inputs.map(() => TAGGED), rep: 'tagged' };
+    if (node.op.startsWith('JS') || node.op === 'Call') return { uses: node.inputs.map(() => TAGGED), rep: node.op === 'Call' && tfWithin(upper(node.id), TEXT) ? 'pointer' : 'tagged' };
     if (operator && !tfIsCompare(operator)) {
       const speculative = node.op.startsWith('Speculative');
       const hint = node.hint!;
@@ -1688,11 +1812,25 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
     switch (node.op) {
       case 'Parameter':
       case 'HeapConstant': return { uses: [], rep: node.op === 'Parameter' ? 'tagged' : 'pointer' };
+      case 'CheckIf': return { uses: [{ rep: 'bit', need: 'all', zeros: false }], rep: 'none' };
       case 'CheckMaps':
       case 'CompareMaps': return { uses: [{ rep: 'pointer', need: 'all', zeros: false, check: 'HeapObject' }], rep: node.op === 'CheckMaps' ? 'tagged' : 'bit' };
       case 'LoadField': return { uses: [TAGGED], rep: node.value === BOXED ? 'float64' : tfWithin(upper(node.id), SIGNED) ? 'smi' : upper(node.id).box || node.pointer ? 'pointer' : 'tagged' };
+      case 'StoreField': {
+        // Where a small integer is stored, the garbage collector need not be told, even if the property could hold anything.
+        const field = node.field === 'Tagged' && tfWithin(typeOf(b), SMALL) ? 'Smi' : node.field;
+        const use: Use = node.value === BOXED ? { ...FLOAT, need: 'all' } : field === 'Smi' ? { rep: 'smi', need: 'all', zeros: false } : TAGGED;
+        const constant = graph.nodes.get(b)!;
+        const small = node.value === BOXED || field === 'Smi' || (constant.op === 'NumberConstant' && isSmi(constant.value as number, smi));
+        const fixed = !small && (tfWithin(typeOf(b), { ...TRUTH, gap: true }) || constant.value === null || constant.value === '');
+        return { uses: [TAGGED, use], rep: 'tagged', lower: () => { if (fixed) node.fixed = true; node.barrier = small || fixed ? 'none' : field === 'HeapObject' || reps.get(b) === 'pointer' || constant.op === 'NumberConstant' ? 'pointer' : 'full'; } };
+      }
+      case 'CheckSmi': return low && smi === 32 ? { uses: [asWord('SignedSmall')], rep: 'word32' } : { uses: [{ rep: 'smi', need: 'all', zeros: false, check: 'SignedSmall' }], rep: 'smi' };
+      case 'CheckHeapObject': return { uses: [cannotBe(typeOf(a), node.bound!) ? TAGGED : { rep: 'pointer', need: 'all', zeros: false, check: 'HeapObject' }], rep: 'pointer' };
+      case 'CheckNumber': { const rep = repOfPhi(node); return isNumber(typeOf(a)) ? { uses: [{ rep, need, zeros }], rep, lower: () => { gone.add(node.id); } } : { uses: [TAGGED], rep: 'tagged' }; }
       case 'PlainPrimitiveToNumber': {
         if (tfWithin(upper(a), TEXT)) return { uses: [TAGGED], rep: 'tagged', lower: to('StringToNumber') };
+        if (tfWithin(upper(a), TRUTH)) return { uses: [TRUE], rep: 'word32' };
         const [rep, name] = low ? ['word32', 'Word32'] as const : ['float64', 'Float64'] as const;
         return tfWithin(upper(a), PLAINER) ? { uses: [low ? LOW : FLOAT], rep } : { uses: [TAGGED], rep, lower: to(`PlainPrimitiveTo${name}`) };
       }
@@ -1776,6 +1914,17 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
     if (node.gap && use.rep === 'float64') return add('Float64Constant', [], { value: NaN });
     if (use.rep === 'bit') return rep === 'bit' ? id : typeof node.value === 'boolean' ? add('Int32Constant', [], { value: node.value ? 1 : 0 }) : pure('ChangeTaggedToBit');
     if (use.rep === 'tagged' || use.rep === 'smi' || use.rep === 'pointer') {
+      // A number that has to be a pointer gets a box, whatever its value is.
+      if (use.check === 'HeapObject' && (rep === 'word32' || rep === 'float64')) return pure('ChangeFloat64ToTaggedPointer', rep === 'float64' ? id : pure(signed ? 'ChangeInt32ToFloat64' : 'ChangeUint32ToFloat64'));
+      if (use.check === 'SignedSmall' && rep === 'word32' && !within(SMALL)) return signed && smi === 32 ? pure('ChangeInt32ToTagged') : checked(signed ? 'CheckedInt32ToTaggedSigned' : 'CheckedUint32ToTaggedSigned');
+      if (use.check === 'SignedSmall' && rep === 'float64' && !within(SMALL)) {
+        const whole = signed ? pure('ChangeFloat64ToInt32') : checked('CheckedFloat64ToInt32', { zero: type.minus ? 'check' : 'dont' });
+        if (smi === 32) return pure('ChangeInt32ToTagged', whole);
+        const made = add('CheckedInt32ToTaggedSigned', [whole], { site: user?.site, ordered: true });
+        putBefore(graph, user!.id, [made]);
+        return made;
+      }
+      if (use.check === 'SignedSmall' && rep === 'bit') { const made = add('CheckedTaggedToTaggedSigned', [pure('ChangeBitToTagged')], { site: user?.site, ordered: true }); putBefore(graph, user!.id, [made]); return made; }
       if (rep === 'word32') return pure(within(tfRange(-(2 ** 30), 2 ** 30 - 1)) ? 'ChangeInt31ToTaggedSigned' : signed ? 'ChangeInt32ToTagged' : 'ChangeUint32ToTagged');
       if (rep === 'bit') return pure('ChangeBitToTagged');
       if (rep === 'float64') {
@@ -1784,10 +1933,12 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
         if (unsigned) return pure('ChangeUint32ToTagged', pure('ChangeFloat64ToUint32'));
         return pure('ChangeFloat64ToTagged', id, { zero: type.minus ? 'check' : 'dont' });
       }
-      if (use.rep === 'smi' && rep !== 'smi') return checked('CheckedTaggedToTaggedSigned');
+      if (use.rep === 'smi' && rep !== 'smi') return within(SMALL) && !use.check ? pure('ChangeTaggedToTaggedSigned') : checked('CheckedTaggedToTaggedSigned');
       if (use.rep === 'pointer' && rep !== 'pointer' && use.check) return checked('CheckedTaggedToTaggedPointer');
       return id;
     }
+    // true and false count as 1 and 0.
+    if (rep === 'bit') return use.rep === 'float64' ? pure('ChangeUint32ToFloat64') : id;
     if (use.rep === 'float64') {
       if (rep === 'float64') return id;
       if (rep === 'smi') return pure('ChangeInt32ToFloat64', pure('ChangeTaggedSignedToInt32'));
@@ -1817,7 +1968,7 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
   }
   for (const { end } of graph.blocks) if (end.kind === 'return') end.value = convert(end.value, TAGGED); else if (end.kind === 'branch') end.condition = convert(end.condition, TRUE);
   // The conversion of its input is all that is left of it.
-  for (const node of list) if (/^(PlainPrimitiveToNumber|NumberToU?[Ii]nt32)$/.test(node.op)) replace(graph, node.id, node.inputs[0]);
+  for (const node of list) if (/^(PlainPrimitiveToNumber|NumberToU?[Ii]nt32|CheckSmi|CheckHeapObject)$/.test(node.op) || gone.has(node.id)) { replace(graph, node.id, node.inputs[0]); setFree(graph, node.id); }
   return { graph: tfTrim(graph, false), choices };
 }
 
@@ -1831,11 +1982,12 @@ function mergeRepeated(graph: TfGraph): TfMerge[] {
   const home = new Map(graph.blocks.flatMap((block) => block.order.map((id) => [id, block.id])));
   for (const { id } of tfSequence(graph)) {
     const node = graph.nodes.get(id)!;
-    if (/^(Parameter|Call|JS|Speculative|Deoptimize|LoadField|CheckMaps|CompareMaps|LoopExitValue|TypeGuard)/.test(node.op)) continue;
+    if (/^(Parameter|Call|JS|Speculative|Deoptimize|LoadField|StoreField|CheckMaps|CompareMaps|LoopExitValue|TypeGuard)/.test(node.op)) continue;
     const block = home.get(id);
     // A check counts only where every way has made it; a value that floats is the same everywhere.
     const seen = block === undefined ? first : checksAt(graph, checked, block);
-    const kept = seen.get(keyOf(node));
+    // What is a small integer is a number, too.
+    const kept = seen.get(keyOf(node)) ?? (node.op === 'CheckNumber' ? seen.get(keyOf({ ...node, op: 'CheckSmi' })) : undefined);
     if (kept === undefined) { seen.set(keyOf(node), id); continue; }
     replace(graph, id, kept);
     setFree(graph, id);
@@ -1855,10 +2007,10 @@ function checksAt(graph: TfGraph, checked: Map<number, Map<string, number>>, blo
 export function tfGeneric(given: TfGraph): { graph: TfGraph; calls: number[]; merged: TfMerge[] } {
   const graph = tfCopy(given);
   const calls: number[] = [];
-  for (const node of [...graph.nodes.values()]) if (node.op === 'JSLoadNamed') {
+  for (const node of [...graph.nodes.values()]) if (node.op === 'JSLoadNamed' || node.op === 'JSSetNamedProperty') {
     const name = graph.next++;
     graph.nodes.set(name, { id: name, op: 'HeapConstant', inputs: [], value: node.value });
-    Object.assign(node, { value: 'LoadIC_Megamorphic', op: 'Call', inputs: [...node.inputs, name] });
+    Object.assign(node, { value: node.op === 'JSLoadNamed' ? 'LoadIC_Megamorphic' : 'StoreIC_Megamorphic', op: 'Call', inputs: [node.inputs[0], name, ...node.inputs.slice(1)] });
     calls.push(node.id);
   } else if (node.op.startsWith('JS') && node.op !== 'JSStackCheck') {
     Object.assign(node, { value: node.op.slice(2), op: 'Call', hint: undefined });

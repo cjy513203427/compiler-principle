@@ -504,6 +504,7 @@ describe('glossary', () => {
     'safepoint 检查点': 'a place that polls for a pause, explained in place',
     'linking 内置函数': 'a function that GCC provides itself, explained in place',
     'specialize 内置函数': 'the source of the operation, explained in place',
+    'tiered 迁移': 'plain verb: local variables move from one frame to another',
   };
   // Everyday words that are also glossary terms; matches are nearly always the everyday sense
   // (树根, 根据, 引用变量, 本项目, 运算对象, 规则冲突, a function in a program, which scanner rule wins: 规则优先级,

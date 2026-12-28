@@ -676,4 +676,6 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 17, term: T('停用的隐藏类'), english: 'Deprecated map', definition: T('属性的存法变宽以后不再给新对象用的隐藏类；旧对象碰到时会搬到新的上去。') },
   { lab: 'turbofan', step: 17, term: T('代码依赖'), english: 'Code dependency', definition: T('编译时靠着、却没有在代码里检查的事实；它一变，这份代码就作废。') },
   { lab: 'turbofan', step: 20, term: T('循环剥离'), english: 'Loop peeling', definition: T('把循环的第一轮复制一份，放在循环前面单独做；第一轮查过、算过而每一轮都一样的，循环里就不用再做。') },
+  { lab: 'turbofan', step: 25, term: T('迁移'), english: 'Instance migration', definition: T('把用着旧隐藏类的对象搬到新的隐藏类上：属性照新的存法重放一遍，对象还是原来那一个。') },
+  { lab: 'turbofan', step: 25, term: T('惰性逆优化'), english: 'Lazy deoptimization', definition: T('代码正停在一次调用里的时候作废：不能马上离开，等被调用的函数返回，再从那里交给解释器。') },
 ];

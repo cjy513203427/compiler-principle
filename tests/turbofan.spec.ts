@@ -130,9 +130,10 @@ test('turbofan: hidden classes, and code that is thrown away', async ({ page }) 
   await page.getByRole('button', { name: '编译并运行', exact: true }).click();
   await end();
   await expect(calls.last()).toHaveText(/83.*一样.*编译出来的代码/);
-  await editor.fill((await editor.inputValue()).replace('return', 'p.x = 1; return'));
+  // An object cannot get a property that it does not have yet.
+  await editor.fill((await editor.inputValue()).replace('return', 'p.z = 1; return'));
   await page.getByRole('button', { name: '编译并运行', exact: true }).click();
-  await expect(page.locator('.diagnostic, [role="alert"]').first()).toBeVisible();
+  await expect(page.locator('.diagnostic, [role="alert"]').first()).toContainText('给对象加属性会换隐藏类');
 });
 
 test('turbofan: basic blocks stay inside the figure on a phone', async ({ page }) => {
@@ -218,4 +219,73 @@ test('turbofan: loops stay inside the figure on a phone', async ({ page }) => {
   });
   expect(left).toBeGreaterThanOrEqual(from);
   expect(right).toBeLessThanOrEqual(to);
+});
+
+test('turbofan: writing a property, what the objects hold, and the write barrier', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const rows = (name: string) => region(name).locator('tbody tr');
+  const told = region('这一步');
+  const until = async (text: string) => {
+    for (let step = 0; step < 40; step++) {
+      if ((await told.textContent())!.includes(text)) return;
+      await page.keyboard.press('ArrowRight');
+    }
+    throw new Error(`no step says ${text}`);
+  };
+  const start = async (id: string) => {
+    await preset.selectOption(id);
+    await slider.fill('0');
+    await slider.focus();
+  };
+
+  await start('tf-store');
+  await until('再往固定的位置写');
+  await expect(rows('每次写属性怎样写')).toHaveText([/p\.count = ….*M1.*是不是 Smi.*写进第 1 个属性/]);
+  await until('刚刚写进去，值就在手边');
+  // One read for p.count += n; the one behind it takes the sum.
+  await expect(region('节点图').locator('.tf-box').filter({ hasText: 'LoadField' })).toHaveCount(1);
+  await until('发现“not a Smi”，逆优化');
+  await expect(rows('对象里放着什么')).toHaveText([/tally.*M1 → M2.*count: 6.*count: 6\.5.*一样/]);
+  await until('第 2 次编译');
+  await until('再往固定的位置写');
+  await expect(rows('每次写属性怎样写')).toHaveText([/M2.*是不是数字.*HeapNumber/]);
+  await page.keyboard.press('End');
+  await expect(rows('编译以后的每次调用')).toHaveText([/6.*一样.*第 1 次编译的代码/, /6\.5.*一样.*逆优化：not a Smi/, /7\.5.*一样.*第 2 次编译的代码/]);
+
+  await start('tf-barrier');
+  await until('写屏障（write barrier）');
+  await expect(rows('写屏障')).toHaveText([/label.*PointerWriteBarrier.*一定是指针/, /size.*NoWriteBarrier.*一定是 Smi/, /last.*FullWriteBarrier.*先看是哪一种/]);
+
+  await start('tf-lazy');
+  await until('内置函数一返回，代码就作废');
+  await expect(region('put(main, main, "lab ") 执行的代码').locator('.tf-stop')).toContainText('StoreIC_Megamorphic');
+  await expect(rows('对象里放着什么')).toHaveText([/main.*v: 3.*v: "lab ".*一样/, /main.*v: 3.*v: "lab ".*一样/]);
+
+  // Two parameters that are one object: the second read must see what q.x = 1 has written.
+  await start('tf-alias');
+  await page.keyboard.press('End');
+  await expect(rows('编译以后的每次调用')).toHaveText([/55.*一样/, /51.*一样/]);
+  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+  await editor.fill((await editor.inputValue()).replace('  q.x = 1;', '  q.x = 7;'));
+  await page.getByRole('button', { name: '编译并运行', exact: true }).click();
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect(rows('编译以后的每次调用')).toHaveText([/55.*一样/, /57.*一样/]);
+});
+
+test('turbofan: the tables about writes stay inside the page on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/?lab=turbofan');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  for (const id of ['tf-barrier', 'tf-lazy']) {
+    await page.getByLabel('选择一个观察角度').selectOption(id);
+    const last = Number(await slider.getAttribute('max'));
+    for (let step = 0; step <= last; step++) {
+      await slider.fill(String(step));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${id} ${step}`).toBeLessThanOrEqual(390);
+    }
+  }
 });
