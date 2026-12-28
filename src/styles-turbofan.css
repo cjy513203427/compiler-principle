@@ -24,6 +24,7 @@
 .tf-frame > rect { fill: #ffffff; stroke: #aeb8d0; stroke-width: 1.2; }
 .tf-graph .tf-name { font: 700 12px/1 var(--mono); fill: #33477c; }
 .tf-way { fill: none; stroke: #33477c; stroke-width: 2; }
+.tf-way.tf-back { stroke-dasharray: 6 4; }
 .tf-graph .tf-side { font-family: inherit; font-size: 12.5px; font-weight: 600; fill: #33477c; }
 .tf-fields { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .tf-table .tf-fields small { display: inline; }

@@ -3,11 +3,11 @@ import { CompileError } from './model';
 
 // Lab 94: the program a visitor writes. It is JavaScript that Node runs with --allow-natives-syntax: one small function,
 // calls that give the interpreter something to observe, `%OptimizeFunctionOnNextCall(f)`, and calls that run the
-// optimized code; the function can be compiled again later. The function may branch and may read properties of the
-// objects it is called with. A `builtin` block replaces one of the builtins of the interpreter; that part is made for
+// optimized code; the function can be compiled again later. The function may branch, may repeat statements and may read
+// properties of the objects it is called with. A `builtin` block replaces one of the builtins of the interpreter; that part is made for
 // this page.
 
-export const TF_LIMITS = { code: 2000, params: 3, operators: 12, warm: 6, later: 10, compiles: 3, branches: 6, fields: 4, text: 40, depth: 24, builtin: 60 };
+export const TF_LIMITS = { code: 2000, params: 3, operators: 12, warm: 6, later: 10, compiles: 3, branches: 6, loops: 2, steps: 400, fields: 4, text: 40, depth: 24, builtin: 60 };
 export interface TfSpan { start: number; end: number }
 const fail = (at: TfSpan, message: string): never => { throw new CompileError({ stage: 'turbofan', message, start: at.start, end: at.end }); };
 
@@ -18,8 +18,9 @@ export type TfArgument = TfValue | TfObject;
 export const tfIsObject = (value: TfArgument): value is TfObject => typeof value === 'object' && value !== null;
 export type TfArithmetic = '+' | '-' | '*' | '|' | '&' | '^' | '<<' | '>>' | '>>>';
 export type TfCompare = '<' | '<=' | '>' | '>=';
-/** `neg` is the minus sign in front of a value. */
-export type TfOperator = TfArithmetic | TfCompare | 'neg';
+/** `neg` is the minus sign in front of a value, `inc` and `dec` are `x++` and `x--`. */
+export type TfOperator = TfArithmetic | TfCompare | 'neg' | 'inc' | 'dec';
+export const tfIsUnary = (operator: TfOperator) => /^[a-z]/.test(operator);
 export type TfExpr = TfSpan & (
   | { kind: 'constant'; value: number | string }
   | { kind: 'name'; name: string }
@@ -36,6 +37,10 @@ export type TfCondition = TfSpan & (
 export type TfStmt = TfSpan & (
   | { kind: 'assign'; name: string; value: TfExpr }
   | { kind: 'if'; condition: TfCondition; then: TfStmt[]; otherwise?: TfStmt[] }
+  /** `while` and `for`; `step` is what a `for` does after every round. Without a condition only `break` and `return` lead out. */
+  | { kind: 'loop'; loop: number; condition?: TfCondition; body: TfStmt[]; step: TfStmt[] }
+  | { kind: 'break' }
+  | { kind: 'continue' }
   | { kind: 'return'; value: TfExpr }
 );
 export interface TfFunction extends TfSpan { name: string; params: string[]; /** The parameters whose properties are read. */ objects: Set<string>; body: TfStmt[] }
@@ -62,7 +67,7 @@ export interface TmBuiltinSource extends TfSpan { name: string; params: string[]
 
 export const TF_BUILTIN: Record<TfOperator, string> = {
   '+': 'Add', '-': 'Subtract', '*': 'Multiply', '|': 'BitwiseOr', '&': 'BitwiseAnd', '^': 'BitwiseXor', '<<': 'ShiftLeft', '>>': 'ShiftRight', '>>>': 'ShiftRightLogical',
-  '<': 'LessThan', '<=': 'LessThanOrEqual', '>': 'GreaterThan', '>=': 'GreaterThanOrEqual', neg: 'Negate',
+  '<': 'LessThan', '<=': 'LessThanOrEqual', '>': 'GreaterThan', '>=': 'GreaterThanOrEqual', neg: 'Negate', inc: 'Increment', dec: 'Decrement',
 };
 const PRECEDENCE: Record<string, number> = { '|': 1, '^': 2, '&': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '<<': 5, '>>': 5, '>>>': 5, '+': 6, '-': 6, '*': 7 };
 export const tfIsCompare = (operator: string): operator is TfCompare => PRECEDENCE[operator] === 4;
@@ -86,6 +91,8 @@ export function tfOperate(operator: TfOperator, left: TfValue, right?: TfValue):
     case '>': return a > b;
     case '>=': return a >= b;
     case 'neg': return -a;
+    case 'inc': return Number(left) + 1;
+    case 'dec': return Number(left) - 1;
   }
 }
 export function tfText(value: TfArgument): string {
@@ -94,7 +101,7 @@ export function tfText(value: TfArgument): string {
 }
 
 interface Token extends TfSpan { kind: 'name' | 'number' | 'string' | 'sign' | 'native' | 'eof'; text: string; value?: number | string }
-const SIGNS = ['>>>', '<<', '>>', '<=', '>=', '&&', '||', '(', ')', '{', '}', ',', ';', '=', '?', ':', '.', '+', '-', '*', '|', '&', '^', '<', '>', '!'];
+const SIGNS = ['>>>=', '>>>', '<<=', '>>=', '<<', '>>', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '|=', '&=', '^=', '(', ')', '{', '}', ',', ';', '=', '?', ':', '.', '+', '-', '*', '|', '&', '^', '<', '>', '!'];
 function scan(code: string): { tokens: Token[]; smi: TfSmi } {
   const tokens: Token[] = [];
   let smi: TfSmi = 32;
@@ -150,10 +157,11 @@ function scan(code: string): { tokens: Token[]; smi: TfSmi } {
   return { tokens, smi };
 }
 
+type Flow = Map<string, boolean>;
 interface Name { how: 'param' | 'const' | 'let'; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean; /** A parameter is an object or not, depending on how it is used first. */ object?: boolean }
 /** Names every object has already. */
 const TAKEN = new Set(Object.getOwnPropertyNames(Object.prototype));
-const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class']);
+const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'do', 'break', 'continue', 'in', 'switch', 'case', 'default', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class']);
 class Parser {
   private cursor = 0;
   private depth = 0;
@@ -165,6 +173,9 @@ class Parser {
   private used = new Set<string>();
   /** Whether the statement being read can be reached. */
   private live = true;
+  private count = 0;
+  /** The loops around the statement being read, with which names have a value on each way out and on each way to the next round. */
+  private loops: { breaks: Flow[]; continues: Flow[] }[] = [];
   constructor(private tokens: Token[], private code: string) {}
 
   private peek(ahead = 0) { return this.tokens[Math.min(this.cursor + ahead, this.tokens.length - 1)]; }
@@ -318,71 +329,145 @@ class Parser {
       const list: TfStmt[] = [];
       while (!this.is('}')) {
         if (this.eat(';')) continue;
-        if (!this.live) fail(this.peek(), list.at(-1)?.kind === 'if' ? T('两条路都已经 return，后面的代码不会运行。') : T('return 后面的代码不会运行。'));
-        const item = this.step();
-        if (item) list.push(item);
+        const last = list.at(-1)?.kind;
+        if (!this.live) fail(this.peek(), last === 'if' ? T('两条路都不会走到这里，后面的代码不会运行。') : last === 'loop' ? T('这个循环只会用 return 结束，后面的代码不会运行。') : T('{#0} 后面的代码不会运行。', last ?? 'return'));
+        list.push(...this.step());
       }
       this.take('}');
       for (const name of [...this.names.keys()]) if (!outer.includes(name)) this.names.delete(name);
       return list;
     });
   }
-  private step(): TfStmt | undefined {
+  private step(): TfStmt[] {
     const token = this.peek();
-    if (this.is('let') || this.is('const')) {
-      const how = this.take().text as 'let' | 'const';
-      const name = this.name(T('一个变量名'));
-      if (this.used.has(name.text)) fail(name, T('名字 {#0} 用了两次。', name.text));
-      if (how === 'let' && !this.is('=')) { this.declare(name, { how, set: false }); this.eat(';'); return undefined; }
-      this.take('=');
-      const value = this.expression();
-      this.declare(name, { how, set: true, truth: this.truth(value) });
-      this.eat(';');
-      return { kind: 'assign', name: name.text, value, start: token.start, end: value.end };
-    }
+    if (this.is('let') || this.is('const')) { const list = this.declaration(); this.eat(';'); return list; }
     if (this.eat('if')) {
       this.take('(');
       const condition = this.condition(0);
       this.take(')');
-      const before = new Map([...this.names].map(([name, item]) => [name, item.set]));
+      const before = this.flow()!;
       const then = this.branch();
-      const [first, reached] = [new Map([...this.names].map(([name, item]) => [name, item.set])), this.live];
-      this.live = true;
-      for (const [name, item] of this.names) item.set = before.get(name)!;
+      const first = this.flow();
+      this.go(before);
       const otherwise = this.eat('else') ? this.branch() : undefined;
-      // A way that has returned does not count.
-      for (const [name, item] of this.names) item.set = (!reached || first.get(name)!) && (!this.live || item.set);
-      this.live ||= reached;
-      return { kind: 'if', condition, then, otherwise, start: token.start, end: this.previous().end };
+      // A way that has left does not count.
+      this.go(first, this.flow());
+      return [{ kind: 'if', condition, then, otherwise, start: token.start, end: this.previous().end }];
+    }
+    if (this.is('while') || this.is('for')) return this.loop();
+    if (this.is('do')) fail(token, T('这里不支持 do … while，请写成 while 或 for。'));
+    if (this.is('break') || this.is('continue')) {
+      const kind = this.take().text as 'break' | 'continue';
+      const loop = this.loops.at(-1);
+      if (!loop) return fail(token, T('{#0} 只能写在循环里。', kind));
+      loop[`${kind}s`].push(this.flow()!);
+      this.eat(';');
+      this.live = false;
+      return [{ kind, start: token.start, end: token.end }];
     }
     if (this.eat('return')) {
       const value = this.expression();
       this.eat(';');
       this.live = false;
-      return { kind: 'return', value, start: token.start, end: value.end };
+      return [{ kind: 'return', value, start: token.start, end: value.end }];
     }
-    if (token.kind === 'name' && !WORDS.has(token.text) && this.is('=', 1)) {
-      const { text: name } = this.take();
-      const item = this.names.get(name);
-      if (!item) return fail(token, T('没有叫 {#0} 的参数或变量。', name));
-      if (item.how === 'const') fail(token, T('{#0} 是用 const 声明的，不能再赋值。', name));
-      if (item.object) fail(token, T('{#0} 是一个对象，这里只能读它的属性。', name));
-      item.object = false;
+    if ((token.kind === 'name' && !WORDS.has(token.text)) || this.is('++') || this.is('--')) { const item = this.assignment(); this.eat(';'); return [item]; }
+    return fail(token, T('函数里只能写 let、const、赋值、if、while、for、break、continue 和 return，实际读到「{#0}」。', token.text));
+  }
+  /** Which names have a value on the way to this place; nothing if no way leads here. */
+  private flow(): Flow | undefined { return this.live ? new Map([...this.names].map(([name, item]) => [name, item.set])) : undefined; }
+  /** These ways meet: a name has a value if it has one on all of them. */
+  private go(...ways: (Flow | undefined)[]) {
+    const real = ways.filter((way) => way !== undefined);
+    this.live = real.length > 0;
+    if (this.live) for (const [name, item] of this.names) item.set = real.every((way) => way.get(name) ?? true);
+  }
+  private declaration(): TfStmt[] {
+    const token = this.peek();
+    const how = this.take().text as 'let' | 'const';
+    const list: TfStmt[] = [];
+    do {
+      const name = this.name(T('一个变量名'));
+      if (this.used.has(name.text)) fail(name, T('名字 {#0} 用了两次。', name.text));
+      if (how === 'let' && !this.is('=')) { this.declare(name, { how, set: false }); continue; }
       this.take('=');
       const value = this.expression();
-      const truth = this.truth(value);
-      if (item.truth !== undefined && item.truth !== truth) fail(value, T('{#0} 不能有时存比较的结果，有时存别的值。', name));
-      Object.assign(item, { set: true, truth });
-      this.eat(';');
-      return { kind: 'assign', name, value, start: token.start, end: value.end };
+      this.declare(name, { how, set: true, truth: this.truth(value) });
+      list.push({ kind: 'assign', name: name.text, value, start: list.length ? name.start : token.start, end: value.end });
+    } while (this.eat(','));
+    return list;
+  }
+  /** `x = …`, `x += …`, `x++` or `++x`. */
+  private assignment(): TfStmt {
+    const token = this.take();
+    const first = token.kind === 'sign' ? token.text : undefined;
+    const target = first ? this.name(T('一个变量名')) : token;
+    const { text: name } = target;
+    const item = this.names.get(name);
+    if (!item) return fail(target, T('没有叫 {#0} 的参数或变量。', name));
+    if (item.how === 'const') fail(target, T('{#0} 是用 const 声明的，不能再赋值。', name));
+    if (item.object) fail(target, T('{#0} 是一个对象，这里只能读它的属性。', name));
+    const sign = first ? undefined : this.take();
+    const own: TfExpr = { kind: 'name', name, start: target.start, end: target.end };
+    let value: TfExpr;
+    const word = first ?? sign!.text;
+    if (sign?.kind !== 'sign' && !first) return fail(sign!, T('期望「{#0}」，实际读到「{#1}」。', '=', sign!.text));
+    if (word === '=') value = this.expression();
+    else {
+      if (!item.set) fail(target, T('有一条路走到这里时，{#0} 还没有值。', name));
+      if (item.how === 'param') item.object = false;
+      if (word === '++' || word === '--') value = this.operator(word === '++' ? 'inc' : 'dec', [own], { start: token.start, end: this.previous().end });
+      else if (word.length > 1 && word.endsWith('=') && word.slice(0, -1) in PRECEDENCE && !tfIsCompare(word)) { const right = this.expression(); value = this.operator(word.slice(0, -1) as TfOperator, [own, right], { start: target.start, end: right.end }); }
+      else return fail(sign!, T('期望「{#0}」，实际读到「{#1}」。', '=', word));
     }
-    return fail(token, T('函数里只能写 let、const、赋值、if 和 return，实际读到「{#0}」。', token.text));
+    if (item.how === 'param') item.object = false;
+    const truth = this.truth(value);
+    if (item.truth !== undefined && item.truth !== truth) fail(value, T('{#0} 不能有时存比较的结果，有时存别的值。', name));
+    Object.assign(item, { set: true, truth });
+    return { kind: 'assign', name, value, start: token.start, end: value.end };
+  }
+  private loop(): TfStmt[] {
+    const token = this.take();
+    const loop = ++this.count;
+    if (loop > TF_LIMITS.loops) fail(token, T('一个函数最多 {#0} 个循环。', TF_LIMITS.loops));
+    const outer = [...this.names.keys()];
+    this.take('(');
+    const before: TfStmt[] = [];
+    const several = (stop: string) => { const list: TfStmt[] = []; if (!this.is(stop)) do list.push(this.assignment()); while (this.eat(',')); return list; };
+    if (token.text === 'for') { before.push(...(this.is('let') || this.is('const') ? this.declaration() : several(';'))); this.take(';'); }
+    let condition: TfCondition | undefined;
+    if (this.is('true') && this.is(')', 1)) this.take(); else if (token.text === 'while' || !this.is(';')) condition = this.condition(0);
+    const [leaves, ways] = [condition && this.flow(), { breaks: [] as Flow[], continues: [] as Flow[] }];
+    // What a `for` does after every round is read once its body is known: that is the order in which it runs.
+    let step = -1;
+    if (token.text === 'for') {
+      this.take(';');
+      step = this.cursor;
+      for (let depth = 0; depth || !this.is(')'); this.cursor++) { if (this.peek().kind === 'eof') this.take(')'); if (this.is('(')) depth++; if (this.is(')')) depth--; }
+    }
+    this.take(')');
+    this.loops.push(ways);
+    const body = this.branch();
+    this.loops.pop();
+    this.go(this.flow(), ...ways.continues);
+    if (!this.live) fail(token, T('循环体的每条路都离开了循环，不会有第二轮。请写成 if。'));
+    const after: TfStmt[] = [];
+    if (step >= 0) {
+      const back = this.cursor;
+      this.cursor = step;
+      after.push(...several(')'));
+      if (!this.is(')')) fail(this.peek(), T('期望「{#0}」，实际读到「{#1}」。', ')', this.peek().text));
+      this.cursor = back;
+    }
+    this.go(leaves, ...ways.breaks);
+    for (const name of [...this.names.keys()]) if (!outer.includes(name)) this.names.delete(name);
+    return [...before, { kind: 'loop', loop, condition, body, step: after, start: token.start, end: this.previous().end }];
   }
   private branch(): TfStmt[] {
+    if (this.eat(';')) return [];
     if (this.is('{')) return this.statements();
     if (this.is('let') || this.is('const')) fail(this.peek(), T('这里声明的变量没有地方用，请加上花括号。'));
-    const item = this.nested(() => this.step());
-    return item ? [item] : [];
+    return this.nested(() => this.step());
   }
   private truth(expr: TfExpr): boolean {
     return expr.kind === 'operator' ? tfIsCompare(expr.operator) : expr.kind === 'choice' ? this.truth(expr.yes) : expr.kind === 'name' && !!this.names.get(expr.name)?.truth;
@@ -513,7 +598,7 @@ class Parser {
     if (!Object.values(TF_BUILTIN).includes(name.text)) fail(name, T('没有这样的内置函数。可以改写的有：{#0}。', Object.values(TF_BUILTIN).join(', ')));
     this.take('(');
     const params: string[] = [];
-    const wanted = name.text === 'Negate' ? 1 : 2;
+    const wanted = /^(Negate|Increment|Decrement)$/.test(name.text) ? 1 : 2;
     while (!this.is(')')) {
       const token = this.name(T('参数名'));
       if (params.includes(token.text)) fail(token, T('名字 {#0} 用了两次。', token.text));

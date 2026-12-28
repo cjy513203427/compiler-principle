@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { tfCallText, tfHintName, tfHintText, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
-import { tfLabel, tfLevel, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfRead, type TfRep } from '../compiler/turbograph';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { tfCallText, tfHintName, tfHintText, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
+import { tfLabel, tfLevel, tfOrigin, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
 import { tfText, type TfValue } from '../compiler/turbolang';
 import type { TfMap } from '../compiler/turboshape';
-import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmNode } from '../compiler/turbomachine';
+import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmHeap, type TmNode, type TmRun } from '../compiler/turbomachine';
 import { sentences, T } from '../i18n';
 import '../styles-loopopt.css';
 import '../styles-turbofan.css';
@@ -14,6 +14,7 @@ function phaseOf(frame: TfFrame): [string, string] {
     case 'build': return [T('建图'), 'BytecodeGraphBuilder'];
     case 'access': return [T('按隐藏类读属性'), 'JSNativeContextSpecialization'];
     case 'typed': return [T('推类型，换成更具体的节点'), 'TypedLowering'];
+    case 'peeled': return [T('剥出循环的第一轮'), 'LoopPeeling'];
     case 'needs': return [T('选存法'), 'SimplifiedLowering'];
     case 'lowered': return [T('降到机器层，插入转换和检查'), 'SimplifiedLowering'];
     case 'generic': return [T('调用内置函数，去掉重复'), 'GenericLowering'];
@@ -25,7 +26,7 @@ function phaseOf(frame: TfFrame): [string, string] {
   }
 }
 const LEVELS: Record<TfLevel, string> = { shared: T('各层共用'), js: T('JavaScript 层'), middle: T('中间层'), machine: T('机器层') };
-const REPS: Record<TfRep, string> = { tagged: T('标记值'), smi: 'Smi', pointer: T('指针'), word32: T('32 位整数'), float64: T('浮点数'), bit: T('真假') };
+const REPS: Record<TfRep, string> = { tagged: T('标记值'), smi: 'Smi', pointer: T('指针'), word32: T('32 位整数'), float64: T('浮点数'), bit: T('真假'), none: T('没有值') };
 const NEEDS: Record<TfNeed, string> = { nothing: T('没有人用'), truth: T('只问真假'), word32: T('只用低 32 位'), number: T('当数字用'), all: T('全部') };
 
 /* ----------------------------------------------------------------- picture */
@@ -34,7 +35,7 @@ const [ROW, HIGH, LETTER, GAP] = [74, 40, 6.7, 22];
 interface Spot { key: string; node?: TfNode; row: number; x: number; width: number; lines: string[]; above: Spot[] }
 const isConstant = (node: TfNode) => /Constant$/.test(node.op);
 /** Constants are written out where they are used, and some nodes only check or leave. */
-const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|Deoptimize)$/.test(node.op);
+const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|Deoptimize|JSStackCheck)$/.test(node.op);
 /** What stands in a user of the node: constants are written out. */
 const refer = (graph: TfGraph, id: number) => { const node = graph.nodes.get(id)!; return !isConstant(node) ? `#${id}` : typeof node.value === 'number' ? tfText(node.value) : JSON.stringify(node.value); };
 
@@ -119,26 +120,36 @@ function layOut(graph: TfGraph, block: TfBlock, nodes: TfNode[]): { rows: Spot[]
   for (let row = 0; row < rows.length; row++) rows[row] ??= [];
   return { rows: rows.filter((row) => row.length), width: rows.length ? arrange(rows, GAP) : 0 };
 }
-const [HEAD, SPACE] = [24, 46];
+const [HEAD, SPACE, LANE] = [24, 46, 16];
 interface Framed { block: TfBlock; spot: Spot; rows: Spot[][]; height: number }
 /** The blocks from the start of the function down to its ends. */
 function layOutBlocks(graph: TfGraph) {
   const rows: Spot[][] = [];
   const frames = new Map<number, Framed>();
   const ways: { way: Spot[]; side?: 'yes' | 'no' }[] = [];
+  const backs: { from: Framed; to: Framed; lane: number }[] = [];
   const { put, link } = linker(rows);
   for (const { block, nodes } of tfSchedule(graph)) {
     const inner = layOut(graph, block, nodes);
-    const row = 1 + Math.max(-1, ...block.from.map((edge) => frames.get(edge.block)!.spot.row));
+    // The way back to the head of a loop goes up; it is drawn at the side.
+    const before = block.from.filter((edge) => frames.has(edge.block));
+    const row = 1 + Math.max(-1, ...before.map((edge) => frames.get(edge.block)!.spot.row));
     const spot = put(row, { key: `b${block.id}`, width: Math.max(inner.width, block.end.kind === 'branch' ? 104 : 64), lines: [`B${block.id}`] });
     frames.set(block.id, { block, spot, rows: inner.rows, height: HEAD + (inner.rows.length ? (inner.rows.length - 1) * ROW + HIGH + 14 : 6) });
-    for (const { block: from, side } of block.from) ways.push({ way: link(spot, frames.get(from)!.spot, side), side });
+    for (const { block: from, side } of before) ways.push({ way: link(spot, frames.get(from)!.spot, side), side });
   }
-  const width = arrange(rows, 30);
+  const inner = arrange(rows, 30);
+  const heads = [...frames.values()].filter(({ block }) => block.from.some((edge) => frames.get(edge.block)!.spot.row >= frames.get(block.id)!.spot.row));
+  // The loop furthest inside gets the lane next to the blocks.
+  for (const to of heads.reverse()) for (const edge of to.block.from) { const from = frames.get(edge.block)!; if (from.spot.row >= to.spot.row) backs.push({ from, to, lane: 0 }); }
+  const aside = backs.length ? backs.length * LANE + 4 : 0;
+  backs.forEach((back, index) => { back.lane = aside - index * LANE; });
+  rows.flat().forEach((spot) => { spot.x += aside; });
+  const width = inner + aside;
   const of = new Map([...frames.values()].map((frame) => [frame.spot, frame]));
   const heights = rows.map((row) => Math.max(...row.map((spot) => of.get(spot)?.height ?? 0)));
-  const tops = heights.map((_, index) => 10 + heights.slice(0, index).reduce((sum, height) => sum + height + SPACE, 0));
-  return { frames: [...frames.values()], ways, width, height: tops.at(-1)! + heights.at(-1)! + 10, tops, heights };
+  const tops = heights.map((_, index) => (backs.some(({ to }) => !to.spot.row) ? 26 : 10) + heights.slice(0, index).reduce((sum, height) => sum + height + SPACE, 0));
+  return { frames: [...frames.values()], ways, backs, width, height: tops.at(-1)! + heights.at(-1)! + 10, tops, heights };
 }
 
 /** The boxes of one block and the edges between them. */
@@ -165,7 +176,7 @@ function Boxes({ rows, order, marked, top, least }: { rows: Spot[][]; order: num
     </>
   );
 }
-function Blocks({ graph, marked, plan: { frames, ways, tops, heights } }: { graph: TfGraph; marked: number[]; plan: ReturnType<typeof layOutBlocks> }) {
+function Blocks({ graph, marked, plan: { frames, ways, backs, tops, heights } }: { graph: TfGraph; marked: number[]; plan: ReturnType<typeof layOutBlocks> }) {
   const outOf = (spot: Spot) => ways.filter(({ way }) => way[0] === spot);
   return (
     <>
@@ -173,7 +184,7 @@ function Blocks({ graph, marked, plan: { frames, ways, tops, heights } }: { grap
         const [from, ...rest] = way;
         // The two ways out of a branch start next to each other, the one that leads further to the left on the left.
         const [first, second] = outOf(from).sort((a, b) => middle(a.way[1]) - middle(b.way[1]));
-        const x = middle(from) + (!second ? 0 : first.way === way ? -36 : 36);
+        const x = middle(from) + (!second ? 0 : first.way === way ? -44 : 44);
         // The word stands on the side that the edge does not bend to.
         const right = middle(way[1]) < x;
         const { height } = frames.find((frame) => frame.spot === from)!;
@@ -192,6 +203,11 @@ function Blocks({ graph, marked, plan: { frames, ways, tops, heights } }: { grap
           </g>
         );
       })}
+      {backs.map(({ from, to, lane }, index) => {
+        const [start, goal] = [middle(from.spot) - 14, middle(to.spot) - 28];
+        const [low, high] = [tops[from.spot.row] + heights[from.spot.row] + 7, tops[to.spot.row] - 15];
+        return <path key={index} className="tf-way tf-back" d={`M ${start} ${tops[from.spot.row] + from.height} V ${low} H ${lane} V ${high} H ${goal} V ${tops[to.spot.row] - 1}`} markerEnd="url(#tf-tip)" />;
+      })}
       {frames.map(({ block, spot, rows, height }) => (
         <g key={block.id} className="tf-frame" transform={`translate(${spot.x + Math.max(0, (spot.width - widthOf(rows)) / 2)} ${tops[spot.row]})`}>
           <rect x={-Math.max(0, (spot.width - widthOf(rows)) / 2)} y={0} width={spot.width} height={height} rx={6} />
@@ -203,7 +219,7 @@ function Blocks({ graph, marked, plan: { frames, ways, tops, heights } }: { grap
   );
 }
 const widthOf = (rows: Spot[][]) => (rows.length ? Math.max(...rows.flat().map((spot) => spot.x + spot.width)) + 12 : 0);
-function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
+function Picture({ graph, marked, peeled = false }: { graph: TfGraph; marked: number[]; peeled?: boolean }) {
   const several = graph.blocks.length > 1;
   const plan = several ? layOutBlocks(graph) : undefined;
   const one = several ? undefined : layOut(graph, graph.blocks[0], tfSequence(graph));
@@ -212,12 +228,16 @@ function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
   const ordered = graph.blocks.some((block) => block.order.filter((id) => graph.nodes.has(id)).length > (several ? 0 : 1));
   const levels = (['shared', 'js', 'middle', 'machine'] as TfLevel[]).filter((level) => nodes.some((spot) => spot.node && tfLevel(spot.node.op) === level));
   const title = T('节点图');
+  // A wide picture opens where the function starts.
+  const frame = useRef<HTMLDivElement>(null);
+  const start = plan ? middle(plan.frames[0].spot) : 0;
+  useLayoutEffect(() => { if (frame.current) { frame.current.scrollLeft = start - frame.current.clientWidth / 2; frame.current.scrollTop = 0; } }, [graph, start]);
   return (
     <section className="loopopt-card" aria-label={title}>
       <h3>{title}</h3>
       <ul className="tf-legend">{levels.map((level) => <li key={level}><i className={level} />{LEVELS[level]}</li>)}</ul>
-      <div className="tf-scroll" tabIndex={0} aria-label={T('节点图，可在图内滚动')}>
-        <svg className="tf-graph" width={plan?.width ?? one!.width} height={plan?.height ?? one!.rows.length * ROW - ROW + HIGH + 20} role="img" aria-label={several ? T('{#0} 个基本块，一共 {#1} 个节点', graph.blocks.length, nodes.length) : T('从参数到 Return 的 {#0} 个节点', nodes.length)}>
+      <div ref={frame} className="tf-scroll" tabIndex={0} aria-label={T('节点图，可在图内滚动')}>
+        <svg className="tf-graph" width={plan?.width ?? one!.width} height={plan ? plan.height + (plan.backs.length ? 6 : 0) : one!.rows.length * ROW - ROW + HIGH + 20} role="img" aria-label={several ? T('{#0} 个基本块，一共 {#1} 个节点', graph.blocks.length, nodes.length) : T('从参数到 Return 的 {#0} 个节点', nodes.length)}>
           <defs>
             <marker id="tf-arrow" viewBox="0 0 10 10" refX={9} refY={5} markerWidth={6} markerHeight={6} orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker>
             <marker id="tf-tip" viewBox="0 0 10 10" refX={9} refY={5} markerWidth={11} markerHeight={11} markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker>
@@ -228,9 +248,10 @@ function Picture({ graph, marked }: { graph: TfGraph; marked: number[] }) {
       <p className="figure-caption">{sentences([
         T('参数在上，结果在下，箭头从输入指向使用者；常数直接写在使用者里。'),
         several && T('每个大框是一个基本块，框之间的粗箭头是控制流，条件为真、为假各走哪边写在旁边。别的块算出来的值只写号码，Phi 按从哪个块来选一个值。'),
+        !!plan?.backs.length && T('虚线从一轮的末尾绕回循环头，下一轮从那里开始。'),
         ordered && !several && T('右上角有号码的节点可能逆优化或者调用别的代码，要按这个次序执行。'),
         ordered && several && T('右上角有号码的节点可能逆优化或者调用别的代码，在自己的块里要按这个次序执行；没有号码的，除了 Phi，都不属于哪个块，只是画在用得到它们的地方。'),
-        marked.length > 0 && T('粗边框的节点是这一步换上去的。'),
+        marked.length > 0 && (peeled ? T('粗边框的节点是搬到前面的第一轮。') : T('粗边框的节点是这一步换上去的。')),
       ])}</p>
     </section>
   );
@@ -253,22 +274,27 @@ function Table({ title, note, heads, rows }: { title: string; note?: string; hea
   );
 }
 const held = (item?: { value: TfValue; heap: boolean }) => (item ? <><code>{tfText(item.value)}</code>{typeof item.value === 'number' && <small>{item.heap ? 'HeapNumber' : 'Smi'}</small>}</> : '—');
+/** One row for each operator; in a loop it stands for the last time, and what is noted down is that of all rounds. */
 function SeenTable({ analysis, seen, from = 0, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; from?: number; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
   const reads = analysis.sites.some((site) => site.kind === 'load');
   const rows = analysis.sites.filter(({ site }) => site >= from && (feedback || seen.some((item) => item.site === site))).map((place) => {
-    const item = seen.find((one) => one.site === place.site);
-    const name = <code key="t">{tfSiteText(analysis.source, place)}</code>;
+    const times = seen.filter((one) => one.site === place.site);
+    const item = times.at(-1);
+    const name = <><code>{tfSiteText(analysis.source, place)}</code>{times.length > 1 && <small>{T('执行了 {#0} 次', times.length)}</small>}</>;
     const after = item?.after ?? hints?.[place.site];
     const total = after === undefined ? T('还没有反馈') : <>{tfHintName(after)}<small>{tfHintText(after)}</small></>;
     if (!item) return { key: place.site, cells: [name, '—', '—', '—', T('没有执行'), total] };
     return {
-      key: place.site, current: feedback && tfHintName(item.before) !== tfHintName(item.after),
-      cells: [name, item.map ? <><code>{item.map}</code><small>{T('对象的隐藏类')}</small></> : held(item.left), held(item.right), held(item.result), ...(feedback ? [tfHintName(item.hint), total] : [])],
+      key: place.site, current: feedback && tfHintName(times[0].before) !== tfHintName(item.after),
+      cells: [name, item.map ? <><code>{item.map}</code><small>{T('对象的隐藏类')}</small></> : held(item.left), held(item.right), held(item.result), ...(feedback ? [[...new Set(times.map((one) => tfHintName(one.hint)))].join(', '), total] : [])],
     };
   });
   return (
     <Table title={feedback ? T('每个运算看到了什么') : T('解释器算的运算')} heads={[T('运算'), T('左'), T('右'), T('结果'), ...(feedback ? [T('这一次'), T('合起来')] : [])]} rows={rows}
-      note={!feedback ? undefined : reads ? T('反馈只会变宽。读属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。编译器按最后一列决定推测什么。') : T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。')} />
+      note={sentences([
+        feedback && (reads ? T('反馈只会变宽。读属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。编译器按最后一列决定推测什么。') : T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。')),
+        new Set(seen.map((item) => item.site)).size < seen.length && T('循环里的运算执行了不止一次：左、右、结果写的是最后一次。'),
+      ])} />
   );
 }
 function MapTable({ analysis, maps, made }: { analysis: TfAnalysis; maps: TfMap[]; made: TfMade[] }) {
@@ -295,6 +321,25 @@ function costs(rows: [string, TmCount][]) {
 }
 const COST_HEADS = [T('做法'), T('机器操作'), T('读内存'), T('新建了几个对象'), T('调用次数')];
 
+/** What the Phis of a loop took over each time the code came to its head. */
+function TurnTables({ compiled: { code, final, peeled }, run, heap }: { compiled: TfCompile; run: TmRun; heap: TmHeap }) {
+  const [most, first] = [12, 9];
+  return [...new Set(run.turns.map((turn) => turn.block))].map((block) => {
+    const turns = run.turns.filter((turn) => turn.block === block);
+    const phis = [...turns[0].values.keys()];
+    const shown = turns.map((turn, index) => ({ turn, index })).filter(({ index }) => turns.length <= most || index < first || index >= turns.length - 2);
+    const text = (id: number, value: unknown) => { const node = code.nodes.get(id)!; return node.rep === 'tagged' ? tfText(heap.read(value as bigint)) : tmShow(node, value, heap); };
+    return (
+      <Table key={block} title={T('B{#0} 是循环头：每次走到这里，Phi 选了什么', block)} heads={[T('第几次'), T('从哪里来'), ...phis.map((id) => `m${id} · #${code.nodes.get(id)!.from}`)]}
+        rows={shown.flatMap(({ turn, index }) => [
+          ...(index === turns.length - 2 && turns.length > most ? [{ key: 'gap', cells: ['…', '…', ...phis.map(() => '…')] }] : []),
+          { key: index, cells: [index + 1, index ? T('B{#0}，上一轮的末尾', turn.from) : T('B{#0}，循环前面', turn.from), ...phis.map((id) => <code key={id}>{text(id, turn.values.get(id))}</code>)] },
+        ])}
+        note={peeled.includes(final.nodes.get(code.nodes.get(phis[0])!.from!)!.block!) ? T('这个循环的第一轮搬到了前面：第 1 次走到这里时，已经转完一轮。') : undefined} />
+    );
+  });
+}
+
 /* -------------------------------------------------------------------- code */
 
 const refers = (code: TmCode, id: number): string => {
@@ -311,13 +356,14 @@ function CodeCard({ title, code, run, origin }: { title: string; code: TmCode; r
       <h3>{title}</h3>
       <ol className="tf-blocks" tabIndex={0} aria-label={T('{#0}，可滚动', title)}>
         {code.blocks.map((block) => {
-          const ran = !run || run.run.path.includes(block.id);
+          const times = run ? run.run.path.filter((id) => id === block.id).length : 1;
+          const ran = times > 0;
           const end = block.end!;
           let before = '';
           let stopped = false;
           return (
             <li key={block.id} className={ran ? undefined : 'tf-idle'}>
-              <b>B{block.id}{!ran && <small>{T('没有执行')}</small>}</b>
+              <b>B{block.id}{!ran ? <small>{T('没有执行')}</small> : times > 1 && <small>{T('{#0} 遍', times)}</small>}</b>
               <div>
                 {block.nodes.map((id) => {
                   const node = code.nodes.get(id)!;
@@ -340,7 +386,7 @@ function CodeCard({ title, code, run, origin }: { title: string; code: TmCode; r
           );
         })}
       </ol>
-      <p className="figure-caption">{T('灰色的行不占指令：换个名字看同一个寄存器，或者取出结果的一半。')}</p>
+      <p className="figure-caption">{sentences([T('灰色的行不占指令：换个名字看同一个寄存器，或者取出结果的一半。'), !!run?.run.turns.length && T('执行了几遍的块，箭头后面写的是最后一遍的值。')])}</p>
     </section>
   );
 }
@@ -379,6 +425,7 @@ function CallCards({ analysis, run }: { analysis: TfAnalysis; run: TfCallRun }) 
     <>
       <Table title={T('{#0} 花了多少', text)} heads={COST_HEADS} rows={costs([[run.deopt ? T('编译出来的代码，加上退回以后的解释器') : run.optimized ? T('编译出来的代码') : T('解释器'), run.count], [T('一直用内置函数'), run.plain]])}
         note={T('调用别的内置函数或者运行时只算一个操作，里面做了什么没有算；解释器取字节码、跳转和记录反馈也没有算。')} />
+      {!!run.optimized?.run.turns.length && <TurnTables compiled={compiled} run={run.optimized.run} heap={run.optimized.heap} />}
       {run.optimized && <CodeCard title={T('{#0} 执行的代码', text)} code={compiled.code} run={run.optimized} origin={origin} />}
       {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} from={run.deopt?.resume} feedback={false} />}
     </>
@@ -443,12 +490,34 @@ function Merged({ graph, merged }: { graph: TfGraph; merged: { kept: number; gon
     </section>
   );
 }
+/** Where the range of a variable that every round counts up or down comes from. */
+function CounterTable({ graph, counters }: { graph: TfGraph; counters: [number, TfCounter][] }) {
+  const text = (id: number) => <code>{nodeText(graph, id)}</code>;
+  return (
+    <Table title={T('循环变量的范围')} heads={[T('循环头的 Phi'), T('从哪里开始'), T('每一轮'), T('走到下一轮的条件'), T('可能是什么')]}
+      rows={counters.map(([phi, { first, step, minus, above, below }]) => ({ key: phi, cells: [
+        <code key="n">#{phi}</code>, text(first), <>{minus ? '−' : '+'} {text(step)}</>,
+        above.length + below.length ? <ul className="tf-names">{[...above.map((item) => ({ ...item, sign: '<' })), ...below.map((item) => ({ ...item, sign: '>' }))].map(({ id, strict, sign }, index) => <li key={index}><code>#{phi} {sign}{strict ? '' : '='} {nodeText(graph, id)}</code></li>)}</ul> : T('没有条件管它'),
+        tfTypeText(graph.nodes.get(phi)!.type!),
+      ] }))}
+      note={T('最后一轮加完以后，新的值可能超出条件一步，所以范围要多算一步。回边上的 TypeGuard 不做任何事，只把这个范围写在图里。')} />
+  );
+}
+/** What became of every node of the loop: once in the first round, once in all later ones. */
+function PeeledTable({ graph, peeled: { loop, copies }, merged }: { graph: TfGraph; peeled: TfPeeled; merged: { kept: number; gone: TfNode }[] }) {
+  const rows = [...copies].flatMap(([id, copy]) => {
+    const [first, later] = [graph.nodes.get(copy), graph.nodes.get(id)];
+    if (!later && !merged.some((item) => item.gone.id === id) || first && isConstant(first) && !later) return [];
+    return [{ key: id, current: !later, cells: [first ? <code key="f">{nodeText(graph, copy)}</code> : T('不用做'), later ? <code key="l">{nodeText(graph, id)}</code> : T('省掉了')] }];
+  });
+  return rows.length ? <Table title={T('B{#0} 的循环：第一轮和以后每一轮', loop)} heads={[T('第一轮，在循环前面'), T('以后每一轮，在循环里')]} rows={rows} /> : null;
+}
 export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: number }) {
   const frame = analysis.frames[Math.min(step, analysis.frames.length - 1)];
   const [phase, name] = phaseOf(frame);
   const round = 'round' in frame && analysis.compiles.length > 1 ? T('第 {#0} 次编译。', frame.round + 1) : '';
   const made = frame.kind === 'feedback' ? frame.made : frame.kind === 'call' ? frame.run.made : [];
-  const siteOf = (node: TfNode) => (node.site === undefined ? '' : tfSiteText(analysis.source, analysis.sites[node.site]));
+  const siteOf = (node: TfNode) => (node.site === undefined ? '' : tfSiteText(analysis.source, analysis.sites[tfOrigin(node.site)]));
   return (
     <div className="loopopt-view tf-view">
       <div className="loopopt-status tf-status" role="status">
@@ -461,14 +530,16 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
       </section>
 
       {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} hints={frame.hints} feedback />}
-      {(frame.kind === 'build' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'lowered' || frame.kind === 'generic') && (
-        <Picture graph={frame.graph} marked={frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
+      {(frame.kind === 'build' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
+        <Picture graph={frame.graph} peeled={frame.kind === 'peeled'} marked={frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
       )}
       {frame.kind === 'access' && <ReadTable analysis={analysis} reads={frame.reads} />}
       {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <MapTable analysis={analysis} maps={frame.maps} made={made} />}
-      {frame.kind === 'typed' && frame.rewrites.length > 0 && (
+      {(frame.kind === 'typed' || frame.kind === 'peeled') && frame.rewrites.length > 0 && (
         <Table title={T('换掉的节点')} heads={[T('原来'), T('换成'), T('为什么')]} rows={frame.rewrites.map((item, index) => ({ key: index, cells: [<code key="b">{item.before}</code>, <code key="a">{nodeText(frame.graph, item.node)}</code>, item.why] }))} />
       )}
+      {frame.kind === 'typed' && frame.counters.length > 0 && <CounterTable graph={frame.graph} counters={frame.counters} />}
+      {frame.kind === 'peeled' && frame.peeled.map((item) => <PeeledTable key={item.loop} graph={frame.graph} peeled={item} merged={frame.merged} />)}
       {(frame.kind === 'typed' || frame.kind === 'needs') && (
         <Table title={frame.kind === 'typed' ? T('每个值的类型') : T('每个值怎样存')} heads={frame.kind === 'typed' ? [T('节点'), T('来自'), T('可能是什么')] : [T('节点'), T('可能是什么'), T('用到多少'), T('-0 和 0'), T('存成')]}
           rows={frame.kind === 'typed'
@@ -476,7 +547,7 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
             : frame.choices.filter(({ node }) => hasValue(frame.graph.nodes.get(node)!)).map((item) => ({ key: item.node, cells: [<code key="n">{nodeText(frame.graph, item.node)}</code>, tfTypeText(item.type), NEEDS[item.need], item.need === 'nothing' ? '—' : item.zeros ? T('不分') : T('要分清'), REPS[item.rep]] }))}
           note={frame.kind === 'needs' ? T('这里的类型已经算上了检查：检查通过以后，值一定在这个范围里。') : undefined} />
       )}
-      {(frame.kind === 'typed' || frame.kind === 'generic') && frame.merged.length > 0 && <Merged graph={frame.graph} merged={frame.merged} />}
+      {(frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'generic') && frame.merged.length > 0 && <Merged graph={frame.graph} merged={frame.merged} />}
       {frame.kind === 'machine' && <CodeCard title={T('编译出来的代码')} code={frame.code} origin={(node) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.compiles[frame.round].final.nodes.get(node.from)!)}`)} />}
       {frame.kind === 'kept' && <CodeCard title={T('编译出来的代码')} code={analysis.compiles[frame.round].code} origin={(node) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(analysis.compiles[frame.round].final.nodes.get(node.from)!)}`)} />}
       {frame.kind === 'builtin' && <BuiltinCards key={frame.name} analysis={analysis} name={frame.name} />}

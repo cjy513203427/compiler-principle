@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { turbofanPresets } from '../content/turbofan';
 import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan';
 import { flowCases } from './turboflow.cases';
+import { loopCases } from './turboloop.cases';
 import { turboCases } from './turbofan.cases';
-import { tfLabel, tfSequence, tfTypeText, type TfGraph, type TfNode } from './turbograph';
+import { tfLabel, tfSchedule, tfSequence, tfTypeText, type TfGraph, type TfNode } from './turbograph';
 import { tfAccesses, tfCacheAdd, TfMaps, type TfCache } from './turboshape';
 import { TF_LIMITS, tfOperate, tfText, type TfOperator, type TfValue } from './turbolang';
 
@@ -73,8 +74,8 @@ describe('the presets', () => {
   });
   it('go on in the interpreter behind the last call', () => {
     const resumed = read(preset('tf-resume')).calls.find((run) => run.deopt)!;
-    expect(resumed.deopt).toEqual({ reason: 'not a Smi', site: 1, resume: 1 });
-    expect(read(preset('tf-repeat')).calls[1].deopt).toEqual({ reason: 'overflow', site: 2, resume: 0 });
+    expect(resumed.deopt).toEqual({ reason: 'not a Smi', site: 1, resume: 1, rounds: 0 });
+    expect(read(preset('tf-repeat')).calls[1].deopt).toEqual({ reason: 'overflow', site: 2, resume: 0, rounds: 0 });
   });
   it('run builtins of one’s own, right and wrong ones', () => {
     const tagged = read(preset('tf-tagged'));
@@ -97,16 +98,17 @@ describe('the presets', () => {
 const several = (params: string, body: string, warm: string[], rounds: string[][], more = '') =>
   `${more}\nfunction f(${params}) { ${body} }\n${warm.map((args) => `f(${args});`).join('\n')}\n${rounds.map((round) => `%OptimizeFunctionOnNextCall(f);\n${round.map((args) => `f(${args});`).join('\n')}`).join('\n')}\n`;
 const outcomes = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${run.deopt.resume}` : ''}${run.broken ? ' | broken' : ''}`);
-const graphsOf = (analysis: TfAnalysis, kind: 'build' | 'access' | 'typed' | 'lowered') => analysis.frames.flatMap((frame) => (frame.kind === kind && 'graph' in frame ? [frame.graph] : []));
+const graphsOf = (analysis: TfAnalysis, kind: 'build' | 'access' | 'typed' | 'peeled' | 'lowered') => analysis.frames.flatMap((frame) => (frame.kind === kind && 'graph' in frame ? [frame.graph] : []));
 const said = (analysis: TfAnalysis, kind: string) => analysis.frames.filter((frame) => frame.kind === kind).map((frame) => frame.message).join(' ');
 
-describe('conditions, properties and compiling again', () => {
-  /** As the kept cases write them: without the names of properties, maps in alphabetical order. */
-  const plain = (node: TfNode) => (node.maps ? `${node.op}[${[...node.maps].sort().join(', ')}]`
-    : node.op === 'LoadField' ? (node.value === 'HeapNumber.value' ? 'LoadField[box]' : 'LoadField')
-      : node.op === 'Phi' ? (node.rep && !/tagged|pointer|smi/.test(node.rep) ? `Phi[${node.rep}]` : 'Phi') : tfLabel(node));
+/** As the kept cases write them: without the names of properties, maps in alphabetical order. */
+const plain = (node: TfNode) => (node.maps ? `${node.op}[${[...node.maps].sort().join(', ')}]`
+  : node.op === 'LoadField' ? (node.value === 'HeapNumber.value' ? 'LoadField[box]' : 'LoadField')
+    : node.op === 'Phi' ? (node.rep && !/tagged|pointer|smi/.test(node.rep) ? `Phi[${node.rep}]` : 'Phi') : tfLabel(node));
+
+describe('conditions, properties, loops and compiling again', () => {
   it('agrees with Node 22 on values, deoptimizations, thrown away code and every lowered graph', () => {
-    for (const [params, body, warm, rounds, first, node, , nodes] of flowCases) {
+    for (const [params, body, warm, rounds, first, node, , nodes] of [...flowCases, ...loopCases]) {
       const analysis = read(several(params, body, warm, rounds));
       expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
       expect(outcomes(analysis), body).toEqual(node);
@@ -115,7 +117,7 @@ describe('conditions, properties and compiling again', () => {
     }
   });
   it('agrees with Chromium on 31-bit Smis', () => {
-    for (const [params, body, warm, rounds, first, , chrome] of flowCases) {
+    for (const [params, body, warm, rounds, first, , chrome] of [...flowCases, ...loopCases]) {
       const analysis = read(several(params, body, warm, rounds, '// smi 31'));
       expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
       expect(outcome(analysis, false), body).toEqual(chrome);
@@ -129,6 +131,11 @@ describe('conditions, properties and compiling again', () => {
     expect(run('tf-poly')).toEqual(['42 | opt', '72 | opt', '2 | int | wrong map @0', '9 | opt']);
     expect(run('tf-widen')).toEqual(['4 | opt', '1.5 | int | wrong map @0', '5 | opt', '"lab 1" | int | broken', '6 | int']);
     expect(run('tf-mega')).toEqual(['7 | opt', '8 | opt']);
+    expect(run('tf-loop')).toEqual(['45 | opt', '21 | int | not a Smi @0']);
+    expect(run('tf-loop-range')).toEqual(['390625 | opt', '25600000000 | int | overflow @0']);
+    expect(run('tf-loop-peel')).toEqual(['24 | opt', '8 | int | wrong map @0']);
+    expect(run('tf-loop-nested')).toEqual(['15 | opt']);
+    expect(run('tf-loop-gcd')).toEqual(['7 | opt', '7 | opt']);
   });
   it('draws a condition as blocks, and a value from two ways as a Phi', () => {
     const [built] = graphsOf(read(preset('tf-branch')), 'build');
@@ -238,6 +245,40 @@ describe('random functions', () => {
     }
     expect(ran).toBeGreaterThan(700);
   });
+  it('with loops too, as many rounds as they take', () => {
+    const next = dice(57);
+    const one = <Item>(list: Item[]) => list[Math.floor(next() * list.length)];
+    const leaf = () => one(['a', 'r', 'n', 'i', 'p.x', '1', '0.5', '99999']);
+    const sum = (): string => (next() < 0.6 ? `(${leaf()} ${one(OPERATORS)} ${leaf()})` : leaf());
+    const simple = (): string => one([() => `r = r ${one(['+', '*', '-'])} ${one(['a', 'i', 'r'])};`, () => `r = ${sum()};`, () => `r ${one(['+=', '-=', '*=', '|='])} ${one(['a', 'i', 'r', '99999', leaf()])};`, () => `if (${sum()} ${one(['<', '>='])} ${leaf()}) { r = ${sum()}; }`, () => `if (${sum()} > ${leaf()}) ${one(['break', 'continue'])};`, () => `if (r > ${leaf()}) return ${sum()};`])();
+    const head = (name: string) => one([`for (let ${name} = ${one(['0', '1', 'a'])}; ${name} < ${one(['3', '5', 'n'])}; ${name}++)`, `for (let ${name} = ${one(['4', 'n'])}; ${name} >= 1; ${name} -= ${one(['1', '2'])})`]);
+    let [ran, peeled, left, late] = [0, 0, 0, 0];
+    for (let turn = 0; turn < 350; turn++) {
+      const inner = next() < 0.3 ? `${head('j')} { r = ${sum()}; }` : simple();
+      const body = `let r = ${one(['0', '1', 'a', 'a', '0.5'])}; ${head('i')} { ${simple()} ${inner} } return r;`;
+      const calls = (count: number, from: string[]) => Array.from({ length: count }, () => `{ x: ${one(['1', '2', '0.5', "'b'"])} }, ${one(['0', '2', '3', '5'])}, ${one(from)}`);
+      const [warm, rounds] = [calls(1 + Math.floor(next() * 3), ['1', '2', '3', '7']), [calls(2, ['5', '99999', '1073741823', '0.5']), calls(2, VALUES)]];
+      for (const more of ['', '// smi 31']) {
+        const result = analyzeTurbofan(several('p, n, a', body, warm, rounds, more));
+        if (!result.ok) { expect(result.issue.message).toMatch(/写死的常数|最多|不能给它对象|不会运行|每条路都离开|超过|至少/); continue; }
+        ran++;
+        const { analysis } = result;
+        peeled += analysis.compiles.filter((item) => item.peeled.length).length;
+        left += analysis.calls.filter((run) => run.deopt).length;
+        late += analysis.calls.filter((run) => run.deopt?.rounds).length;
+        // eslint-disable-next-line no-new-func
+        const real = new Function('p', 'n', 'a', body) as (...args: unknown[]) => TfValue;
+        const plainly = (item: unknown) => (item && typeof item === 'object' ? Object.fromEntries((item as { fields: [string, TfValue][] }).fields) : item);
+        for (const run of [...analysis.warm.map((item) => ({ args: item.args, value: item.run.value, expected: item.expected })), ...analysis.calls]) {
+          const text = `${body} ${run.args.map(tfText)}`;
+          expect(tfSame(run.value!, run.expected), text).toBe(true);
+          expect(tfSame(run.expected, real(...run.args.map(plainly))), text).toBe(true);
+        }
+      }
+    }
+    expect(ran).toBeGreaterThan(200);
+    expect([peeled > 150, left > 100, late > 5]).toEqual([true, true, true]);
+  });
   it('with conditions and properties too, however often they are compiled', () => {
     const next = dice(21);
     const one = <Item>(list: Item[]) => list[Math.floor(next() * list.length)];
@@ -288,6 +329,103 @@ describe('random functions', () => {
   });
 });
 
+describe('loops', () => {
+  it('draws the way back as a second way into the head of the loop', () => {
+    const [built] = graphsOf(read(preset('tf-loop')), 'build');
+    const head = built.blocks.find((block) => block.loop)!;
+    expect(head.from).toHaveLength(2);
+    const back = built.blocks.find((block) => block.id === head.from[1].block)!;
+    expect(back.end).toEqual({ kind: 'goto', to: head.id });
+    const phis = [...built.nodes.values()].filter((node) => node.op === 'Phi');
+    expect(phis.map((phi) => phi.block)).toEqual([head.id, head.id]);
+    // The value of the next round is computed from the Phi itself.
+    for (const phi of phis) expect(built.nodes.get(phi.inputs[1])!.inputs).toContain(phi.id);
+    // V8 looks at the end of each round whether it has to stop.
+    expect(built.nodes.get(back.order.at(-1)!)!.op).toBe('JSStackCheck');
+  });
+  it('finds the range of a variable from start, step and condition', () => {
+    const range = (head: string, n = '4', kind: 'typed' | 'peeled' = 'typed') => {
+      const analysis = read(several('n, a', `let r = 0; ${head} { r = a - i; } return r;`, [`${n}, 1`], [[`${n}, 1`]]));
+      const frame = analysis.frames.find((item) => item.kind === 'typed')!;
+      return 'counters' in frame && kind === 'typed' ? frame.counters.map(([phi]) => tfTypeText(frame.graph.nodes.get(phi)!.type!)) : [];
+    };
+    expect(range('for (let i = 0; i < 8; i++)')).toEqual(['0 到 8 的整数']);
+    expect(range('for (let i = 0; i <= 8; i += 2)')).toEqual(['0 到 10 的整数']);
+    expect(range('for (let i = 9; i > 0; i -= 3)')).toEqual(['-2 到 9 的整数']);
+    expect(range('for (let i = 0; i < n; i++)')).toEqual(['不小于 0 的整数']);
+    expect(range('for (let i = 5; i >= n; i--)')).toEqual(['不大于 5 的整数']);
+    expect(range('for (let i = n; i > 0; i--)')).toEqual([]);
+  });
+  it('checks the counter only where its range is open', () => {
+    const sums = (limit: string) => labels(graphOf(read(several('n, a', `let r = 0; for (let i = 0; i < ${limit}; i++) { r = a | i; } return r;`, ['4, 1', '3, 2'], [['4, 1']])), 'lowered')).filter((name) => /Int32Add/.test(name));
+    expect(sums('8')).toEqual(['Int32Add', 'Int32Add']);
+    // One round further than any number in the condition: the sum can still overflow.
+    expect(sums('n')).toContain('CheckedInt32Add');
+  });
+  it('checks and reads once in front of the loop what stays the same in every round', () => {
+    const analysis = read(preset('tf-loop-peel'));
+    const [typed, peeled] = [graphsOf(analysis, 'typed')[0], graphsOf(analysis, 'peeled')[0]];
+    const inLoop = (graph: TfGraph, op: string) => {
+      const from = graph.blocks.findIndex((block) => block.loop);
+      return graph.blocks.slice(from).some((block) => block.order.some((id) => graph.nodes.get(id)?.op === op));
+    };
+    expect([inLoop(typed, 'CheckMaps'), inLoop(typed, 'LoadField')]).toEqual([true, true]);
+    expect([inLoop(peeled, 'CheckMaps'), inLoop(peeled, 'LoadField')]).toEqual([false, false]);
+    expect(labels(peeled).filter((name) => /^(CheckMaps|LoadField)/.test(name))).toEqual(['CheckMaps[M1]', 'LoadField[price]']);
+    expect(said(analysis, 'peeled')).toContain('第一轮已经做过、以后每一轮都一样的 2 个节点');
+    // A call in the loop could change the object, so every round looks again.
+    const calling = read(several('p, n, s', "let r = ''; for (let i = 0; i < n; i++) { r = s + p.x; } return r;", ["{ x: 1 }, 2, 1", "{ x: 1 }, 2, 'a'"], [['{ x: 1 }, 2, 1']]));
+    expect(inLoop(graphsOf(calling, 'peeled')[0], 'CheckMaps')).toBe(true);
+  });
+  it('says why a loop keeps its first round', () => {
+    expect(said(read(preset('tf-loop-nested')), 'peeled')).toMatch(/把 B\d+ 那个循环的第一轮.*里面还有循环：V8 只剥最里层的/);
+    const unseen = read(several('n, a', 'let r = 0; for (let i = 0; i < n; i++) { if (i > 100) r = r * a; } return r;', ['3, 1'], [['3, 1']]));
+    expect(said(unseen, 'peeled')).toContain('从来没有执行过的代码（Deoptimize）');
+    expect(unseen.compiles[0].peeled).toEqual([]);
+  });
+  it('goes on in the round in which a check failed', () => {
+    const [, late] = read(preset('tf-loop-range')).calls;
+    expect(late.deopt).toEqual({ reason: 'overflow', site: 1, resume: 0, rounds: 7 });
+    expect(late.interpreted!.seen.filter((item) => item.site === 1)).toHaveLength(1);
+    expect(late.interpreted!.rounds).toBe(8);
+    // What the Phis took over in each round.
+    const [first] = read(preset('tf-loop-range')).calls;
+    const values = first.optimized!.run.turns.map((turn) => [...turn.values.values()]);
+    expect(values).toEqual(Array.from({ length: 8 }, (_, index) => [index + 1, 5 ** (index + 1)]));
+  });
+  it('places a value where its round computes it', () => {
+    for (const id of ['tf-loop', 'tf-loop-nested', 'tf-loop-gcd']) for (const graph of [...graphsOf(read(preset(id)), 'build'), ...graphsOf(read(preset(id)), 'lowered')]) {
+      const placed = tfSchedule(graph);
+      expect(new Set(placed.flatMap((item) => item.nodes.map((node) => node.id))).size).toBe(placed.reduce((sum, item) => sum + item.nodes.length, 0));
+    }
+  });
+  it('knows while, break, continue and the short forms of assignment', () => {
+    const value = (body: string) => { const [call] = read(several('n, a', body, ['5, 2', '4, 3'], [['5, 2']])).calls; return tfText(call.value!); };
+    expect(value('let r = 0; while (n > 0) { n--; if (n > 3) continue; if (r > 4) break; r += a; } return r;')).toBe('6');
+    expect(value('let r = 1; for (let i = 0; i < n; ++i) r <<= 1; return r - a;')).toBe('30');
+    expect(value('let r = 0; for (;;) { r++; if (r >= n) return r * a; }')).toBe('10');
+    expect(value('let r = a; let i = 9; while (i > 5) { i -= 2; r *= i; r ^= 1; } return r;')).toBe('74');
+  });
+  it('explains what a loop may look like', () => {
+    const body = (text: string, args = '3, 2') => issue(several('n, a', text, [args], [[args]]));
+    expect(body('let r = 0; do { r++; } while (r < n); return r;')).toContain('不支持 do … while');
+    expect(body('if (n < a) break; return n + a;')).toContain('break 只能写在循环里');
+    expect(body('while (n < a) { return n; } return a;')).toContain('不会有第二轮');
+    expect(body('for (;;) { if (n < a) return a; n--; } return a;')).toContain('只会用 return 结束');
+    expect(body('while (n > a) { n--; continue; n--; } return a;')).toContain('continue 后面的代码不会运行');
+    expect(body(`let r = 0; ${Array.from({ length: TF_LIMITS.loops + 1 }, () => 'while (r < n) r++; ').join('')}return r;`)).toContain(`最多 ${TF_LIMITS.loops} 个循环`);
+    expect(body('let r = 0; while (r < n) { r = r + a; } return r;', '3, 0')).toContain(`超过 ${TF_LIMITS.steps} 步`);
+    expect(body('let r = 0; while (r < n) { r = r + a; } return r;', '100000, 1')).toContain('转得太多，或者停不下来');
+  });
+  it('notices a builtin that keeps a loop going', () => {
+    const analysis = read(`function f(n) { let i = 0; while (i < n) { i = i + 1; } return i; }
+builtin LessThan(left, right) { return ChangeBitToTagged(TaggedIsSmi(left)); }
+f(2);\n%OptimizeFunctionOnNextCall(f);\nf(3);`);
+    expect(analysis.warm[0].run.crash?.reason).toContain('循环停不下来');
+    expect(said(analysis, 'feedback')).toContain('有一个内置函数算错了');
+  });
+});
+
 describe('programs that are refused', () => {
   const add = preset('tf-add');
   it('names the place and the reason', () => {
@@ -307,10 +445,10 @@ describe('programs that are refused', () => {
   });
   it('explains what conditions and properties may look like', () => {
     const body = (text: string, args = '1, 2') => issue(several('a, b', text, [args], [[args]]));
-    expect(body('while (a < b) a = a + 1; return a;')).toContain('函数里只能写 let、const、赋值、if 和 return');
+    expect(body('switch (a) { } return a;')).toContain('函数里只能写 let、const、赋值、if、while、for、break、continue 和 return');
     expect(body('if (a) return a + b; return b;')).toContain('条件要写成一个比较');
     expect(body('if (a < b) return a;')).toContain('却没有 return');
-    expect(body('if (a < b) return a; else return b; return a;')).toContain('两条路都已经 return');
+    expect(body('if (a < b) return a; else return b; return a;')).toContain('两条路都不会走到这里');
     expect(body('let r; if (a < b) r = 1; return r + a;')).toContain('r 还没有值');
     expect(body('const r = a + 1; r = b; return r;')).toContain('不能再赋值');
     expect(body('let r = a < b; r = a; return r;')).toContain('有时存比较的结果');

@@ -1,6 +1,6 @@
 import { T } from '../i18n';
 import { tfAccesses, type TfAccess, type TfCache, type TfMaps } from './turboshape';
-import { TF_BUILTIN, tfIsCompare, tfOperate, type TfCondition, type TfExpr, type TfFunction, type TfOperator, type TfSmi, type TfStmt, type TfValue } from './turbolang';
+import { TF_BUILTIN, tfIsCompare, tfIsUnary, tfOperate, type TfCondition, type TfExpr, type TfFunction, type TfOperator, type TfSmi, type TfStmt, type TfValue } from './turbolang';
 
 // Lab 94: the levels a JavaScript operator goes through in V8's optimizing compiler. The steps, the names of the nodes
 // and the decisions follow TurboFan as Node 22 shows it with --trace-turbo; the code here is written for this page and is
@@ -79,7 +79,7 @@ export function tfTypeText(type: TfType): string {
   if (tfWithin(NUMBER, type) && isNumber(type)) return T('任何数字');
   const parts: string[] = [];
   if (type.lo !== undefined) {
-    parts.push(type.fraction ? (type.lo === type.hi ? bound(type.lo) : T('普通数字')) : type.lo === type.hi ? bound(type.lo) : type.lo === -INF && type.hi === INF ? T('任何整数') : T('{#0} 到 {#1} 的整数', bound(type.lo), bound(type.hi!)));
+    parts.push(type.fraction ? (type.lo === type.hi ? bound(type.lo) : T('普通数字')) : type.lo === type.hi ? bound(type.lo) : type.lo === -INF && type.hi === INF ? T('任何整数') : type.hi === INF ? T('不小于 {#0} 的整数', bound(type.lo)) : type.lo === -INF ? T('不大于 {#0} 的整数', bound(type.hi!)) : T('{#0} 到 {#1} 的整数', bound(type.lo), bound(type.hi!)));
   }
   if (type.minus) parts.push('-0');
   if (type.nan) parts.push('NaN');
@@ -104,7 +104,7 @@ const ordinary = (type: TfType): TfType => { const joined = type.minus ? join(ty
 const infinite = (type: TfType) => type.lo === -INF || type.hi === INF;
 
 function typeSum(left: TfType, right: TfType, minus: boolean): TfType {
-  const zero = minus ? left.minus && canBeZero(right) : left.minus && right.minus;
+  const zero = minus ? left.minus && right.lo !== undefined && right.lo <= 0 && right.hi! >= 0 : left.minus && right.minus;
   const [a, b] = [ordinary(left), ordinary(right)];
   let type: TfType = NOTHING;
   let nan = left.nan || right.nan;
@@ -226,7 +226,7 @@ export function tfObserve(operator: TfOperator, smi: TfSmi, left: TfHeld, right?
 /* ----------------------------------------------------------------- graph */
 
 /** How a value is kept in a register. */
-export type TfRep = 'tagged' | 'smi' | 'pointer' | 'word32' | 'float64' | 'bit';
+export type TfRep = 'tagged' | 'smi' | 'pointer' | 'word32' | 'float64' | 'bit' | 'none';
 export type TfLevel = 'js' | 'middle' | 'machine' | 'shared';
 export interface TfNode {
   id: number;
@@ -250,6 +250,10 @@ export interface TfNode {
   value?: number | string | boolean;
   /** Set for the constant `undefined`. */
   gap?: boolean;
+  /** A call that cannot run any code of the user: neither input is an object. */
+  still?: boolean;
+  /** A string that was put together while compiling. */
+  joined?: boolean;
   type?: TfType;
   /** A Phi belongs to a block and has one input for every way into it. */
   block?: number;
@@ -257,18 +261,40 @@ export interface TfNode {
   rep?: TfRep;
   /** Stands in the order of the nodes that may deoptimize or call. */
   ordered?: boolean;
-  /** Values the interpreter needs if it takes over after this call. */
+  /** Values the interpreter needs if it takes over after this call, or at the end of a round of a loop. */
   keeps?: number[];
+  /** For a TypeGuard: what its value cannot exceed, although its input could. */
+  bound?: TfType;
 }
 export type TfEnd = { kind: 'goto'; to: number } | { kind: 'branch'; condition: number; yes: number; no: number } | { kind: 'return'; value: number } | { kind: 'stop' };
 /** One way into a block; `side` says which way out of a branch it is. */
 export interface TfEdge { block: number; side?: 'yes' | 'no' }
-export interface TfBlock { id: number; from: TfEdge[]; /** Ids of the ordered nodes. */ order: number[]; end: TfEnd; /** The operators of the program that stand here. */ sites: number[] }
-export interface TfGraph { nodes: Map<number, TfNode>; /** In an order in which every block comes behind those that lead to it. */ blocks: TfBlock[]; next: number; /** For the operators at which the interpreter can go on: the values it needs there. */ points: Map<number, number[]> }
+export interface TfBlock {
+  id: number;
+  from: TfEdge[];
+  /** Ids of the ordered nodes. */
+  order: number[];
+  end: TfEnd;
+  /** The operators of the program that stand here. */
+  sites: number[];
+  /** Every round of this loop begins here: the first way in comes from outside, the second one from the end of a round. */
+  loop?: number;
+  /** The way into this block leaves these loops, the inner one first. */
+  exits?: number[];
+}
+/** The blocks stand in an order in which each comes behind those that lead to it; only the way back to the head of a loop goes up. */
+export interface TfGraph { nodes: Map<number, TfNode>; blocks: TfBlock[]; next: number; /** For the operators at which the interpreter can go on: the values it needs there. */ points: Map<number, number[]> }
+/** Operators in the copy of the first round of a loop carry the number of the original plus this. */
+export const TF_FIRST = 1000;
+export const tfOrigin = (site: number) => site % TF_FIRST;
+/** What stands for the end of a round among the operators of a block. */
+const ROUND = -1;
+/** The ways into a block that are known before the block itself; the way back to the head of a loop is left out. */
+const forward = (block: TfBlock) => (block.loop ? block.from.slice(0, 1) : block.from);
 export const tfCopy = (graph: TfGraph): TfGraph => ({
   ...graph,
   points: new Map([...graph.points].map(([site, ids]) => [site, [...ids]])),
-  nodes: new Map([...graph.nodes].map(([id, node]) => [id, { ...node, inputs: [...node.inputs] }])),
+  nodes: new Map([...graph.nodes].map(([id, node]) => [id, { ...node, inputs: [...node.inputs], ...(node.keeps && { keeps: [...node.keeps] }) }])),
   blocks: graph.blocks.map((block) => ({ ...block, from: block.from.map((edge) => ({ ...edge })), order: [...block.order], sites: [...block.sites], end: { ...block.end } })),
 });
 export const tfBlock = (graph: TfGraph, id: number) => graph.blocks.find((block) => block.id === id)!;
@@ -283,7 +309,7 @@ const OPERATOR = Object.fromEntries(Object.entries(TF_BUILTIN).map(([operator, w
 /** The operator behind a node of the upper levels, for example `*` for SpeculativeNumberMultiply. */
 export const tfOperatorOf = (op: string): TfOperator | undefined => OPERATOR[op.replace(/^(JS|SpeculativeSafeInteger|SpeculativeNumber|Number)/, '')];
 export function tfLevel(op: string): TfLevel {
-  if (/^(Parameter|NumberConstant|HeapConstant|Return|Phi|Branch|Deoptimize)$/.test(op)) return 'shared';
+  if (/^(Parameter|NumberConstant|HeapConstant|Return|Phi|Branch|Deoptimize|LoopExitValue|TypeGuard)$/.test(op)) return 'shared';
   if (op.startsWith('JS')) return 'js';
   if (/^(Int32|Int64|Uint32|Float64|Word32|Call$)/.test(op)) return 'machine';
   return 'middle';
@@ -297,6 +323,7 @@ export function tfLabel(node: TfNode): string {
   if (/^(JSLoadNamed|LoadField)$/.test(node.op)) return `${node.op}[${node.value}]`;
   if (node.maps) return `${node.op}[${node.maps.join(', ')}]`;
   if (node.op === 'Phi') return node.rep ? `Phi[${node.rep}]` : 'Phi';
+  if (node.op === 'TypeGuard') return `TypeGuard[${node.bound!.lo}…${node.bound!.hi}]`;
   const details = [...(node.hint && node.op !== 'JSAdd' && !node.op.startsWith('JS') ? [node.hint] : []), ...(node.zero ? [node.zero === 'check' ? 'check-for-minus-zero' : 'dont-check-for-minus-zero'] : [])];
   return node.op + (details.length ? `[${details.join(', ')}]` : '');
 }
@@ -304,7 +331,11 @@ export function tfLabel(node: TfNode): string {
 type Env = Map<string, number>;
 /** A way that is still looking for the block it leads to, with the values the names have on it. */
 interface Arrival extends TfEdge { env: Env; turn: number; /** The operator at which the interpreter can go on from here. */ at?: number }
-type Label = Arrival[];
+/** A loop that is being written down; every node from `first` on belongs to it. */
+interface Round { loop: number; head: TfBlock; phis: Map<string, number>; first: number; breaks: Label; continues: Label; needed: string[] }
+/** Where jumps go; `leaves` are the loops a jump to this place gets out of. */
+type Label = Arrival[] & { leaves?: Round[] };
+const label = (leaves: Round[] = []): Label => Object.assign([] as Arrival[], { leaves });
 /** The name under which a way carries the value of `condition ? value : value`. */
 const CHOSEN = '?';
 /** What V8 calls the reason when an operator has never run. */
@@ -362,13 +393,61 @@ class Builder {
     return this.open!.at;
   }
   wrote() { this.open!.at = undefined; }
+  /** The head of a loop. What a name holds here depends on the round: a Phi, whose second input is not known yet. */
+  repeat(loop: number, names: string[], needed: string[]): Round | undefined {
+    if (!this.enter()) return undefined;
+    const { block, side } = this.open!;
+    const from = tfBlock(this.graph, block);
+    const head = this.block([{ block, ...(side ? { side } : {}) }]);
+    if (side) (from.end as { yes: number })[side as 'yes'] = head.id; else from.end = { kind: 'goto', to: head.id };
+    head.loop = loop;
+    const first = this.graph.next;
+    const phis = new Map(names.map((name) => [name, this.add('Phi', [this.env.get(name)!], { block: head.id })]));
+    this.open = { block: head.id, env: new Map([...this.env, ...phis]), turn: 0 };
+    const round: Round = { loop, head, phis, first, breaks: label(), continues: label(), needed };
+    round.breaks.leaves = [round];
+    return round;
+  }
+  /** The end of a round. V8 looks here whether somebody wants the program to stop, so an endless loop can be ended. */
+  again({ head, phis, needed }: Round) {
+    if (!this.enter()) return;
+    this.add('JSStackCheck', [], { ordered: true, keeps: [...new Set(needed.map((name) => this.env.get(name)!))] });
+    this.here!.sites.push(ROUND);
+    for (const [name, id] of phis) this.graph.nodes.get(id)!.inputs.push(this.env.get(name)!);
+    head.from.push({ block: this.here!.id });
+    this.here!.end = { kind: 'goto', to: head.id };
+    this.open = undefined;
+  }
+  /** The way being written down leaves these loops: what was computed in them goes on under another name. */
+  leave(rounds: Round[] = [], also: number[] = []): number[] {
+    if (!rounds.length) return also;
+    const { block, side, env, at } = this.open!;
+    const from = tfBlock(this.graph, block);
+    const made = this.block([{ block, ...(side ? { side } : {}) }]);
+    if (side) (from.end as { yes: number })[side as 'yes'] = made.id; else from.end = { kind: 'goto', to: made.id };
+    made.exits = rounds.map((round) => round.loop);
+    const names = new Map<number, number>();
+    const out = (id: number) => {
+      const inside = rounds.filter((round) => id >= round.first);
+      if (!inside.length || /Constant$/.test(this.graph.nodes.get(id)!.op)) return id;
+      if (!names.has(id)) names.set(id, this.add('LoopExitValue', [id], { block: made.id }));
+      return names.get(id)!;
+    };
+    this.open = { block: made.id, env: new Map([...env].map(([name, id]) => [name, out(id)])), turn: 0, at };
+    return also.map(out);
+  }
   bind(label: Label) { this.waiting.push(...label); }
   private go(label: Label, side?: 'yes' | 'no') { label.push({ ...this.open!, env: new Map(this.open!.env), side, turn: this.turn++ }); }
-  jump(label: Label) { if (!this.enter()) return; this.go(label); this.open = undefined; }
+  jump(label: Label) { if (!this.enter()) return; this.leave(label.leaves); this.go(label, this.open!.side); this.open = undefined; }
   branch(condition: number, yes: Label, no: Label, next: 'yes' | 'no') {
     this.here!.end = { kind: 'branch', condition, yes: -1, no: -1 };
-    if (next === 'yes') this.go(no, 'no'); else this.go(yes, 'yes');
-    this.open = { ...this.open!, env: new Map(this.open!.env), side: next };
+    const stay = this.open!;
+    const side = next === 'yes' ? 'no' : 'yes';
+    this.open = { ...stay, env: new Map(stay.env), side };
+    const to = next === 'yes' ? no : yes;
+    this.leave(to.leaves);
+    this.go(to, this.open.side);
+    this.open = { ...stay, env: new Map(stay.env), side: next };
   }
   finish(end: TfEnd) { this.here!.end = end; this.open = undefined; }
 }
@@ -381,20 +460,23 @@ function argsInOrder(expr: Operator, chained: boolean): TfExpr[] {
   const turn = !chained && /^[*|&^]$/.test(expr.operator) && first.kind === 'constant' && typeof first.value === 'number' && isSmi(first.value, 31);
   return turn ? [...expr.args].reverse() : expr.args;
 }
-/** For every operator the names that are still read after it starts, on some way. */
-function namesNeeded(fn: TfFunction): Map<number, Set<string>> {
-  const needed = new Map<number, Set<string>>();
+/** The names that are still read on some way: from the start of an operator on, once it is done, and from the head of a loop on. */
+interface Needed { before: Map<number, Set<string>>; after: Map<number, Set<string>>; heads: Map<number, Set<string>> }
+function namesNeeded(fn: TfFunction): Needed {
   type Names = Set<string>;
-  const expression = (expr: TfExpr, after: Names, chained = false): Names => {
+  const [before, after, heads] = [new Map<number, Names>(), new Map<number, Names>(), new Map<number, Names>()];
+  const none: Names = new Set();
+  const expression = (expr: TfExpr, rest: Names, chained = false): Names => {
     switch (expr.kind) {
-      case 'constant': return after;
-      case 'name': return new Set([...after, expr.name]);
-      case 'load': needed.set(expr.site, new Set([...after, expr.object])); return needed.get(expr.site)!;
-      case 'choice': return condition(expr.condition, expression(expr.yes, after), expression(expr.no, after));
+      case 'constant': return rest;
+      case 'name': return new Set([...rest, expr.name]);
+      case 'load': after.set(expr.site, rest); before.set(expr.site, new Set([...rest, expr.object])); return before.get(expr.site)!;
+      case 'choice': return condition(expr.condition, expression(expr.yes, rest), expression(expr.no, rest));
       case 'operator': {
-        needed.set(expr.site, after);
+        before.set(expr.site, rest);
+        after.set(expr.site, rest);
         const args = argsInOrder(expr, chained);
-        return args.reduceRight((names, item) => expression(item, names, args[0] === expr.args[0] && chains(expr)(item)), after);
+        return args.reduceRight((names, item) => expression(item, names, args[0] === expr.args[0] && chains(expr)(item)), rest);
       }
     }
   };
@@ -406,14 +488,32 @@ function namesNeeded(fn: TfFunction): Map<number, Set<string>> {
       case 'or': return condition(item.left, yes, condition(item.right, yes, no));
     }
   };
-  const statements = (list: TfStmt[], after: Names): Names => list.reduceRight((names, item) => {
-    if (item.kind === 'return') return expression(item.value, new Set());
-    if (item.kind === 'assign') return expression(item.value, new Set([...names].filter((name) => name !== item.name)));
-    return condition(item.condition, statements(item.then, names), statements(item.otherwise ?? [], names));
-  }, after);
-  statements(fn.body, new Set());
-  return needed;
+  const statements = (list: TfStmt[], rest: Names, out: { break: Names; continue: Names }): Names => list.reduceRight((names, item) => {
+    switch (item.kind) {
+      case 'return': return expression(item.value, none);
+      case 'assign': return expression(item.value, new Set([...names].filter((name) => name !== item.name)));
+      case 'if': return condition(item.condition, statements(item.then, names, out), statements(item.otherwise ?? [], names, out));
+      case 'break': return out.break;
+      case 'continue': return out.continue;
+      case 'loop': {
+        // What a round needs, the round before has to leave behind: repeat until nothing is added.
+        for (let head = heads.get(item.loop) ?? none; ;) {
+          const next = statements(item.step, head, out);
+          const body = statements(item.body, next, { break: names, continue: next });
+          const start = item.condition ? condition(item.condition, body, names) : body;
+          const grown = new Set([...head, ...start]);
+          heads.set(item.loop, grown);
+          if (grown.size === head.size) return start;
+          head = grown;
+        }
+      }
+    }
+  }, rest);
+  statements(fn.body, none, { break: none, continue: none });
+  return { before, after, heads };
 }
+/** The names to which these statements give a new value. */
+const assigned = (list: TfStmt[]): string[] => list.flatMap((item) => (item.kind === 'assign' ? [item.name] : item.kind === 'if' ? assigned([...item.then, ...(item.otherwise ?? [])]) : item.kind === 'loop' ? assigned([...item.body, ...item.step]) : []));
 /** Step 1: the operators become nodes; the feedback decides which. */
 export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGraph {
   const env: Env = new Map();
@@ -424,7 +524,10 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
   const names = namesNeeded(fn);
   /** Values computed for an operator that still waits for its other side. */
   const pending: number[] = [];
-  const point = (site: number, inputs: number[] = []) => make.site(site, () => [...new Set([...[...names.get(site)!].map((name) => make.env.get(name)!), ...pending, ...inputs])]);
+  /** A call may change anything, so what the interpreter needs behind it is written down. */
+  const behind = (site: number) => [...new Set([...[...names.after.get(site)!].map((name) => make.env.get(name)!), ...pending])].filter((id) => !/^(Parameter|.*Constant)$/.test(make.graph.nodes.get(id)!.op));
+  const rounds: Round[] = [];
+  const point = (site: number, inputs: number[] = []) => make.site(site, () => [...new Set([...[...names.before.get(site)!].map((name) => make.env.get(name)!), ...pending, ...inputs])]);
   const expression = (expr: TfExpr, chained = false): number => {
     switch (expr.kind) {
       case 'constant': return make.enter() ? make.constant(expr.value) : -1;
@@ -433,18 +536,18 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
         if (!make.enter()) return -1;
         const at = point(expr.site);
         if (!hints[expr.site]) return unseen(expr.site, at, TF_UNSEEN.load);
-        const id = make.add('JSLoadNamed', [make.env.get(expr.object)!], { site: expr.site, value: expr.field, ordered: true });
+        const id = make.add('JSLoadNamed', [make.env.get(expr.object)!], { site: expr.site, value: expr.field, ordered: true, keeps: behind(expr.site) });
         make.wrote();
         return id;
       }
       case 'choice': {
-        const [yes, no, done]: Label[] = [[], [], []];
+        const [yes, no, done] = [label(), label(), label()];
         condition(expr.condition, yes, no, 'yes');
-        for (const [label, value] of [[yes, expr.yes], [no, expr.no]] as const) {
-          make.bind(label);
+        for (const [way, value] of [[yes, expr.yes], [no, expr.no]] as const) {
+          make.bind(way);
           const id = expression(value);
           if (make.enter()) make.env.set(CHOSEN, id);
-          if (label === yes) make.jump(done);
+          if (way === yes) make.jump(done);
         }
         make.bind(done);
         return make.enter() ? make.env.get(CHOSEN)! : -1;
@@ -457,16 +560,17 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
     const { site, operator } = expr;
     const at = point(site, inputs);
     const hint = hints[site] as TfHint | undefined;
-    if (!hint) return unseen(site, at, TF_UNSEEN[operator === 'neg' ? 'unary' : tfIsCompare(operator) ? 'compare' : 'binary']);
+    if (!hint) return unseen(site, at, TF_UNSEEN[tfIsUnary(operator) ? 'unary' : tfIsCompare(operator) ? 'compare' : 'binary']);
     const more = { site, hint, ordered: true };
     const word = TF_BUILTIN[operator];
     // For a comparison V8 does not speculate on true, null and undefined.
     if (hint === 'Any' || hint === 'String' || (hint === 'NumberOrOddball' && tfIsCompare(operator))) {
-      const id = make.add(`JS${word}`, inputs, more);
+      const id = make.add(`JS${word}`, inputs, { ...more, keeps: behind(site) });
       make.wrote();
       return id;
     }
     if (operator === 'neg') return make.add('SpeculativeNumberMultiply', [inputs[0], make.constant(-1)], more);
+    if (operator === 'inc' || operator === 'dec') { inputs.push(make.constant(1)); return make.add(`${hint === 'SignedSmall' ? 'SpeculativeSafeInteger' : 'SpeculativeNumber'}${operator === 'inc' ? 'Add' : 'Subtract'}`, inputs, more); }
     if (tfIsCompare(operator)) {
       const swap = operator[0] === '>';
       return make.add(`SpeculativeNumberLessThan${operator.length > 1 ? 'OrEqual' : ''}`, swap ? inputs.reverse() : inputs, more);
@@ -483,7 +587,7 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
       make.branch(item.value.kind === 'operator' ? value : make.add('ToBoolean', [value]), yes, no, next);
       return;
     }
-    const right: Label = [];
+    const right = label();
     if (item.kind === 'and') condition(item.left, right, no, 'yes'); else condition(item.left, yes, right, 'no');
     make.bind(right);
     condition(item.right, yes, no, next);
@@ -491,7 +595,7 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
   const statements = (list: TfStmt[]) => {
     for (const item of list) {
       if (item.kind === 'if') {
-        const [yes, no, done]: Label[] = [[], [], []];
+        const [yes, no, done] = [label(), label(), label()];
         condition(item.condition, yes, no, 'yes');
         make.bind(yes);
         statements(item.then);
@@ -501,29 +605,35 @@ export function tfBuild(fn: TfFunction, hints: (TfFeedback | undefined)[]): TfGr
         make.bind(done);
         continue;
       }
+      if (item.kind === 'loop') {
+        const needed = [...names.heads.get(item.loop)!];
+        const changed = new Set(assigned([...item.body, ...item.step]));
+        const round = make.repeat(item.loop, needed.filter((name) => changed.has(name)), needed);
+        if (!round) continue;
+        rounds.unshift(round);
+        const yes = label();
+        if (item.condition) { condition(item.condition, yes, round.breaks, 'yes'); make.bind(yes); }
+        statements(item.body);
+        make.bind(round.continues);
+        statements(item.step);
+        make.again(round);
+        rounds.shift();
+        make.bind(round.breaks);
+        continue;
+      }
+      if (item.kind === 'break') { make.jump(rounds[0].breaks); continue; }
+      if (item.kind === 'continue') { make.jump(rounds[0].continues); continue; }
       const value = expression(item.value);
       if (!make.enter()) continue;
-      if (item.kind === 'assign') make.env.set(item.name, value); else make.finish({ kind: 'return', value });
+      if (item.kind === 'assign') { make.env.set(item.name, value); continue; }
+      const [out] = make.leave(rounds, [value]);
+      make.finish({ kind: 'return', value: out });
     }
   };
   statements(fn.body);
-  // A call may change anything, so the state after it is written down: everything computed before it and used after it.
   const graph = tfTrim(make.graph);
-  shorten(graph);
-  const later = new Map<number, Set<number>>();
-  for (const block of [...graph.blocks].reverse()) {
-    const needed = new Set(tfNext(block).flatMap((id) => [...later.get(id)!]));
-    const value = endInput(block.end);
-    if (value !== undefined) needed.add(value);
-    for (const id of [...block.order].reverse()) {
-      const node = graph.nodes.get(id)!;
-      needed.delete(id);
-      if (node.op.startsWith('JS')) node.keeps = [...needed].filter((item) => graph.nodes.get(item)!.ordered).sort((a, b) => a - b);
-      node.inputs.forEach((item) => needed.add(item));
-    }
-    for (const node of graph.nodes.values()) if (node.op === 'Phi' && node.block === block.id) { needed.delete(node.id); node.inputs.forEach((item) => needed.add(item)); }
-    later.set(block.id, needed);
-  }
+  // A loop of which nobody has seen the end of a round is none.
+  settle(graph);
   return graph;
 }
 /** The blocks a block leads to. */
@@ -537,7 +647,9 @@ function tfUsed(graph: TfGraph, frames: boolean): Set<number> {
     const value = endInput(block.end);
     if (value !== undefined) visit(value);
   }
-  if (frames) for (const site of tfResume(graph).points) graph.points.get(site)?.forEach(visit);
+  if (!frames) return used;
+  for (const site of tfResume(graph).points) graph.points.get(site)?.forEach(visit);
+  for (const block of graph.blocks) for (const id of block.order) graph.nodes.get(id)!.keeps?.forEach(visit);
   return used;
 }
 /** Drops what nobody needs. */
@@ -547,16 +659,39 @@ export function tfTrim(graph: TfGraph, frames = true): TfGraph {
   return graph;
 }
 export interface TfScheduled { block: TfBlock; nodes: TfNode[] }
+/** The blocks of a loop: everything its head leads to without leaving it. */
+export function tfLoopBlocks(graph: TfGraph, head: TfBlock): TfBlock[] {
+  const inside = new Set<number>();
+  const visit = (id: number) => { const block = tfBlock(graph, id); if (inside.has(id) || block.exits?.includes(head.loop!)) return; inside.add(id); tfNext(block).forEach(visit); };
+  visit(head.id);
+  return graph.blocks.filter((block) => inside.has(block.id));
+}
+/** The blocks from which the end of a round can still be reached. */
+function roundBlocks(graph: TfGraph, head: TfBlock): Set<number> {
+  const inside = new Set([head.id]);
+  const visit = (id: number) => { if (inside.has(id)) return; inside.add(id); tfBlock(graph, id).from.forEach((edge) => visit(edge.block)); };
+  visit(head.from[1].block);
+  return inside;
+}
 /** The nodes of every block in an order in which they can run. A node that floats goes to the last block that is on every
- * way to its users: early enough for all of them, and not computed where nobody asks for it. */
+ * way to its users: early enough for all of them, and not computed where nobody asks for it. If every round of a loop
+ * would compute the same, it goes in front of the loop. */
 export function tfSchedule(graph: TfGraph): TfScheduled[] {
   const { nodes, blocks } = graph;
   const place = new Map(blocks.map((block, index) => [block.id, index]));
   const above = new Map<number, number>();
   /** The last block that is on every way to both. */
   const shared = (a: number, b: number) => { while (a !== b) if (place.get(a)! > place.get(b)!) a = above.get(a)!; else b = above.get(b)!; return a; };
-  for (const { id, from } of blocks) if (from.length) above.set(id, from.map((edge) => edge.block).reduce(shared));
+  for (const block of blocks) if (block.from.length) above.set(block.id, forward(block).map((edge) => edge.block).reduce(shared));
+  const under = (id: number | undefined, top: number) => { while (id !== undefined && id !== top) id = above.get(id); return id === top; };
+  const loops = blocks.filter((block) => block.loop).map((head) => ({ head, inside: roundBlocks(graph, head) }));
+  /** Where a loop could have something computed before it starts, if that adds no work: every round gets to this block. */
+  const outside = (id: number): number | undefined => {
+    const [loop] = loops.filter((item) => item.inside.has(id)).sort((a, b) => a.inside.size - b.inside.size);
+    return loop && (loop.head.id === id || under(loop.head.from[1].block, id)) ? above.get(loop.head.id) : undefined;
+  };
   const home = new Map<number, number>();
+  const early = new Map<number, number>();
   const uses = new Map<number, number[]>();
   const use = (id: number, block: number) => uses.set(id, [...(uses.get(id) ?? []), block]);
   const order = tfSequence(graph);
@@ -565,11 +700,18 @@ export function tfSchedule(graph: TfGraph): TfScheduled[] {
     const value = endInput(end);
     if (value !== undefined) use(value, id);
   }
+  for (const node of order) early.set(node.id, node.block ?? home.get(node.id) ?? node.inputs.map((id) => early.get(id)!).reduce((a, b) => (place.get(a)! > place.get(b)! ? a : b), blocks[0].id));
+  // A Phi uses each input at the end of the way it comes from.
+  for (const node of order) if (node.op === 'Phi') node.inputs.forEach((id, index) => use(id, tfBlock(graph, node.block!).from[index].block));
   for (const node of [...order].reverse()) {
     if (node.op === 'Parameter') home.set(node.id, blocks[0].id);
-    else if (node.op === 'Phi') home.set(node.id, node.block!);
-    else if (!home.has(node.id)) home.set(node.id, (uses.get(node.id) ?? [blocks[0].id]).reduce(shared));
-    node.inputs.forEach((id, index) => use(id, node.op === 'Phi' ? tfBlock(graph, node.block!).from[index].block : home.get(node.id)!));
+    else if (node.block !== undefined) home.set(node.id, node.block);
+    else if (!home.has(node.id)) {
+      let at = (uses.get(node.id) ?? [blocks[0].id]).reduce(shared);
+      for (let next = outside(at); next !== undefined && under(next, early.get(node.id)!); next = outside(at)) at = next;
+      home.set(node.id, at);
+    }
+    if (node.op !== 'Phi') node.inputs.forEach((id) => use(id, home.get(node.id)!));
   }
   const done = new Set<number>();
   return blocks.map((block): TfScheduled => {
@@ -581,7 +723,7 @@ export function tfSchedule(graph: TfGraph): TfScheduled[] {
       if (node.op !== 'Phi') node.inputs.forEach(visit);
       list.push(node);
     };
-    for (const node of order) if ((node.op === 'Parameter' || node.op === 'Phi')) visit(node.id);
+    for (const node of order) if (node.op === 'Parameter' || node.block !== undefined) visit(node.id);
     block.order.forEach(visit);
     const value = endInput(block.end);
     if (value !== undefined) visit(value);
@@ -590,24 +732,28 @@ export function tfSchedule(graph: TfGraph): TfScheduled[] {
     return { block, nodes: list };
   });
 }
-/** All nodes, each behind its inputs, and an ordered node behind those that run before it. */
+/** All nodes, each behind its inputs, and an ordered node behind those that run before it. Only what a round of a loop
+ * hands to the next one comes behind the Phi that takes it. */
 export function tfSequence(graph: TfGraph, frames = false): TfNode[] {
   const used = tfUsed(graph, frames);
+  const heads = new Set(graph.blocks.filter((block) => block.loop).map((block) => block.id));
   const done = new Set<number>();
   const list: TfNode[] = [];
   const visit = (id: number) => {
     if (done.has(id)) return;
     done.add(id);
     const node = graph.nodes.get(id)!;
-    node.inputs.forEach(visit);
+    if (node.op === 'Phi' && heads.has(node.block!)) visit(node.inputs[0]); else node.inputs.forEach(visit);
     list.push(node);
   };
   for (const node of graph.nodes.values()) if (node.op === 'Parameter') visit(node.id);
   for (const block of graph.blocks) {
-    for (const node of graph.nodes.values()) if (node.op === 'Phi' && node.block === block.id && used.has(node.id)) visit(node.id);
+    for (const node of graph.nodes.values()) if (node.block === block.id && used.has(node.id)) visit(node.id);
     block.order.forEach(visit);
     const value = endInput(block.end);
     if (value !== undefined) visit(value);
+    const head = block.end.kind === 'goto' && tfBlock(graph, block.end.to);
+    if (head && head.loop && head.from[1].block === block.id) for (const phi of phisOf(graph, head.id)) if (used.has(phi.id)) visit(phi.inputs[1]);
   }
   if (frames) used.forEach(visit);
   return list;
@@ -621,7 +767,9 @@ function tfPassed(graph: TfGraph, at: TfBlock, object: number): string[] | undef
   for (let block: TfBlock | undefined = at; block;) {
     const check = [...block.order].reverse().map((id) => graph.nodes.get(id)!).find((node) => node.op === 'CheckMaps' && node.inputs[0] === object);
     if (check) return check.maps;
-    block = block.from.length === 1 ? tfBlock(graph, block.from[0].block) : undefined;
+    // Into a loop the way leads past its first round: what was checked before the loop still counts.
+    const ways: TfEdge[] = forward(block);
+    block = ways.length === 1 ? tfBlock(graph, ways[0].block) : undefined;
   }
   return undefined;
 }
@@ -651,7 +799,7 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     const ways = cache.many ? [] : tfAccesses(passed ? order.filter((id) => passed.includes(id)) : seen, field, maps);
     if (!cache.many && !seen.length) {
       // As good as no feedback at all.
-      const resume = tfResume(graph).resume.get(site)!;
+      const resume = tfResume(graph).resume.get(site)!.site;
       reads.push({ site, field, ways: [], lost: true });
       block.order.splice(block.order.indexOf(node.id));
       add(block, 'Deoptimize', [], { site, resume, value: TF_UNSEEN.load, keeps: graph.points.get(resume) });
@@ -703,6 +851,8 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
 }
 /** The number inside the box of a property. */
 const BOXED = 'HeapNumber.value';
+/** Whether a node runs code that could change objects. */
+const changes = ({ op, still }: TfNode) => (op === 'Call' && !still) || (op.startsWith('JS') && op !== 'JSStackCheck');
 /** A property that is known already is not read again, and maps that are known are not checked again. */
 function forget(graph: TfGraph): TfMerge[] {
   interface State { maps: Map<number, string>; fields: Map<string, number> }
@@ -710,19 +860,21 @@ function forget(graph: TfGraph): TfMerge[] {
   const states = new Map<number, State>();
   const both = <Key, Item>(list: Map<Key, Item>[]) => new Map([...(list[0] ?? [])].filter(([key, item]) => list.every((other) => other.get(key) === item)));
   for (const block of graph.blocks) {
-    const ways = block.from.map(({ block: id, side }): State => {
+    const ways = forward(block).map(({ block: id, side }): State => {
       const state = states.get(id)!;
       const { end } = tfBlock(graph, id);
       const test = side === 'yes' && end.kind === 'branch' ? graph.nodes.get(end.condition)! : undefined;
       return test?.op === 'CompareMaps' ? { ...state, maps: new Map(state.maps).set(test.inputs[0], [...test.maps!].sort().join()) } : state;
     });
     const state: State = { maps: both(ways.map((way) => way.maps)), fields: both(ways.map((way) => way.fields)) };
+    // What a round may change is not known when the next one begins.
+    if (block.loop && [...roundBlocks(graph, block)].some((id) => tfBlock(graph, id).order.some((item) => changes(graph.nodes.get(item)!)))) state.maps.clear();
     states.set(block.id, state);
     for (const id of [...block.order]) {
       const node = graph.nodes.get(id)!;
       const [object] = node.inputs;
       const drop = (kept: number) => { setFree(graph, id); graph.nodes.delete(id); merged.push({ kept, gone: node }); };
-      if (node.op.startsWith('JS') || node.op === 'Call') state.maps.clear();
+      if (changes(node)) state.maps.clear();
       if (node.op === 'CheckMaps' || node.op === 'CompareMaps') {
         const known = state.maps.get(object)?.split(',');
         if (known?.every((map) => node.maps!.includes(map))) {
@@ -748,6 +900,8 @@ function removeEdge(graph: TfGraph, to: number, gone: (edge: TfEdge) => boolean)
   const block = tfBlock(graph, to);
   const index = block.from.findIndex(gone);
   block.from.splice(index, 1);
+  // Without a way back it is a loop no longer.
+  if (block.loop) delete block.loop;
   for (const phi of phisOf(graph, to)) phi.inputs.splice(index, 1);
 }
 /** No way leads out of the block any longer. */
@@ -758,7 +912,7 @@ function cut(graph: TfGraph, { id, end }: TfBlock) {
 /** An arm in which nothing is left is only an edge. */
 function shorten(graph: TfGraph) {
   for (const block of [...graph.blocks]) {
-    if (block.order.length || block.end.kind !== 'goto' || block.from.length !== 1 || !block.from[0].side) continue;
+    if (block.order.length || block.exits || block.end.kind !== 'goto' || block.from.length !== 1 || !block.from[0].side) continue;
     const [{ block: id, side }] = block.from;
     const to = block.end.to;
     (tfBlock(graph, id).end as { yes: number })[side as 'yes'] = to;
@@ -770,17 +924,28 @@ function shorten(graph: TfGraph) {
 function settle(graph: TfGraph) {
   for (let again = true; again;) {
     again = false;
+    const reached = new Set<number>();
+    const visit = (id: number) => { if (reached.has(id)) return; reached.add(id); tfNext(tfBlock(graph, id)).forEach(visit); };
+    visit(graph.blocks[0].id);
+    const lost = graph.blocks.filter((block) => !reached.has(block.id));
+    lost.forEach((block) => cut(graph, block));
+    graph.blocks = graph.blocks.filter((block) => reached.has(block.id));
+    // Where a loop is gone, nothing leaves it.
+    const loops = new Set(graph.blocks.map((block) => block.loop));
+    for (const block of graph.blocks) if (block.exits?.some((loop) => !loops.has(loop))) {
+      block.exits = block.exits.filter((loop) => loops.has(loop));
+      if (block.exits.length) continue;
+      delete block.exits;
+      for (const node of [...graph.nodes.values()]) if (node.op === 'LoopExitValue' && node.block === block.id) { graph.nodes.delete(node.id); replace(graph, node.id, node.inputs[0]); }
+    }
     for (const block of [...graph.blocks]) {
-      if (block !== graph.blocks[0] && !block.from.length) {
-        graph.blocks.splice(graph.blocks.indexOf(block), 1);
-        cut(graph, block);
-        again = true;
-        break;
+      for (const phi of phisOf(graph, block.id)) {
+        const [only, ...more] = new Set(phi.inputs.filter((id) => id !== phi.id));
+        if (!more.length) { graph.nodes.delete(phi.id); replace(graph, phi.id, only); again = true; }
       }
-      for (const phi of phisOf(graph, block.id)) if (phi.inputs.every((id) => id === phi.inputs[0])) { const [only] = phi.inputs; graph.nodes.delete(phi.id); replace(graph, phi.id, only); again = true; }
       if (block.end.kind !== 'goto') continue;
       const next = tfBlock(graph, block.end.to);
-      if (next.from.length !== 1) continue;
+      if (next.from.length !== 1 || next.exits) continue;
       for (const phi of phisOf(graph, next.id)) { graph.nodes.delete(phi.id); replace(graph, phi.id, phi.inputs[0]); }
       block.order.push(...next.order);
       block.sites.push(...next.sites);
@@ -803,6 +968,7 @@ function tidy(graph: TfGraph): TfTidy[] {
     again = false;
     for (const block of graph.blocks) {
       const phis = phisOf(graph, block.id);
+      if (block.loop) continue;
       if (block.from.length === 2 && !phis.length && block.from[0].block === block.from[1].block) {
         const from = tfBlock(graph, block.from[0].block);
         from.end = { kind: 'goto', to: block.id };
@@ -871,7 +1037,7 @@ function decide(graph: TfGraph, constants = false): TfTidy[] {
       return facts;
     };
     for (const block of graph.blocks) {
-      const ways = block.from.map(along);
+      const ways = forward(block).map(along);
       const facts = new Map([...(ways[0] ?? [])].filter(([id, truth]) => ways.every((way) => way.get(id) === truth)));
       known.set(block.id, facts);
       const { end } = block;
@@ -912,6 +1078,8 @@ function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
   if (typeof node.value === 'boolean') return TRUTH;
   if (/Constant$/.test(node.op)) return constantType(node.value!);
   if (node.op === 'Phi') return node.inputs.map(type).reduce(join);
+  if (node.op === 'LoopExitValue') return type(node.inputs[0]);
+  if (node.op === 'TypeGuard') return meet(type(node.inputs[0]), node.bound!);
   if (operator && node.op.startsWith('JS')) {
     if (tfIsCompare(operator)) return TRUTH;
     const inputs = node.inputs.map(type).map((item) => (operator !== '+' && tfWithin(item, PRIMITIVE) ? number(item) : item));
@@ -920,7 +1088,7 @@ function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
       if (inputs.some((item) => item.text || item.other)) return { ...NUMERIC, text: true };
       return inputs.every(isNumber) ? typeOfOperator(operator, inputs[0], inputs[1]) : NUMERIC;
     }
-    if (inputs.every(isNumber)) return operator === 'neg' ? typeProduct(inputs[0], constantType(-1)) : typeOfOperator(operator, inputs[0], inputs[1]);
+    if (inputs.every(isNumber)) return operator === 'neg' ? typeProduct(inputs[0], constantType(-1)) : operator === 'inc' || operator === 'dec' ? typeSum(inputs[0], constantType(1), operator === 'dec') : typeOfOperator(operator, inputs[0], inputs[1]);
     // `>>>` does not exist for BigInt; otherwise V8 decides by the left side alone.
     return operator === '>>>' ? typeBits(operator, number(inputs[0]), number(inputs[1])) : isNumber(inputs[0]) ? NUMBER : NUMERIC;
   }
@@ -934,35 +1102,163 @@ function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
     case 'CheckString':
     case 'StringConcat':
     case 'NumberToString':
+    case 'JSToString':
     case 'Call': return TEXT;
     case 'StringLength': return tfRange(0, TF_LONGEST);
     case 'PlainPrimitiveToNumber': return number(type(node.inputs[0]));
-    case 'NumberToInt32': return SIGNED;
-    case 'NumberToUint32': return UNSIGNED;
+    case 'NumberToInt32': return toInt32(number(type(node.inputs[0])));
+    case 'NumberToUint32': return toUint32(number(type(node.inputs[0])));
     case 'CheckBounds': return meet(type(node.inputs[0]), tfRange(0, TF_LONGEST));
     default: return TRUTH;
   }
 }
+/** How far a range may grow at once: 0, then the powers of two from 30 to 49, then everything. */
+const STEPS = [0, ...Array.from({ length: 20 }, (_, index) => 2 ** (30 + index))];
+/** Every type, computed again until nothing changes. Around a loop a range could grow by one for ever; a Phi that has
+ * grown once goes on in big steps. `cap` is what a type never exceeds. */
+function converge(list: TfNode[], needs: (node: TfNode) => number[], compute: (node: TfNode, type: (id: number) => TfType) => TfType, cap?: (node: TfNode) => TfType | undefined): Map<number, TfType> {
+  const nodes = new Map(list.map((node) => [node.id, node]));
+  const users = new Map<number, Set<number>>();
+  for (const node of list) for (const id of needs(node)) users.set(id, (users.get(id) ?? new Set()).add(node.id));
+  const types = new Map<number, TfType>();
+  const type = (id: number) => types.get(id) ?? NOTHING;
+  const [seen, queue, wide] = [new Set<number>(), new Set<number>(), new Set<number>()];
+  const grow = (id: number, before: TfType, now: TfType): TfType => {
+    if (before.lo === undefined || now.lo === undefined || (!wide.has(id) && (before.fraction || now.fraction))) return now;
+    wide.add(id);
+    const lo = now.lo === before.lo ? now.lo : -(STEPS.find((step) => -step <= now.lo!) ?? INF) + 0;
+    const hi = now.hi === before.hi ? now.hi! : (STEPS.map((step) => Math.max(step - 1, 0)).find((step) => step >= now.hi!) ?? INF);
+    return join(now, tfRange(lo, hi));
+  };
+  const update = (node: TfNode) => {
+    const before = types.get(node.id);
+    let now = compute(node, type);
+    if (before && node.op === 'Phi') now = grow(node.id, before, now);
+    const limit = cap?.(node);
+    if (limit) now = meet(now, limit);
+    types.set(node.id, now);
+    if (!before || !tfWithin(now, before)) for (const id of users.get(node.id) ?? []) if (id !== node.id && seen.has(id)) queue.add(id);
+  };
+  const open = new Set<number>();
+  const visit = (id: number) => {
+    const node = nodes.get(id);
+    if (!node || open.has(id)) return;
+    open.add(id);
+    needs(node).forEach(visit);
+    update(node);
+    seen.add(id);
+  };
+  list.forEach((node) => visit(node.id));
+  for (const id of queue) { queue.delete(id); update(nodes.get(id)!); }
+  return types;
+}
+/** A variable to which every round adds something, `i = i + step`, with what the conditions on the way to the next round say about it. */
+export interface TfCounter { first: number; step: number; minus: boolean; above: Limit[]; below: Limit[] }
+interface Limit { id: number; strict: boolean }
+function countersOf(graph: TfGraph): Map<number, TfCounter> {
+  const counters = new Map<number, TfCounter>();
+  const heads = graph.blocks.filter((block) => block.loop);
+  for (const head of heads) for (const phi of phisOf(graph, head.id)) {
+    const sum = graph.nodes.get(phi.inputs[1])!;
+    const word = /^(?:JS|SpeculativeSafeInteger|SpeculativeNumber|Number)(Add|Subtract)$/.exec(sum.op)?.[1];
+    if (word && sum.inputs[0] === phi.id) counters.set(phi.id, { first: phi.inputs[0], step: sum.inputs[1], minus: word === 'Subtract', above: [], below: [] });
+  }
+  /** `left < right`, or `left <= right` where it is not strict. */
+  interface Fact { left: number; right: number; strict: boolean }
+  const facts = new Map<number, Fact[]>();
+  for (const block of graph.blocks) {
+    const ways = forward(block).map(({ block: id, side }): Fact[] => {
+      const list = facts.get(id)!;
+      const { end } = tfBlock(graph, id);
+      if (!side || end.kind !== 'branch') return list;
+      const { op, inputs } = graph.nodes.get(end.condition)!;
+      const found = /^(?:JS|SpeculativeNumber|Number)(Less|Greater)Than(OrEqual)?$/.exec(op);
+      if (!found || !inputs.some((input) => counters.has(input))) return list;
+      const [left, right] = (found[1] === 'Less') === (side === 'yes') ? inputs : [inputs[1], inputs[0]];
+      return [...list, { left, right, strict: !found[2] === (side === 'yes') }];
+    });
+    // Where ways meet, what they have in common from the start on remains.
+    facts.set(block.id, (ways[0] ?? []).filter((_, index) => ways.every((way) => way.length > index && way.slice(0, index + 1).every((fact, at) => fact === ways[0][at]))));
+  }
+  for (const head of heads) for (const { left, right, strict } of facts.get(head.from[1].block)!) {
+    if (graph.nodes.get(left)!.block === head.id) counters.get(left)?.above.push({ id: right, strict });
+    if (graph.nodes.get(right)!.block === head.id) counters.get(right)?.below.push({ id: left, strict });
+  }
+  return counters;
+}
+export const TF_INTEGER = tfRange(-INF, INF);
+/** The range of such a variable follows from where it starts, which way it goes and where the condition stops it. */
+function typeOfCounter({ first, step, minus, above, below }: TfCounter, type: (id: number) => TfType, plain: () => TfType): TfType {
+  const [start, by] = [type(first), type(step)];
+  if (empty(start) || tfWithin(by, ZERO)) return start;
+  if (!tfWithin(start, TF_INTEGER) || !tfWithin(by, TF_INTEGER) || by.lo === -INF || by.hi === INF) return plain();
+  const [least, most] = minus ? [-by.hi!, -by.lo!] : [by.lo!, by.hi!];
+  /** The furthest value still inside the condition, plus one step. */
+  const stop = (limits: Limit[], up: boolean) => {
+    let end = up ? INF : -INF;
+    for (const { id, strict } of limits) {
+      const other = type(id);
+      if (!tfWithin(other, TF_INTEGER)) continue;
+      if (empty(other)) return up ? start.hi! : start.lo!;
+      end = up ? Math.min(end, other.hi! - (strict ? 1 : 0) + most) : Math.max(end, other.lo! + (strict ? 1 : 0) + least);
+    }
+    return up ? Math.max(end, start.hi!) : Math.min(end, start.lo!);
+  };
+  return least >= 0 ? tfRange(start.lo!, stop(above, true)) : most <= 0 ? tfRange(stop(below, false), start.hi!) : TF_INTEGER;
+}
+/** The types before anything is replaced. */
+function infer(graph: TfGraph): Map<number, TfCounter> {
+  const counters = countersOf(graph);
+  const list = tfSequence(graph, true);
+  const types = converge(list, (node) => { const item = counters.get(node.id); return item ? [item.first, node.inputs[1], item.step, ...[...item.above, ...item.below].map((limit) => limit.id)] : node.inputs; }, (node, type) => {
+    const counter = counters.get(node.id);
+    if (counter) return typeOfCounter(counter, type, () => [...node.inputs.map(type), type(node.id)].reduce(join));
+    return node.op !== 'Phi' && tfOperatorOf(node.op) && node.inputs.some((id) => empty(type(id))) ? NOTHING : typeOfNode(node, type);
+  });
+  for (const node of list) node.type = types.get(node.id)!;
+  // After the last round the sum may be larger than the variable ever is at the head: a TypeGuard says so.
+  for (const id of counters.keys()) {
+    const phi = graph.nodes.get(id)!;
+    const back = graph.nodes.get(phi.inputs[1])!;
+    if (tfWithin(back.type!, phi.type!)) continue;
+    const guard: TfNode = { id: graph.next++, op: 'TypeGuard', inputs: [back.id], bound: phi.type, type: meet(back.type!, phi.type!), site: back.site };
+    graph.nodes.set(guard.id, guard);
+    phi.inputs[1] = guard.id;
+  }
+  return counters;
+}
 /** Longest string in V8, in characters. */
 export const TF_LONGEST = 2 ** 29 - 24;
 
+/** What a comparison says when the ranges of both sides settle it. */
+function settled(op: string, given: TfType[]): boolean | undefined {
+  if (given.every((item) => item.text) || !given.every((item) => tfWithin(item, PRIMITIVE))) return undefined;
+  const [a, b] = given.map(number);
+  // Whatever is compared with NaN: the answer is false.
+  if ([a, b].some((item) => item.nan && item.lo === undefined && !item.minus)) return false;
+  if ([a, b].some((item) => item.fraction || (item.lo === undefined && !item.minus))) return undefined;
+  const [low, high] = [(item: TfType) => (item.minus ? Math.min(item.lo ?? 0, 0) : item.lo!), (item: TfType) => (item.minus ? Math.max(item.hi ?? 0, 0) : item.hi!)];
+  const orEqual = op.endsWith('OrEqual');
+  const [x, y] = op.includes('Greater') ? [b, a] : [a, b];
+  const answer = orEqual ? (high(x) <= low(y) ? true : low(x) > high(y) ? false : undefined) : high(x) < low(y) ? true : low(x) >= high(y) ? false : undefined;
+  // A NaN on either side still makes it false.
+  return answer && (a.nan || b.nan) ? undefined : answer;
+}
 export interface TfRewrite { node: number; before: string; why: string }
 /** A number whose type leaves only one value is a constant, and so is its text. */
 function fold(node: TfNode): boolean {
-  if (!/^(Number(Add|Subtract|Multiply|Bitwise|Shift|ToU?[Ii]nt32)|PlainPrimitiveToNumber)/.test(node.op)) return false;
-  const { lo, hi, minus, nan, fraction } = node.type!;
-  const value = lo === undefined ? (minus !== nan ? (nan ? NaN : -0) : undefined) : lo === hi && !minus && !nan && !fraction ? lo : undefined;
+  if (!/^(Number(Add|Subtract|Multiply|Bitwise|Shift|ToU?[Ii]nt32)|PlainPrimitiveToNumber|Phi|TypeGuard|LoopExitValue)/.test(node.op) || !isNumber(node.type!)) return false;
+  const { lo, hi, minus, nan } = node.type!;
+  const value = lo === undefined ? (minus !== nan ? (nan ? NaN : -0) : undefined) : lo === hi && !minus && !nan ? lo : undefined;
   if (value === undefined) return false;
   Object.assign(node, { op: 'NumberConstant', inputs: [], value });
+  delete node.block;
   return true;
 }
-/** Steps 2 and 3: types, and every operator whose inputs are known well enough moves down one level. */
-export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]; merged: TfMerge[]; tidied: TfTidy[] } {
-  const graph = tfCopy(given);
-  const shown = tfUsed(graph, false);
-  const start = graph.next;
-  const tidied = tidy(graph);
-  const rewrites: TfRewrite[] = [];
+/** V8 knows the text of only two numbers without computing it: NaN and zero, whichever zero it is. */
+const textOf = (type: TfType) => (type.nan && type.lo === undefined && !type.minus && isNumber(type) ? 'NaN' : tfWithin(type, withMinus(ZERO)) && !empty(type) ? '0' : undefined);
+/** Makes new nodes, which get their type at once. */
+function maker(graph: TfGraph) {
   const type = (id: number) => graph.nodes.get(id)!.type!;
   const make = (op: string, inputs: number[], more: Partial<TfNode> = {}) => {
     const node: TfNode = { id: graph.next++, op, inputs, ...more };
@@ -971,44 +1267,52 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
     graph.nodes.set(node.id, node);
     return node.id;
   };
-  /** The types before anything is replaced. */
-  const early = new Map<number, TfType>();
-  for (const node of tfSequence(graph, true)) { node.type = typeOfNode(node, type); early.set(node.id, node.type); }
-  const before = (node: TfNode, ids: number[]) => putBefore(graph, node.id, ids);
+  /** Both inputs as numbers; what a constant becomes is known now. */
+  const numbers = (node: TfNode) => node.inputs.map((id) => {
+    if (isNumber(type(id))) return id;
+    const { op, gap, value, joined } = graph.nodes.get(id)!;
+    // V8 does not read the text of a string it has just put together.
+    return op === 'HeapConstant' && !joined ? make('NumberConstant', [], { value: gap ? NaN : Number(value) }) : make('PlainPrimitiveToNumber', [id], { site: node.site });
+  });
+  return { type, make, numbers };
+}
+/** Whether the node is a Phi of a loop. */
+const circles = (graph: TfGraph, node: TfNode) => node.op === 'Phi' && !!tfBlock(graph, node.block!).loop;
+/** Steps 2 and 3: types, and every operator whose inputs are known well enough moves down one level. */
+export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]; tidied: TfTidy[]; counters: Map<number, TfCounter> } {
+  const graph = tfCopy(given);
+  const shown = tfUsed(graph, false);
+  const start = graph.next;
+  const tidied = tidy(graph);
+  const rewrites: TfRewrite[] = [];
+  const { type, make, numbers } = maker(graph);
+  // A constant next to a string that is written in the program is joined to it before anything else.
+  for (const node of tfSequence(graph, true)) if (node.op === 'JSAdd') {
+    const [a, b] = node.inputs.map((id) => graph.nodes.get(id)!);
+    if (![a, b].every((item) => typeof item.value === 'string' || item.op === 'NumberConstant') || ![a, b].some((item) => typeof item.value === 'string' && item.op === 'HeapConstant') || [a, b].some((item) => !/Constant$/.test(item.op))) continue;
+    rewrites.push({ node: node.id, before: tfLabel(node), why: T('两边都是常数：编译的时候就拼好。') });
+    Object.assign(node, { op: 'HeapConstant', inputs: [], value: `${a.value}${b.value}`, joined: `${a.value}${b.value}`.length > 1 && (a.value !== '' && b.value !== '' || a.joined || b.joined || [a, b].some((item) => item.op === 'NumberConstant')), hint: undefined, ordered: undefined });
+    setFree(graph, node.id);
+  }
+  const counters = infer(graph);
+  const early = new Map([...graph.nodes.values()].map((node) => [node.id, node.type!]));
+  const inFront = (node: TfNode, ids: number[]) => putBefore(graph, node.id, ids);
   /** Both inputs as strings, with a check where the type does not say so. */
   const strings = (node: TfNode) => node.inputs.map((id) => {
     if (tfWithin(type(id), TEXT)) return id;
     const check = make('CheckString', [id], { site: node.site, ordered: true });
-    before(node, [check]);
+    inFront(node, [check]);
     return check;
   });
-  /** Both inputs as numbers; what a constant becomes is known now. */
-  const numbers = (node: TfNode) => node.inputs.map((id) => {
-    if (isNumber(type(id))) return id;
-    const { op, gap, value } = graph.nodes.get(id)!;
-    return op === 'HeapConstant' ? make('NumberConstant', [], { value: gap ? NaN : Number(value) }) : make('PlainPrimitiveToNumber', [id], { site: node.site });
-  });
-  /** What a comparison says when the ranges of both sides settle it. */
-  const settled = ({ op, inputs }: TfNode, typeAt = (id: number) => early.get(id) ?? type(id)): boolean | undefined => {
-    const given = inputs.map(typeAt);
-    if (given.every((item) => item.text) || !given.every((item) => tfWithin(item, PRIMITIVE))) return undefined;
-    const [a, b] = given.map(number);
-    // Whatever is compared with NaN: the answer is false.
-    if ([a, b].some((item) => item.nan && item.lo === undefined && !item.minus)) return false;
-    if ([a, b].some((item) => item.fraction || (item.lo === undefined && !item.minus))) return undefined;
-    const [low, high] = [(item: TfType) => (item.minus ? Math.min(item.lo ?? 0, 0) : item.lo!), (item: TfType) => (item.minus ? Math.max(item.hi ?? 0, 0) : item.hi!)];
-    const orEqual = op.endsWith('OrEqual');
-    const [x, y] = op.includes('Greater') ? [b, a] : [a, b];
-    const answer = orEqual ? (high(x) <= low(y) ? true : low(x) > high(y) ? false : undefined) : high(x) < low(y) ? true : low(x) >= high(y) ? false : undefined;
-    // A NaN on either side still makes it false.
-    return answer && (a.nan || b.nan) ? undefined : answer;
-  };
-  for (const node of tfSequence(graph, true)) {
+  const visit = (node: TfNode) => {
     // V8 does not look again at an operator that stays as it is, even where an input is known better by now.
-    if (!node.op.startsWith('JS')) node.type = typeOfNode(node, type);
-    if (node.op === 'ToBoolean') { rewrites.push({ node: node.inputs[0], before: tfLabel(node), why: T('输入已经是真假：不用再转换。') }); replace(graph, node.id, node.inputs[0]); continue; }
+    // Nor at a Phi of a loop: there the types would go round and round.
+    if (!/^(JS|Speculative)/.test(node.op) && !circles(graph, node)) node.type = meet(typeOfNode(node, type), node.type!);
+    const before = node.op;
+    if ((node.op === 'Phi' || node.op === 'LoopExitValue') && fold(node)) { if (before === 'Phi') rewrites.push({ node: node.id, before, why: T('类型里只有一个值：换成常数。') }); return; }
+    if (node.op === 'ToBoolean') { rewrites.push({ node: node.inputs[0], before: tfLabel(node), why: T('输入已经是真假：不用再转换。') }); replace(graph, node.id, node.inputs[0]); return; }
     const operator = tfOperatorOf(node.op);
-    if (!operator) continue;
+    if (!operator) return;
     const was = tfLabel(node);
     const inputs = node.inputs.map(type);
     const change = (op: string, list: number[], why: string, ordered = false) => {
@@ -1018,8 +1322,10 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       rewrites.push({ node: node.id, before: was, why: fold(node) ? T('类型里只有一个值：换成常数。') : why });
     };
     const plain = T('两边的类型已经是数字：不需要推测，也就不会逆优化。');
-    const fit = !node.op.startsWith('SpeculativeNumber') ? false : tfIsCompare(operator) ? inputs.every((item) => tfWithin(item, SIGNED)) || inputs.every((item) => tfWithin(item, UNSIGNED)) : /^[-+*]$/.test(operator) && node.hint !== 'SignedSmall' && inputs.every((item) => tfWithin(item, PLAINER));
-    const known = tfIsCompare(operator) && (fit || node.op.startsWith('JS')) ? settled(node) : undefined;
+    // Comparisons go by the types from before this step.
+    const at = node.inputs.map((id) => early.get(id) ?? type(id));
+    const fit = !node.op.startsWith('SpeculativeNumber') ? false : tfIsCompare(operator) ? at.every((item) => tfWithin(item, SIGNED)) || at.every((item) => tfWithin(item, UNSIGNED)) : /^[-+*]$/.test(operator) && node.hint !== 'SignedSmall' && inputs.every((item) => tfWithin(item, PLAINER));
+    const known = tfIsCompare(operator) && (fit || node.op.startsWith('JS')) ? settled(node.op, at) : undefined;
     if (known !== undefined) {
       change('HeapConstant', [], T('从两边的取值范围就能知道结果：换成常数。'));
       Object.assign(node, { value: known, type: TRUTH });
@@ -1030,9 +1336,10 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       if (tfIsCompare(operator)) {
         change(`NumberLessThan${operator.length > 1 ? 'OrEqual' : ''}`, operator[0] === '>' ? list.reverse() : list, why);
         // V8 looks at the ranges once more after this step, but only for `<`.
-        const late = operator.length === 1 && node.inputs.every((id) => !type(id).minus && !type(id).nan) ? settled(node, type) : undefined;
+        const late = operator.length === 1 && node.inputs.every((id) => !type(id).minus && !type(id).nan) ? settled(node.op, node.inputs.map(type)) : undefined;
         if (late !== undefined) Object.assign(node, { op: 'HeapConstant', inputs: [], value: late, type: TRUTH });
       }
+      else if (operator === 'inc' || operator === 'dec') change(operator === 'inc' ? 'NumberAdd' : 'NumberSubtract', [list[0], make('NumberConstant', [], { value: 1 })], why);
       else if (operator === 'neg') change('NumberMultiply', [list[0], make('NumberConstant', [], { value: -1 })], why);
       else if (operator === '-' || operator === '*') change(node.op.replace('JS', 'Number'), list, why);
       else {
@@ -1043,8 +1350,8 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       if (inputs.some((item) => tfWithin(item, TEXT)) && inputs.some((item) => isNumber(item))) {
         node.inputs = node.inputs.map((id) => {
           if (!isNumber(type(id))) return id;
-          const { lo, hi, minus, nan, fraction } = type(id);
-          return lo !== undefined && lo === hi && !minus && !nan && !fraction ? make('HeapConstant', [], { value: String(lo) }) : make('NumberToString', [id], { site: node.site });
+          const text = textOf(type(id));
+          return text ? make('HeapConstant', [], { value: text, joined: true }) : make('NumberToString', [id], { site: node.site });
         });
         inputs.splice(0, 2, TEXT, TEXT);
       }
@@ -1057,34 +1364,164 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
           replace(graph, node.id, list[1 - blank]);
           setFree(graph, node.id);
           rewrites.push({ node: list[1 - blank], before: was, why: T('一边是空字符串：结果就是另一边。') });
-          continue;
+          return;
         }
-        const texts = list.map((id) => graph.nodes.get(id)!);
-        if (texts.every((text) => text.op === 'HeapConstant')) { change('HeapConstant', [], T('两边都是常数：编译的时候就拼好。')); Object.assign(node, { value: texts.map((text) => text.value).join(''), type: TEXT }); continue; }
         const length = (id: number) => {
           const text = graph.nodes.get(id)!;
           return typeof text.value === 'string' && text.op === 'HeapConstant' ? make('NumberConstant', [], { value: text.value.length }) : text.op === 'StringConcat' ? text.inputs[0] : make('StringLength', [id], { site: node.site });
         };
         const sum = make('NumberAdd', list.map(length), { site: node.site });
         const bound = make('CheckBounds', [sum, make('NumberConstant', [], { value: TF_LONGEST + 1 })], { site: node.site, ordered: true });
-        before(node, [bound]);
+        inFront(node, [bound]);
         change('StringConcat', [bound, ...list], why);
+      } else if (inputs.every((item) => tfWithin(item, { ...PRIMITIVE, big: true })) && node.inputs.some((id) => graph.nodes.get(id)!.value === '')) {
+        change('JSToString', node.inputs.filter((id) => graph.nodes.get(id)!.value !== ''), T('一边是空字符串：只要把另一边变成字符串。'), true);
       } else if (known.some(Boolean)) {
         change('Call', node.inputs, T('有一边一定是字符串：改成调用只处理这种情况的内置函数。'), true);
         node.value = known[0] ? 'StringAddConvertRight' : 'StringAddConvertLeft';
+        if (inputs.every((item) => tfWithin(item, { ...PRIMITIVE, big: true }))) node.still = true;
       }
     } else if (node.op.startsWith('JS') && tfIsCompare(operator) && (node.hint === 'String' || inputs.every((item) => tfWithin(item, TEXT)))) {
       const list = strings(node);
       change(`StringLessThan${operator.length > 1 ? 'OrEqual' : ''}`, operator[0] === '>' ? list.reverse() : list, T('反馈说两边都是字符串：检查以后按字符串比较。'));
     } else if (fit) change(node.op.replace('Speculative', ''), numbers(node), plain);
+  };
+  const looping = graph.blocks.some((block) => block.loop);
+  for (let last = ''; ;) {
+    for (const node of tfSequence(graph, true)) if (graph.nodes.has(node.id)) visit(node);
+    if (!looping) break;
+    // What a round hands to the next one may be known better now.
+    const now = [...graph.nodes.values()].map((node) => `${node.id} ${node.op} ${JSON.stringify(node.type)}`).join();
+    if (now === last) break;
+    last = now;
   }
   tidied.push(...decide(graph, true));
+  // What only the interpreter would need is not part of the picture.
+  return { graph: tfTrim(graph), rewrites: rewrites.filter((item) => shown.has(item.node) || item.node >= start), tidied, counters };
+}
+/** A loop whose first round now stands in front of it: which node the copy of each node is. */
+export interface TfPeeled { loop: number; copies: Map<number, number> }
+/** Why a loop keeps its first round. */
+export interface TfWhole { loop: number; why: 'outer' | 'unseen' }
+/** Step 4, for a function with loops: the first round of an innermost loop is copied in front of it. What the round checks
+ * or reads is known afterwards, so the loop itself need not do it again. */
+export function tfPeel(given: TfGraph): { graph: TfGraph; peeled: TfPeeled[]; whole: TfWhole[] } {
+  const graph = tfCopy(given);
+  const peeled: TfPeeled[] = [];
+  const whole: TfWhole[] = [];
+  for (const head of graph.blocks.filter((block) => block.loop)) {
+    const inside = tfLoopBlocks(graph, head);
+    const ids = new Set(inside.map((block) => block.id));
+    if (inside.some((block) => block !== head && block.loop)) { whole.push({ loop: head.id, why: 'outer' }); continue; }
+    // V8 leaves a loop alone that code can leave without saying so.
+    if (inside.some((block) => block.end.kind === 'stop')) { whole.push({ loop: head.id, why: 'unseen' }); continue; }
+    const own = new Map<number, boolean>();
+    const homes = new Map(inside.flatMap((block) => block.order.map((id) => [id, block.id])));
+    /** Whether the value depends on the round. */
+    const belongs = (id: number): boolean => {
+      if (!own.has(id)) {
+        own.set(id, false);
+        const node = graph.nodes.get(id)!;
+        own.set(id, homes.has(id) || (node.block !== undefined ? ids.has(node.block) : !homeOf(graph, id) && node.inputs.some(belongs)));
+      }
+      return own.get(id)!;
+    };
+    const copies = new Map<number, number>();
+    const names = new Map<number, number>();
+    let fresh = Math.max(...graph.blocks.map((block) => block.id)) + 1;
+    inside.forEach((block) => names.set(block.id, fresh++));
+    const copy = (id: number) => copies.get(id) ?? id;
+    const phis = phisOf(graph, head.id);
+    // In the first round the variables still have the values from before the loop.
+    for (const phi of phis) copies.set(phi.id, phi.inputs[0]);
+    const list = tfSequence(graph, true).filter((node) => !copies.has(node.id) && belongs(node.id));
+    for (const node of list) copies.set(node.id, graph.next++);
+    const first = (site: number) => (site < 0 ? site : site + TF_FIRST);
+    for (const node of list) {
+      const id = copies.get(node.id)!;
+      // V8 looks at the types once more when it makes the copy.
+      const known = node.type && node.op !== 'LoopExitValue' ? meet(typeOfNode(node, (input) => graph.nodes.get(input)!.type!), node.type) : node.type;
+      const answer = /^Number(Less|Greater)/.test(node.op) ? settled(node.op, node.inputs.map((input) => graph.nodes.get(input)!.type!)) : undefined;
+      if (answer !== undefined) { graph.nodes.set(id, { id, op: 'HeapConstant', inputs: [], value: answer, type: TRUTH }); continue; }
+      graph.nodes.set(id, { ...node, id, type: known, inputs: node.inputs.map(copy), ...(node.site !== undefined && { site: first(node.site) }), ...(node.keeps && { keeps: node.keeps.map(copy) }), ...(node.resume !== undefined && { resume: first(node.resume) }), ...(node.block !== undefined && { block: names.get(node.block)! }) });
+    }
+    for (const block of inside) for (const site of block.sites) if (graph.points.has(site)) graph.points.set(first(site), graph.points.get(site)!.map(copy));
+    const to = (id: number) => (id === head.id ? id : names.get(id) ?? id);
+    const made = inside.map((block): TfBlock => {
+      const { end } = block;
+      return {
+        id: names.get(block.id)!, order: block.order.map(copy), sites: block.sites.map(first),
+        from: block === head ? [block.from[0]] : block.from.map((edge) => ({ ...edge, block: names.get(edge.block)! })),
+        end: end.kind === 'goto' ? { kind: 'goto', to: to(end.to) } : end.kind === 'branch' ? { kind: 'branch', condition: copy(end.condition), yes: to(end.yes), no: to(end.no) } : end.kind === 'return' ? { kind: 'return', value: copy(end.value) } : end,
+      };
+    });
+    // Both the first round and every later one can leave the loop.
+    for (const block of inside) for (const id of new Set(tfNext(block))) if (!ids.has(id)) {
+      const out = tfBlock(graph, id);
+      out.from.push(...out.from.filter((edge) => edge.block === block.id).map((edge) => ({ ...edge, block: names.get(block.id)! })));
+      for (const node of graph.nodes.values()) if (node.op === 'LoopExitValue' && node.block === id) Object.assign(node, { op: 'Phi', inputs: [node.inputs[0], copy(node.inputs[0])] });
+    }
+    const [entry, back] = head.from;
+    const { end } = tfBlock(graph, entry.block);
+    if (entry.side) (end as { yes: number })[entry.side as 'yes'] = names.get(head.id)!; else (end as { to: number }).to = names.get(head.id)!;
+    head.from[0] = { block: names.get(back.block)! };
+    for (const phi of phis) phi.inputs[0] = copy(phi.inputs[1]);
+    graph.blocks.splice(graph.blocks.indexOf(head), 0, ...made);
+    peeled.push({ loop: head.id, copies: new Map([...copies].filter(([id]) => !phis.some((phi) => phi.id === id))) });
+  }
+  // The marks at the ways out have done their work.
+  for (const node of [...graph.nodes.values()]) if (node.op === 'LoopExitValue') { graph.nodes.delete(node.id); replace(graph, node.id, node.inputs[0]); }
+  for (const block of graph.blocks) delete block.exits;
+  settle(graph);
+  return { graph, peeled, whole };
+}
+/** Step 5: what is known already is not asked, read or checked again. */
+export function tfKnown(given: TfGraph): { graph: TfGraph; merged: TfMerge[]; tidied: TfTidy[]; folded: TfRewrite[] } {
+  const graph = tfCopy(given);
+  const shown = tfUsed(graph, false);
+  const folded = narrow(graph);
+  const tidied = decide(graph, true);
   const merged = [...forget(graph), ...mergeRepeated(tfTrim(graph))];
   // Leaving out blocks can bring questions together that were apart before.
   tidied.push(...decide(graph), ...through(graph), ...tidy(graph), ...decide(graph), ...tidy(graph));
-  // What only the interpreter would need is not part of the picture.
-  const seen = (id: number) => shown.has(id) || id >= start;
-  return { graph: tfTrim(graph), rewrites: rewrites.filter((item) => seen(item.node)), merged: merged.filter((item) => seen(item.gone.id)), tidied };
+  merged.push(...mergeRepeated(tfTrim(graph)));
+  return { graph: tfTrim(graph), merged: merged.filter((item) => shown.has(item.gone.id)), tidied, folded };
+}
+/** Types that have become smaller since the first round of a loop stands on its own. */
+function narrow(graph: TfGraph): TfRewrite[] {
+  const folded: TfRewrite[] = [];
+  const { type, make, numbers } = maker(graph);
+  for (let again = true; again;) {
+    again = false;
+    for (const node of tfSequence(graph, true)) {
+      const inputs = node.inputs.map(type);
+      const before = tfLabel(node);
+      const change = (more: Partial<TfNode>, why: string) => { Object.assign(node, more); setFree(graph, node.id); folded.push({ node: node.id, before, why }); again = true; };
+      if (/^SpeculativeNumberLess/.test(node.op) && (inputs.every((item) => tfWithin(item, SIGNED)) || inputs.every((item) => tfWithin(item, UNSIGNED)))) {
+        const value = settled(node.op, inputs);
+        if (value === undefined) change({ op: node.op.replace('Speculative', ''), hint: undefined, ordered: undefined }, T('两边的类型已经是数字：不需要推测，也就不会逆优化。'));
+        else { change({ op: 'HeapConstant', inputs: [], value, type: TRUTH, hint: undefined, ordered: undefined }, T('从两边的取值范围就能知道结果：换成常数。')); continue; }
+      }
+      if (/^SpeculativeNumber(Add|Subtract|Multiply)$/.test(node.op) && node.hint !== 'SignedSmall' && inputs.every((item) => tfWithin(item, PLAINER))) change({ op: node.op.replace('Speculative', ''), inputs: numbers(node), hint: undefined, ordered: undefined }, T('两边的类型已经是数字：不需要推测，也就不会逆优化。'));
+      if (node.op === 'CheckString' && tfWithin(inputs[0], TEXT)) { replace(graph, node.id, node.inputs[0]); setFree(graph, node.id); graph.nodes.delete(node.id); again = true; continue; }
+      const zero = node.op === 'NumberToString' ? textOf(inputs[0]) : undefined;
+      if (zero) { change({ op: 'HeapConstant', inputs: [], value: zero, joined: true }, T('两边都是常数：编译的时候就拼好。')); continue; }
+      const text = node.op === 'StringLength' ? graph.nodes.get(node.inputs[0])! : undefined;
+      if (text?.op === 'StringConcat') { replace(graph, node.id, text.inputs[0]); setFree(graph, node.id); graph.nodes.delete(node.id); again = true; continue; }
+      if (text?.op === 'HeapConstant') { replace(graph, node.id, make('NumberConstant', [], { value: (text.value as string).length })); graph.nodes.delete(node.id); again = true; continue; }
+      if (node.op === 'NumberLessThan' && inputs.every((item) => !item.minus && !item.nan)) {
+        const value = settled(node.op, inputs);
+        if (value !== undefined) { change({ op: 'HeapConstant', inputs: [], value, type: TRUTH }, T('从两边的取值范围就能知道结果：换成常数。')); continue; }
+      }
+      if (!/^(Phi|TypeGuard|Number(?!Constant))/.test(node.op) || circles(graph, node)) continue;
+      const now = meet(typeOfNode(node, type), node.type!);
+      if (tfWithin(node.type!, now)) continue;
+      node.type = now;
+      again = true;
+      if (fold(node)) { setFree(graph, node.id); folded.push({ node: node.id, before, why: T('类型里只有一个值：换成常数。') }); }
+    }
+  }
+  return folded;
 }
 function replace(graph: TfGraph, from: number, to: number) {
   for (const node of graph.nodes.values()) {
@@ -1094,28 +1531,40 @@ function replace(graph: TfGraph, from: number, to: number) {
   for (const ids of graph.points.values()) ids.forEach((id, index) => { if (id === from) ids[index] = to; });
   for (const { end } of graph.blocks) if (end.kind === 'return' && end.value === from) end.value = to; else if (end.kind === 'branch' && end.condition === from) end.condition = to;
 }
-/** Where the interpreter goes on if a check fails: for every operator the one behind the last checkpoint. A checkpoint
- * is needed after a call, and where ways meet on which different things were checked. */
-export function tfResume(graph: TfGraph): { resume: Map<number, number>; points: number[] } {
+/** Where the interpreter goes on if a check fails. `rounds` says how many rounds of loops have ended since then. */
+export interface TfPoint { site: number; rounds: number }
+/** For every operator the one behind the last checkpoint. A checkpoint is needed after a call, where ways meet on which
+ * different things were checked, and at the head of a loop. */
+export function tfResume(graph: TfGraph): { resume: Map<number, TfPoint>; points: number[] } {
   const points: number[] = [];
-  const alive = ({ end }: TfBlock): boolean => end.kind === 'goto' || (end.kind === 'branch' && [end.yes, end.no].some((id) => { const next = tfBlock(graph, id); return next.from.length > 1 || next.order.length > 0 || alive(next); }));
-  const states = new Map<number, { last: string; at?: number }>();
-  const resume = new Map<number, number>();
+  const alive = (block: TfBlock, seen = new Set<number>()): boolean => {
+    if (seen.has(block.id)) return false;
+    seen.add(block.id);
+    const { end } = block;
+    return end.kind === 'goto' || (end.kind === 'branch' && [end.yes, end.no].some((id) => { const next = tfBlock(graph, id); return next.from.length > 1 || next.order.length > 0 || alive(next, seen); }));
+  };
+  interface State { last: string; at?: TfPoint }
+  const states = new Map<number, State>();
+  const resume = new Map<number, TfPoint>();
   for (const block of graph.blocks) {
-    const ways = block.from.map((edge) => states.get(edge.block)!);
+    const ways = block.loop ? [] : block.from.map((edge) => states.get(edge.block)!);
     const same = ways.length > 0 && ways.every((way) => way.last === ways[0].last);
-    let state = same ? { ...ways[0] } : { last: `B${block.id}`, at: undefined as number | undefined };
+    let state: State = same ? { ...ways[0] } : { last: `B${block.id}` };
     const sites = [...block.sites];
     // An operator that floats has no check, but the checkpoint in front of it stays.
-    const reach = (site: number) => { while (sites.length && sites[0] <= site) { const next = sites.shift()!; if (state.at === undefined) { state.at = next; points.push(next); } } };
+    const reach = (stop?: number) => {
+      const until = stop === undefined ? sites.length : sites.indexOf(stop) + 1;
+      for (const next of sites.splice(0, until)) if (next !== ROUND && !state.at) { state.at = { site: next, rounds: 0 }; points.push(next); }
+    };
     for (const id of block.order) {
       const node = graph.nodes.get(id)!;
+      if (node.op === 'JSStackCheck') { reach(ROUND); state = { last: String(id), at: state.at && { ...state.at, rounds: state.at.rounds + 1 } }; continue; }
       reach(node.site!);
-      if (!resume.has(node.site!)) resume.set(node.site!, node.resume ?? state.at!);
+      if (!resume.has(node.site!)) resume.set(node.site!, node.resume !== undefined ? { site: node.resume, rounds: 0 } : state.at!);
       state = { last: String(id), at: node.op === 'Call' || node.op.startsWith('JS') || node.migrates ? undefined : state.at };
     }
     // Nothing can fail between here and the return, so the checkpoint is not needed.
-    if (alive(block)) reach(Infinity);
+    if (alive(block)) reach();
     states.set(block.id, state);
   }
   return { resume, points };
@@ -1153,6 +1602,13 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
   const typeOf = (id: number) => known.get(id) ?? graph.nodes.get(id)!.type!;
   const upper = (id: number) => graph.nodes.get(id)!.type!;
 
+  /** A value that is only handed on is kept in the way that suits its type and its users. */
+  const repOfPhi = (node: TfNode): TfRep => {
+    const { need } = needs.get(node.id)!;
+    const type = typeOf(node.id);
+    if (empty(type)) return 'none';
+    return tfWithin(type, SIGNED) || tfWithin(type, UNSIGNED) || ((need === 'nothing' || need === 'word32') && tfWithin(type, PLAINER)) ? 'word32' : tfWithin(type, TRUTH) ? 'bit' : need === 'number' && tfWithin(type, PLAINER) ? 'float64' : isNumber(type) && !tfWithin(type, { ...tfRange(-(2 ** (smi - 1)), 2 ** (smi - 1) - 1), nan: true }) ? 'float64' : 'tagged';
+  };
   const plan = (node: TfNode, phase: 'needs' | 'types' | 'lower'): Plan => {
     const { need, zeros } = needs.get(node.id)!;
     /** Nobody looks at more than the low 32 bits, or at anything at all. */
@@ -1163,11 +1619,11 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
     const both = (type: TfType, of = upper) => tfWithin(of(a), type) && tfWithin(of(b), type);
     const small32 = low || tfWithin(upper(node.id), SIGNED) || tfWithin(upper(node.id), UNSIGNED);
     if (node.op === 'Phi') {
-      const type = typeOf(node.id);
-      const rep: TfRep = tfWithin(type, SIGNED) || tfWithin(type, UNSIGNED) || (low && tfWithin(type, PLAINER)) ? 'word32' : tfWithin(type, TRUTH) ? 'bit' : need === 'number' && tfWithin(type, PLAINER) ? 'float64' : isNumber(type) && !tfWithin(type, { ...tfRange(-(2 ** (smi - 1)), 2 ** (smi - 1) - 1), nan: true }) ? 'float64' : 'tagged';
+      const rep = repOfPhi(node);
       return { uses: node.inputs.map(() => ({ rep, need, zeros })), rep, lower: () => { node.rep = rep; } };
     }
-    if (node.op === 'Deoptimize') return { uses: [], rep: 'tagged' };
+    if (node.op === 'Deoptimize' || node.op === 'JSStackCheck') return { uses: [], rep: 'tagged' };
+    if (node.op === 'TypeGuard') { const rep = repOfPhi(node); return { uses: [{ rep, need, zeros }], rep, lower: () => { node.rep = rep; } }; }
     // Nobody asks for the value, so nobody asks for its inputs either.
     if (phase === 'needs' && need === 'nothing' && (!node.ordered || (node.op.startsWith('SpeculativeSafeInteger') && both(HALF)))) return { uses: node.inputs.map((): Use => ({ rep: 'tagged', need, zeros })), rep: 'tagged' };
     if (phase === 'needs' && need === 'nothing' && node.op === 'LoadField') return { uses: node.inputs.map((): Use => ({ rep: 'tagged', need, zeros })), rep: 'tagged' };
@@ -1192,7 +1648,8 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
       }
       if (operator === '*') {
         const integral = tfRange(SIGNED.lo!, UNSIGNED.hi!);
-        const exact = tfWithin(upper(node.id), SIGNED) || tfWithin(upper(node.id), UNSIGNED) || (low && tfWithin(upper(node.id), withMinus(tfRange(-SAFE, SAFE))));
+        const own = (speculative ? upper : typeOf)(node.id);
+        const exact = tfWithin(own, SIGNED) || tfWithin(own, UNSIGNED) || (low && tfWithin(upper(node.id), withMinus(tfRange(-SAFE, SAFE))));
         if (both(integral, speculative ? upper : typeOf) && exact) return { uses: [LOW, LOW], rep: 'word32', lower: to('Int32Mul') };
         if (speculative && hint === 'SignedSmall') {
           const positive = (id: number) => { const type = typeOf(id); return type.lo !== undefined && type.lo > 0 && !type.minus && !type.nan && isNumber(type); };
@@ -1256,26 +1713,30 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
   for (const { end } of graph.blocks) if (end.kind === 'branch') needs.set(end.condition, widen(needs.get(end.condition)!, TRUE));
   // If a check fails, the interpreter gets the whole value, with the right zero.
   for (const site of tfResume(graph).points) for (const id of graph.points.get(site) ?? []) if (needs.has(id)) needs.set(id, widen(needs.get(id)!, TAGGED));
-  for (const node of [...list].reverse()) {
-    const { uses, limit } = plan(node, 'needs');
-    if (limit) limits.set(node.id, limit);
-    uses.forEach((use, index) => needs.set(node.inputs[index], widen(needs.get(node.inputs[index])!, use)));
-    for (const id of node.keeps ?? []) if (needs.has(id)) needs.set(id, widen(needs.get(id)!, TAGGED));
-  }
-  // Then from the inputs to the users: the type each value has once the checks before it have passed.
-  for (const node of list) {
-    const operator = tfOperatorOf(node.op);
-    if (operator && !node.op.startsWith('JS') && !tfIsCompare(operator)) {
-      const [a, b] = node.inputs.map((id) => number(typeOf(id)));
-      let type = typeOfOperator(operator, a, b);
-      if (node.op.startsWith('SpeculativeSafeInteger')) type = meet(type, withMinus(tfRange(-SAFE, SAFE)));
-      type = meet(type, upper(node.id));
-      const limit = limits.get(node.id);
-      known.set(node.id, limit ? meet(type, limit) : type);
+  /** What a loop hands to its next round is looked at there: with loops this takes several passes. */
+  const passes = (work: () => void) => { for (let before = ''; ;) { work(); const now = JSON.stringify([...needs.values()]); if (now === before) return; before = now; } };
+  passes(() => {
+    for (const node of [...list].reverse()) {
+      const { uses, limit } = plan(node, 'needs');
+      if (limit) limits.set(node.id, limit);
+      uses.forEach((use, index) => needs.set(node.inputs[index], widen(needs.get(node.inputs[index])!, use)));
+      for (const id of node.keeps ?? []) if (needs.has(id)) needs.set(id, widen(needs.get(id)!, TAGGED));
     }
-    if (node.op === 'Phi') known.set(node.id, meet(node.inputs.map(typeOf).reduce(join), upper(node.id)));
-    reps.set(node.id, plan(node, 'types').rep);
-  }
+  });
+  // Then from the inputs to the users: the type each value has once the checks before it have passed.
+  const later = converge(list, (node) => node.inputs, (node, typeAt) => {
+    const operator = tfOperatorOf(node.op);
+    if (node.op === 'Phi') return node.inputs.map(typeAt).reduce(join);
+    if (node.op === 'TypeGuard') return meet(typeAt(node.inputs[0]), node.bound!);
+    if (/^(PlainPrimitiveToNumber|NumberToU?[Ii]nt32)$/.test(node.op)) return typeOfNode(node, typeAt);
+    if (!operator || node.op.startsWith('JS') || tfIsCompare(operator)) return upper(node.id);
+    if (node.inputs.some((id) => empty(typeAt(id)) && !empty(upper(id)))) return NOTHING;
+    const type = typeOfNode(node, typeAt);
+    const limit = limits.get(node.id);
+    return limit ? meet(type, limit) : type;
+  }, (node) => upper(node.id));
+  for (const [id, type] of later) known.set(id, type);
+  for (const node of list) reps.set(node.id, plan(node, 'types').rep);
   const choices = list.filter((node) => shown.has(node.id)).map((node): TfChoice => ({ node: node.id, ...needs.get(node.id)!, rep: reps.get(node.id)!, type: typeOf(node.id) }));
 
   const constants = new Map<string, number>();
@@ -1303,6 +1764,8 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
       putBefore(graph, user!.id, [made]);
       return made;
     };
+    // A value that can never be there: this code never runs.
+    if (rep === 'none') return use.rep === 'none' ? id : pure('DeadValue', id, { rep: use.rep });
     if (node.op === 'NumberConstant') {
       const value = node.value as number;
       if (use.rep === 'float64') return add('Float64Constant', [], { value });
@@ -1368,7 +1831,7 @@ function mergeRepeated(graph: TfGraph): TfMerge[] {
   const home = new Map(graph.blocks.flatMap((block) => block.order.map((id) => [id, block.id])));
   for (const { id } of tfSequence(graph)) {
     const node = graph.nodes.get(id)!;
-    if (/^(Parameter|Call|JS|Speculative|Deoptimize|LoadField|CheckMaps|CompareMaps)/.test(node.op)) continue;
+    if (/^(Parameter|Call|JS|Speculative|Deoptimize|LoadField|CheckMaps|CompareMaps|LoopExitValue|TypeGuard)/.test(node.op)) continue;
     const block = home.get(id);
     // A check counts only where every way has made it; a value that floats is the same everywhere.
     const seen = block === undefined ? first : checksAt(graph, checked, block);
@@ -1383,7 +1846,7 @@ function mergeRepeated(graph: TfGraph): TfMerge[] {
 }
 function checksAt(graph: TfGraph, checked: Map<number, Map<string, number>>, block: number): Map<string, number> {
   if (!checked.has(block)) {
-    const ways = tfBlock(graph, block).from.map((edge) => checksAt(graph, checked, edge.block));
+    const ways = forward(tfBlock(graph, block)).map((edge) => checksAt(graph, checked, edge.block));
     checked.set(block, new Map([...(ways[0] ?? [])].filter(([key, id]) => ways.every((way) => way.get(key) === id))));
   }
   return checked.get(block)!;
@@ -1397,7 +1860,7 @@ export function tfGeneric(given: TfGraph): { graph: TfGraph; calls: number[]; me
     graph.nodes.set(name, { id: name, op: 'HeapConstant', inputs: [], value: node.value });
     Object.assign(node, { value: 'LoadIC_Megamorphic', op: 'Call', inputs: [...node.inputs, name] });
     calls.push(node.id);
-  } else if (node.op.startsWith('JS')) {
+  } else if (node.op.startsWith('JS') && node.op !== 'JSStackCheck') {
     Object.assign(node, { value: node.op.slice(2), op: 'Call', hint: undefined });
     calls.push(node.id);
   }

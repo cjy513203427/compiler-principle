@@ -675,4 +675,5 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 14, term: T('反馈不足'), english: 'Insufficient type feedback', definition: T('代码里从没执行过、因此没有反馈的地方；编译器不猜，直接放一个逆优化。') },
   { lab: 'turbofan', step: 17, term: T('停用的隐藏类'), english: 'Deprecated map', definition: T('属性的存法变宽以后不再给新对象用的隐藏类；旧对象碰到时会搬到新的上去。') },
   { lab: 'turbofan', step: 17, term: T('代码依赖'), english: 'Code dependency', definition: T('编译时靠着、却没有在代码里检查的事实；它一变，这份代码就作废。') },
+  { lab: 'turbofan', step: 20, term: T('循环剥离'), english: 'Loop peeling', definition: T('把循环的第一轮复制一份，放在循环前面单独做；第一轮查过、算过而每一轮都一样的，循环里就不用再做。') },
 ];

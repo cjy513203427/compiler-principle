@@ -146,3 +146,76 @@ test('turbofan: basic blocks stay inside the figure on a phone', async ({ page }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `step ${step}`).toBeLessThanOrEqual(390);
   }
 });
+
+test('turbofan: a loop, its first round in front of it, and a wrong guess half way', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const told = region('这一步');
+  const boxes = region('节点图').locator('.tf-box');
+  const until = async (text: string) => {
+    for (let step = 0; step < 40; step++) {
+      if ((await told.textContent())!.includes(text)) return;
+      await page.keyboard.press('ArrowRight');
+    }
+    throw new Error(`no step says ${text}`);
+  };
+  await preset.selectOption('tf-loop-range');
+  await slider.focus();
+  await until('1 个循环。循环头有两条路通进来');
+  await expect(region('节点图').locator('.tf-back')).toHaveCount(1);
+  await expect(boxes.filter({ hasText: 'JSStackCheck' })).toHaveCount(1);
+  await until('起点、步长和循环条件合起来就定出它的范围');
+  await expect(region('循环变量的范围').locator('tbody tr')).toHaveText([/0.*1.*0 到 8 的整数/]);
+  await until('把 B1 那个循环的第一轮搬到循环前面');
+  // Its first round is a copy, so the loop has two of each operation now.
+  await expect(boxes.filter({ hasText: 'JSStackCheck' })).toHaveCount(2);
+  await page.keyboard.press('End');
+  await expect(region('编译以后的每次调用').locator('tbody tr')).toHaveText([/power\(5\).*390625.*一样.*编译出来的代码/, /power\(20\).*25600000000.*一样.*逆优化：overflow/]);
+  await slider.fill(String(Number(await slider.getAttribute('max')) - 1));
+  await expect(told).toContainText('前面转完的 7 轮不用重做');
+
+  await preset.selectOption('tf-loop-peel');
+  await slider.fill('0');
+  await slider.focus();
+  await until('以后每一轮都一样的 2 个节点，循环里不再做');
+  const rounds = region('B1 的循环：第一轮和以后每一轮').locator('tbody tr');
+  await expect(rounds.filter({ hasText: 'CheckMaps' })).toContainText('省掉了');
+  await expect(rounds.filter({ hasText: 'LoadField' })).toContainText('省掉了');
+
+  // A program of one's own: the counter may start anywhere, and a loop that never ends is refused.
+  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+  const compile = page.getByRole('button', { name: '编译并运行', exact: true });
+  const alert = page.locator('.diagnostic, [role="alert"]').first();
+  await preset.selectOption('tf-loop');
+  await editor.fill((await editor.inputValue()).replace('i++', 'i += 0'));
+  await compile.click();
+  await expect(alert).toContainText('转得太多，或者停不下来');
+  await editor.fill((await editor.inputValue()).replace('i += 0', 'i += 2'));
+  await compile.click();
+  await expect(alert).toHaveCount(0);
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect(region('编译以后的每次调用').locator('tbody tr').first()).toHaveText(/20.*一样/);
+});
+
+test('turbofan: loops stay inside the figure on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/?lab=turbofan');
+  await page.getByLabel('选择一个观察角度').selectOption('tf-loop-nested');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const last = Number(await slider.getAttribute('max'));
+  for (let step = 0; step <= last; step++) {
+    await slider.fill(String(step));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `step ${step}`).toBeLessThanOrEqual(390);
+  }
+  // The picture opens at its first block, which may lie far from the left edge.
+  await slider.fill('3');
+  const [left, right, from, to] = await page.locator('.tf-scroll').evaluate((frame) => {
+    const [box, first] = [frame.getBoundingClientRect(), frame.querySelector('.tf-box')!.getBoundingClientRect()];
+    return [first.left, first.right, box.left, box.right];
+  });
+  expect(left).toBeGreaterThanOrEqual(from);
+  expect(right).toBeLessThanOrEqual(to);
+});

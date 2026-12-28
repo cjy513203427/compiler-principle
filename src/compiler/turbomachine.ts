@@ -2,7 +2,7 @@ import { T } from '../i18n';
 import { CompileError } from './model';
 import { isSmi, tfHold, tfObserve, tfSchedule, type TfGraph, type TfNode, type TfRep } from './turbograph';
 import type { TfCache, TfFieldRep, TfMap, TfMaps } from './turboshape';
-import { parseBuiltin, TF_BUILTIN, tfText, type TfObject, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
+import { parseBuiltin, TF_BUILTIN, tfIsUnary, tfText, type TfObject, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
 
 // Lab 94, the last level: every node becomes the few operators a processor has. The optimizing compiler and the macros in
 // which the builtins are written use the same expansions and the same machine code, and this file also runs that code on
@@ -25,7 +25,7 @@ export interface TmBlock { id: number; nodes: number[]; end?: TmEnd }
 export interface TmCode { nodes: Map<number, TmNode>; blocks: TmBlock[]; params: number[] }
 
 /** Everything else gives the same result for the same inputs and is computed once. */
-const EFFECT = /^(Load|Store|Allocate|Call|Deoptimize|Phi)/;
+const EFFECT = /^(Load|Store|Allocate|Call|Deoptimize|Phi|StackCheck)/;
 /** Kinds of heap objects, with the numbers their maps carry; strings are below 128. */
 export const TM_KINDS = { String: 0, HeapNumber: 130, Oddball: 131 } as const;
 export type TmKind = keyof typeof TM_KINDS;
@@ -210,7 +210,7 @@ class Assembler {
   truth(x: number) { return this.choose(x, 'tagged', () => this.constant(true, 'tagged'), () => this.constant(false, 'tagged')); }
 }
 
-const PHIS: Record<TfRep, TmRep> = { tagged: 'tagged', smi: 'tagged', pointer: 'tagged', word32: 'word32', float64: 'float64', bit: 'bit' };
+const PHIS: Record<TfRep, TmRep> = { tagged: 'tagged', smi: 'tagged', pointer: 'tagged', word32: 'word32', float64: 'float64', bit: 'bit', none: 'word32' };
 const RESULT: Record<string, TmRep> = { Int32: 'word32', Word32: 'word32', Float64: 'float64' };
 const COMPARES = /(LessThan|LessThanOrEqual|Equal)$/;
 /** Step 6: the graph of the optimizing compiler as machine code. */
@@ -251,6 +251,9 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'ChangeTaggedSignedToInt32': return a.smiToInt32(x);
       case 'TruncateTaggedToFloat64': return a.untag(x, 'float64', undefined);
       case 'Deoptimize': return a.op('Deoptimize', [], 'none', node.value);
+      case 'JSStackCheck': return a.op('StackCheck', [], 'none');
+      case 'TypeGuard':
+      case 'DeadValue': return x;
       case 'Phi': {
         const { from } = graph.blocks.find((block) => block.id === node.block)!;
         return a.phi(PHIS[node.rep!], () => from.map(({ block, side }, index) => ({ from: ways.get(`${block} ${side ?? ''} ${node.block}`)!, value: at.get(node.inputs[index])! })));
@@ -410,7 +413,7 @@ export function tmBuiltin(source: TmBuiltinSource, smi: TfSmi): TmCode {
     if (name === 'CallBuiltin' || name === 'CallRuntime') {
       const target = args[0];
       const operator = target?.kind === 'name' ? RUNTIME.get(target.name) : undefined;
-      const wanted = target?.kind !== 'name' ? undefined : name === 'CallBuiltin' ? CALLS[target.name] : operator && (operator === 'neg' ? 1 : 2);
+      const wanted = target?.kind !== 'name' ? undefined : name === 'CallBuiltin' ? CALLS[target.name] : operator && (tfIsUnary(operator) ? 1 : 2);
       if (!wanted) return fail(target ?? expr, name === 'CallBuiltin' ? T('CallBuiltin 可以调用：{#0}。', Object.keys(CALLS).join(', ')) : T('CallRuntime 可以调用：{#0}。', [...RUNTIME.keys()].join(', ')));
       count(wanted + 1);
       return a.op('Call', args.slice(1).map((item) => value(item, 'tagged')), 'tagged', `${name === 'CallRuntime' ? 'Runtime::' : ''}${(target as { name: string }).name}`);
@@ -503,6 +506,15 @@ const comparison = (name: string, word: string, swap = false) => `builtin ${name
   }
   return CallRuntime(${name}, left, right);
 }`;
+const counting = (name: string, word: string) => `builtin ${name}(value) {
+  if (TaggedIsSmi(value)) {
+    const pair = Int32${word}WithOverflow(SmiToInt32(value), 1);
+    if (!Projection(1, pair)) return ChangeInt32ToTagged(Projection(0, pair));
+    return AllocateHeapNumber(Float64${word}(ChangeInt32ToFloat64(SmiToInt32(value)), 1));
+  }
+  if (IsHeapNumber(value)) return AllocateHeapNumber(Float64${word}(LoadHeapNumberValue(value), 1));
+  return CallRuntime(${name}, value);
+}`;
 /** The builtins of the interpreter on this page. The fast ways come first, everything else goes to the runtime. */
 export const TM_LIBRARY: Record<string, string> = {
   Add: arithmetic('Add', 'Add'),
@@ -514,6 +526,8 @@ export const TM_LIBRARY: Record<string, string> = {
   ShiftLeft: bitwise('ShiftLeft', 'Word32Shl'),
   ShiftRight: bitwise('ShiftRight', 'Word32Sar'),
   ShiftRightLogical: bitwise('ShiftRightLogical', 'Word32Shr', 'ChangeUint32ToTagged'),
+  Increment: counting('Increment', 'Add'),
+  Decrement: counting('Decrement', 'Sub'),
   LessThan: comparison('LessThan', 'LessThan'),
   LessThanOrEqual: comparison('LessThanOrEqual', 'LessThanOrEqual'),
   GreaterThan: comparison('GreaterThan', 'LessThan', true),
@@ -617,7 +631,9 @@ export class TmHeap {
 /** Costs, counted the way a processor would see them: names for the same register and the two halves of a result are free. */
 export interface TmCount { nodes: number; loads: number; allocations: number; calls: number }
 export type TmEndOfRun = { kind: 'value'; word: bigint } | { kind: 'deopt'; reason: string; node: number } | { kind: 'crash'; reason: string; node: number };
-export interface TmRun { end: TmEndOfRun; path: number[]; count: TmCount; /** Without what the called builtins ran. */ own: number; values: Map<number, unknown> }
+export interface TmRun { end: TmEndOfRun; path: number[]; count: TmCount; /** Without what the called builtins ran. */ own: number; values: Map<number, unknown>; /** How many rounds of loops have ended. */ rounds: number; turns: TmTurn[] }
+/** One arrival at the head of a loop, with what its Phis took over from block `from`. */
+export interface TmTurn { block: number; from: number; values: Map<number, unknown> }
 export const tmZero = (): TmCount => ({ nodes: 0, loads: 0, allocations: 0, calls: 0 });
 export const tmAdd = (a: TmCount, b: TmCount): TmCount => ({ nodes: a.nodes + b.nodes, loads: a.loads + b.loads, allocations: a.allocations + b.allocations, calls: a.calls + b.calls });
 
@@ -627,7 +643,7 @@ export const TM_CALL: TmCount = { nodes: 0, loads: 0, allocations: 0, calls: 1 }
 function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
   if (name.startsWith('LoadIC')) return heap.property(words[0], heap.read(words[1]) as string);
   const [left, right] = words.map((word) => { const value = heap.read(word); return { value, heap: typeof value === 'number' && heap.isHeapNumber(word) }; });
-  if (name === 'NumberToString') return heap.word(String(left.value));
+  if (name === 'NumberToString' || name === 'ToString') return heap.word(String(left.value));
   if (name.endsWith('ToNumber')) return heap.word(Number(left.value));
   if (name.startsWith('StringAdd')) return heap.word(`${left.value}${right.value}`);
   if (name.startsWith('StringLessThan')) return heap.word(name.endsWith('OrEqual') ? String(left.value) <= String(right.value) : String(left.value) < String(right.value));
@@ -635,6 +651,8 @@ function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
   return heap.word(result.value, result.heap);
 }
 
+/** More blocks than any loop of the page passes in one call. */
+const ROUTE = 5000;
 const FREE = /^(Bitcast|TruncateInt64ToInt32|Projection|Phi)/;
 export const tmIsFree = (op: string) => FREE.test(op);
 /** Runs machine code on tagged words. */
@@ -642,6 +660,8 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
   const values = new Map<number, unknown>();
   const count = tmZero();
   let own = 0;
+  let rounds = 0;
+  const turns: TmTurn[] = [];
   const path: number[] = [];
   const get = (id: number): unknown => {
     const node = code.nodes.get(id)!;
@@ -652,23 +672,31 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
     if (!values.has(id)) values.set(id, heap.word(node.value as TfValue));
     return values.get(id);
   };
+  /** The blocks that lead to each block. */
+  const sources = new Map<number, number[]>();
+  for (const { id, end } of code.blocks) for (const to of end?.kind === 'goto' ? [end.to] : end?.kind === 'branch' ? [end.yes, end.no] : []) sources.set(to, [...(sources.get(to) ?? []), id]);
   let block = code.blocks[0];
   let before = -1;
   let node = code.nodes.values().next().value!;
   try {
     for (;;) {
       path.push(block.id);
+      if (path.length > ROUTE) throw new Crash(T('循环停不下来'));
+      // All Phis of a block take their values at the same moment: one may be the input of another.
+      const phis = block.nodes.filter((id) => code.nodes.get(id)!.op === 'Phi');
+      if (phis.length) {
+        const way = (sources.get(block.id) ?? []).indexOf(before);
+        phis.map((id) => get(code.nodes.get(id)!.inputs[way])).forEach((value, index) => values.set(phis[index], value));
+        if (sources.get(block.id)!.some((id) => id >= block.id)) turns.push({ block: block.id, from: before, values: new Map(phis.map((id) => [id, values.get(id)])) });
+      }
       for (const id of block.nodes) {
         node = code.nodes.get(id)!;
-        if (node.op === 'Phi') {
-          const sources = code.blocks.filter((item) => item.end && ((item.end.kind === 'goto' && item.end.to === block.id) || (item.end.kind === 'branch' && (item.end.yes === block.id || item.end.no === block.id))));
-          values.set(id, get(node.inputs[sources.findIndex((item) => item.id === before)]));
-          continue;
-        }
+        if (node.op === 'Phi') continue;
+        if (node.op === 'StackCheck') { count.nodes++; own++; rounds++; continue; }
         if (!tmIsFree(node.op)) { count.nodes++; own++; }
         const inputs = node.inputs.map(get);
         if (node.op.startsWith('Deoptimize')) {
-          if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values };
+          if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values, rounds, turns };
           continue;
         }
         if (node.op === 'Load') { count.loads++; values.set(id, heap.load(inputs[0] as bigint, node.value as string)); continue; }
@@ -686,21 +714,21 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
           }
           const inner = tmRun(target.code, inputs as bigint[], heap, library);
           Object.assign(count, tmAdd(count, inner.count));
-          if (inner.end.kind !== 'value') return { end: { ...inner.end, node: id }, path, count, own, values };
+          if (inner.end.kind !== 'value') return { end: { ...inner.end, node: id }, path, count, own, values, rounds, turns };
           values.set(id, inner.end.word);
           continue;
         }
         values.set(id, operate(node.op, inputs, node.value));
       }
       const end = block.end!;
-      if (end.kind === 'return') return { end: { kind: 'value', word: get(end.value) as bigint }, path, count, own, values };
+      if (end.kind === 'return') return { end: { kind: 'value', word: get(end.value) as bigint }, path, count, own, values, rounds, turns };
       if (end.kind === 'stop') throw new Error('stop');
       if (end.kind === 'branch') { count.nodes++; own++; }
       before = block.id;
       block = code.blocks[end.kind === 'goto' ? end.to : get(end.condition) ? end.yes : end.no];
     }
   } catch (error) {
-    if (error instanceof Crash) return { end: { kind: 'crash', reason: error.message || T('读了一个没有对象的地址'), node: node.id }, path, count, own, values };
+    if (error instanceof Crash) return { end: { kind: 'crash', reason: error.message || T('读了一个没有对象的地址'), node: node.id }, path, count, own, values, rounds, turns };
     throw error;
   }
 }
