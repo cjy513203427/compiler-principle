@@ -416,3 +416,35 @@ test('turbofan: the tables about calls stay inside the page on a phone', async (
     }
   }
 });
+
+test('turbofan: division, remainder, and what === has to compare', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+  const compile = page.getByRole('button', { name: '编译并运行' });
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const calls = region('编译以后的每次调用').locator('tbody tr');
+  const last = async () => { await slider.focus(); await page.keyboard.press('End'); };
+
+  await preset.selectOption('tf-div');
+  await last();
+  await expect(calls).toHaveText([/share\(30, 5\).*6.*一样/, /share\(7, 2\).*3\.5.*一样.*逆优化：lost precision/, /share\(30, 5\).*6.*一样/, /share\(1, 0\).*Infinity.*一样/]);
+  await preset.selectOption('tf-page');
+  await last();
+  await expect(calls).toHaveCount(3);
+  await expect(calls.filter({ hasText: '逆优化' })).toHaveCount(0);
+
+  // A comparison with null records nothing, and an object may be compared with it.
+  await preset.selectOption('tf-null');
+  await expect(region('每个运算看到了什么').locator('tbody tr').first()).toHaveText(/box === null.*M1.*null.*false.*不记反馈/);
+  await last();
+  await expect(calls).toHaveText([/10.*一样/, /widthOf\(null\).*0.*一样/]);
+  await editor.fill((await editor.inputValue()).replace('box === null', 'box == null'));
+  await compile.click();
+  await expect(page.getByText('== 会先转换类型再比较，这里不支持，请写 ===。').first()).toBeVisible();
+
+  await preset.selectOption('tf-intern');
+  await last();
+  await expect(calls).toHaveText([/true.*一样/, /true.*一样.*逆优化：wrong instance type/, /true.*一样/]);
+});

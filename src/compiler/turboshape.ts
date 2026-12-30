@@ -34,7 +34,7 @@ export const tfHasRoom = (map: Pick<TfMap, 'names' | 'room'>) => map.names.lengt
 export interface TfWiden { map: string; field: string; from: TfFieldRep; to: TfFieldRep; /** The property counted as constant until now. */ written?: boolean; /** Set when the map is out of use from now on. */ dead?: boolean; /** The map that the object got in its place. */ next?: string }
 
 /** An object at some moment: its map, and what its properties hold. */
-export interface TfThing { map: string; fields: [string, { value: TfValue; heap?: boolean }][] }
+export interface TfThing { map: string; fields: [string, { value: TfValue; heap?: boolean; loose?: boolean }][] }
 
 const isSmall = (value: number, smi: TfSmi) => Number.isInteger(value) && !Object.is(value, -0) && value >= -(2 ** (smi - 1)) && value < 2 ** (smi - 1);
 export const tfFieldRep = (value: TfValue, smi: TfSmi): TfFieldRep => (typeof value !== 'number' ? 'HeapObject' : isSmall(value, smi) ? 'Smi' : 'Double');
@@ -119,6 +119,9 @@ export class TfMaps {
       if (before !== step && before.map) step.map.from = before.map.id;
       // `{}` is written in so many places that objects have long left its map.
       if (!path.length) step.map.left = true;
+      // A map from which another one goes on does not count as stable, even if no object has gone that way.
+      if (before !== step && before.map) before.map.left = true;
+      if ([...step.next.values()].some(({ map }) => map)) step.map.left = true;
     }
     return step.map;
   }

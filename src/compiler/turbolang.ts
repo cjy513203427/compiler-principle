@@ -18,13 +18,15 @@ export interface TfObject { fields: [string, TfValue][]; name?: string }
 export interface TfNamed extends TfSpan { name: string; object: TfObject; before: number }
 export type TfArgument = TfValue | TfObject;
 export const tfIsObject = (value: TfArgument): value is TfObject => typeof value === 'object' && value !== null;
-export type TfArithmetic = '+' | '-' | '*' | '|' | '&' | '^' | '<<' | '>>' | '>>>';
-export type TfCompare = '<' | '<=' | '>' | '>=';
+export type TfArithmetic = '+' | '-' | '*' | '/' | '%' | '|' | '&' | '^' | '<<' | '>>' | '>>>';
+export type TfEquality = '===' | '!==';
+export type TfCompare = '<' | '<=' | '>' | '>=' | TfEquality;
 /** `neg` is the minus sign in front of a value, `inc` and `dec` are `x++` and `x--`. */
 export type TfOperator = TfArithmetic | TfCompare | 'neg' | 'inc' | 'dec';
 export const tfIsUnary = (operator: TfOperator) => /^[a-z]/.test(operator);
 export type TfExpr = TfSpan & (
-  | { kind: 'constant'; value: number | string }
+  /** `undefined`, `null`, `true` and `false` stand only next to `===` and `!==`. */
+  | { kind: 'constant'; value: TfValue }
   | { kind: 'name'; name: string }
   | { kind: 'operator'; operator: TfOperator; /** Position among the operators and reads of the function, in the order they stand. */ site: number; args: TfExpr[] }
   /** Reads of one property of one parameter note what they see in the same place, that of the first. */
@@ -51,7 +53,7 @@ export type TfStmt = TfStore | TfSpan & (
   | { kind: 'continue' }
   | { kind: 'return'; value: TfExpr }
 );
-export interface TfFunction extends TfSpan { name: string; params: string[]; /** The parameters whose properties are read or written. */ objects: Set<string>; body: TfStmt[]; /** The number of its first operator among those of all functions. */ first: number; /** Whether it returns the result of a comparison. */ truth: boolean; /** The operators there are once every call is replaced by what it does. */ whole: number }
+export interface TfFunction extends TfSpan { name: string; params: string[]; /** The parameters whose properties are read or written. */ objects: Set<string>; /** The parameters that are only compared with `null` and the like: an object will do, and so will any other value. */ either: Set<string>; body: TfStmt[]; /** The number of its first operator among those of all functions. */ first: number; /** Whether it returns the result of a comparison. */ truth: boolean; /** The operators there are once every call is replaced by what it does. */ whole: number }
 export interface TfCall extends TfSpan { args: TfArgument[]; /** How many times `%OptimizeFunctionOnNextCall` stands before the call. */ round: number }
 export type TfSite = (TfExpr & { kind: 'operator' | 'load' | 'call' }) | TfStore;
 /** Bits of a Smi: 32 as in Node, 31 with pointer compression as in Chrome and in the book. */
@@ -74,12 +76,17 @@ export type TmStmt = TfSpan & (
 );
 export interface TmBuiltinSource extends TfSpan { name: string; params: string[]; body: TmStmt[]; text: string }
 
+/** Two operators have the same builtin; `===`, which gives what the builtin gives, comes last. */
 export const TF_BUILTIN: Record<TfOperator, string> = {
-  '+': 'Add', '-': 'Subtract', '*': 'Multiply', '|': 'BitwiseOr', '&': 'BitwiseAnd', '^': 'BitwiseXor', '<<': 'ShiftLeft', '>>': 'ShiftRight', '>>>': 'ShiftRightLogical',
-  '<': 'LessThan', '<=': 'LessThanOrEqual', '>': 'GreaterThan', '>=': 'GreaterThanOrEqual', neg: 'Negate', inc: 'Increment', dec: 'Decrement',
+  '+': 'Add', '-': 'Subtract', '*': 'Multiply', '/': 'Divide', '%': 'Modulus', '|': 'BitwiseOr', '&': 'BitwiseAnd', '^': 'BitwiseXor', '<<': 'ShiftLeft', '>>': 'ShiftRight', '>>>': 'ShiftRightLogical',
+  '<': 'LessThan', '<=': 'LessThanOrEqual', '>': 'GreaterThan', '>=': 'GreaterThanOrEqual', '!==': 'StrictEqual', '===': 'StrictEqual', neg: 'Negate', inc: 'Increment', dec: 'Decrement',
 };
-const PRECEDENCE: Record<string, number> = { '|': 1, '^': 2, '&': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '<<': 5, '>>': 5, '>>>': 5, '+': 6, '-': 6, '*': 7 };
-export const tfIsCompare = (operator: string): operator is TfCompare => PRECEDENCE[operator] === 4;
+const PRECEDENCE: Record<string, number> = { '|': 1, '^': 2, '&': 3, '===': 4, '!==': 4, '<': 5, '<=': 5, '>': 5, '>=': 5, '<<': 6, '>>': 6, '>>>': 6, '+': 7, '-': 7, '*': 8, '/': 8, '%': 8 };
+export const tfIsEquality = (operator: string): operator is TfEquality => PRECEDENCE[operator] === 4;
+export const tfIsCompare = (operator: string): operator is TfCompare => PRECEDENCE[operator] === 4 || PRECEDENCE[operator] === 5;
+/** The side of a comparison such as `x === undefined` that is written out. There is only one such value, so the interpreter
+ * compares words and notes nothing. */
+export const tfOddSide = (args: TfExpr[]) => args.find((item): item is TfExpr & { kind: 'constant' } => item.kind === 'constant' && typeof item.value !== 'number' && typeof item.value !== 'string');
 
 /** What JavaScript computes; the reference every other way of running the function is compared with. */
 export function tfOperate(operator: TfOperator, left: TfValue, right?: TfValue): TfValue {
@@ -89,6 +96,8 @@ export function tfOperate(operator: TfOperator, left: TfValue, right?: TfValue):
     case '+': return a + b;
     case '-': return a - b;
     case '*': return a * b;
+    case '/': return a / b;
+    case '%': return a % b;
     case '|': return a | b;
     case '&': return a & b;
     case '^': return a ^ b;
@@ -99,6 +108,8 @@ export function tfOperate(operator: TfOperator, left: TfValue, right?: TfValue):
     case '<=': return a <= b;
     case '>': return a > b;
     case '>=': return a >= b;
+    case '===': return left === right;
+    case '!==': return left !== right;
     case 'neg': return -a;
     case 'inc': return Number(left) + 1;
     case 'dec': return Number(left) - 1;
@@ -111,7 +122,7 @@ export function tfText(value: TfArgument): string {
 }
 
 interface Token extends TfSpan { kind: 'name' | 'number' | 'string' | 'sign' | 'native' | 'eof'; text: string; value?: number | string }
-const SIGNS = ['>>>=', '>>>', '<<=', '>>=', '<<', '>>', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '|=', '&=', '^=', '(', ')', '{', '}', ',', ';', '=', '?', ':', '.', '+', '-', '*', '|', '&', '^', '<', '>', '!'];
+const SIGNS = ['>>>=', '>>>', '===', '!==', '==', '!=', '/=', '%=', '/', '%', '<<=', '>>=', '<<', '>>', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '|=', '&=', '^=', '(', ')', '{', '}', ',', ';', '=', '?', ':', '.', '+', '-', '*', '|', '&', '^', '<', '>', '!'];
 function scan(code: string): { tokens: Token[]; smi: TfSmi; inlining: boolean } {
   const tokens: Token[] = [];
   let smi: TfSmi = 32;
@@ -174,10 +185,15 @@ function scan(code: string): { tokens: Token[]; smi: TfSmi; inlining: boolean } 
 }
 
 type Flow = Map<string, boolean>;
-interface Name { how: 'param' | 'const' | 'let'; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean; /** A parameter is an object or not, depending on how it is used first. */ object?: boolean }
+interface Name { how: 'param' | 'const' | 'let'; /** Whether it is compared with `null` and the like. */ asked?: boolean; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean; /** A parameter is an object or not, depending on how it is used first. */ object?: boolean }
 /** Names every object has already. */
 const TAKEN = new Set(Object.getOwnPropertyNames(Object.prototype));
 const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'do', 'break', 'continue', 'in', 'switch', 'case', 'default', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class', 'delete', 'void', 'instanceof', 'with', 'try', 'catch', 'finally', 'throw', 'super', 'extends', 'enum', 'import', 'export', 'debugger']);
+/** A comparison with one of those values. Each of them exists once in memory, so the answer needs no feedback, and the interpreter notes none down. */
+export const tfIsQuiet = (site: TfSite) => site.kind === 'operator' && !!tfOddSide(site.args);
+const oddOnly = () => T('undefined、null、true 和 false 在函数里只能写在 === 或 !== 的一边。');
+/** Values with a name of their own. */
+const ODD: Record<string, TfValue> = { undefined, null: null, true: true, false: false };
 class Parser {
   private cursor = 0;
   private depth = 0;
@@ -271,8 +287,8 @@ class Parser {
         args.forEach((item, index) => {
           const param = this.fn!.params[index];
           const at = { start: name.start, end: this.previous().end };
-          if (this.fn!.objects.has(param) && !tfIsObject(item)) fail(at, T('函数里用到 {#0} 的属性，这里要给它一个对象，例如 {#1}。', param, '{ x: 1 }'));
-          if (!this.fn!.objects.has(param) && tfIsObject(item)) fail(at, T('函数里没有用到 {#0} 的属性，这里不能给它对象。', param));
+          if (this.fn!.objects.has(param) && item != null && !tfIsObject(item)) fail(at, T('函数里用到 {#0} 的属性，这里要给它一个对象，例如 {#1}。', param, '{ x: 1 }'));
+          if (!this.fn!.objects.has(param) && !this.fn!.either.has(param) && tfIsObject(item)) fail(at, T('函数里没有用到 {#0} 的属性，这里不能给它对象。', param));
           if (tfIsObject(item) && new Set([...item.fields.map(([field]) => field), ...this.sites.flatMap((site) => (site.kind === 'store' ? [site.field] : []))]).size > TF_LIMITS.properties) fail(at, T('函数再添上它写的属性，这个对象可能超过 {#0} 个属性。', TF_LIMITS.properties));
         });
         const list = optimized.length ? later : warm;
@@ -367,7 +383,7 @@ class Parser {
     const whole = own + this.own.whole;
     if (whole > TF_LIMITS.whole) fail({ start, end }, T('把调用都换成函数里的运算，{#0} 就有 {#1} 个运算；最多 {#2} 个。', name, whole, TF_LIMITS.whole));
     if (this.branches > TF_LIMITS.branches) fail({ start, end }, T('一个函数最多 {#0} 个条件。', TF_LIMITS.branches));
-    this.functions.push({ name, params, objects: new Set(params.filter((item) => known.get(item)!.object)), body, start, end, first: this.own.first, truth: !!this.own.truth, whole });
+    this.functions.push({ name, params, objects: new Set(params.filter((item) => known.get(item)!.object)), either: new Set(params.filter((item) => known.get(item)!.asked && known.get(item)!.object === undefined)), body, start, end, first: this.own.first, truth: !!this.own.truth, whole });
   }
   private declare(token: Token, name: Name) {
     if (this.used.has(token.text)) fail(token, T('名字 {#0} 用了两次。', token.text));
@@ -496,7 +512,7 @@ class Parser {
   /** The property after the name of an object. */
   private member(token: Token): string {
     const item = this.names.get(token.text)!;
-    if (item.how !== 'param' || item.object === false) fail(token, T('{#0} 不是对象。这里只能用参数的属性，而且这个参数不能再有别的用法。', token.text));
+    if (item.how !== 'param' || item.object === false) fail(token, T('{#0} 不是对象。这里只能用参数的属性，而且这个参数除了和 null、undefined 比较，不能再有别的用法。', token.text));
     item.object = true;
     this.take('.');
     return this.field();
@@ -600,6 +616,7 @@ class Parser {
   }
   private operator(operator: TfOperator, args: TfExpr[], at: TfSpan): TfExpr {
     for (const item of args) if (this.truth(item)) fail(item, T('比较的结果在这里只能直接返回、存进变量或者用作条件，不能再参加运算。'));
+    if (tfOddSide(args) && !tfIsEquality(operator)) fail(tfOddSide(args)!, oddOnly());
     // V8 combines numbers that are written out while it parses.
     if (args.every((item) => item.kind === 'constant' && typeof item.value === 'number') && !tfIsCompare(operator)) return { ...at, kind: 'constant', value: tfOperate(operator, ...(args.map((item) => (item as { value: number }).value) as [number, number])) as number };
     if (args.every((item) => item.kind === 'constant')) fail(at, T('这个运算两边都是写死的常数，请换一个参数进来。'));
@@ -628,7 +645,7 @@ class Parser {
     for (let ahead = 0; ; ahead++) {
       const token = this.peek(ahead);
       if (token.kind === 'eof') return false;
-      if (token.kind !== 'sign') { if (!depth && WORDS.has(token.text)) return false; continue; }
+      if (token.kind !== 'sign') { if (!depth && WORDS.has(token.text) && !Object.hasOwn(ODD, token.text)) return false; continue; }
       if (token.text === '(') depth++;
       if (token.text === ')' && !depth--) return false;
       if (depth) continue;
@@ -640,6 +657,7 @@ class Parser {
     let left = this.unary();
     for (;;) {
       const token = this.peek();
+      if (this.is('==') || this.is('!=')) fail(token, T('{#0} 会先转换类型再比较，这里不支持，请写 {#0}=。', token.text));
       const power = token.kind === 'sign' ? PRECEDENCE[token.text] : undefined;
       if (!power || power <= level) return left;
       this.take();
@@ -667,6 +685,10 @@ class Parser {
         this.take();
         item!.object = true;
         args.push({ kind: 'name', name: name.text, start: name.start, end: name.end });
+      } else if (param !== undefined && target.either.has(param) && this.names.get(this.peek().text)?.how === 'param' && (this.is(',', 1) || this.is(')', 1))) {
+        const name = this.take();
+        this.names.get(name.text)!.asked = true;
+        args.push({ kind: 'name', name: name.text, start: name.start, end: name.end });
       } else {
         const value = this.nested(() => this.expression());
         if (this.truth(value)) fail(value, T('比较的结果在这里只能直接返回、存进变量或者用作条件，不能再参加运算。'));
@@ -680,6 +702,13 @@ class Parser {
     this.sites.push(made);
     this.own.whole += target.whole;
     return made;
+  }
+  /** Whether the name just taken is one side of `===` or `!==`, alone, and a value such as `null` the other. */
+  private versusOdd(): boolean {
+    const equals = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'sign' && tfIsEquality(token.text); };
+    const odd = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'name' && Object.hasOwn(ODD, token.text); };
+    const sign = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'sign' && (token.text in PRECEDENCE || /^(\+\+|--)$/.test(token.text)); };
+    return (equals(0) && odd(1) && !sign(2) && !sign(-2)) || (equals(-2) && odd(-3) && !sign(-4) && !sign(0));
   }
   private unary(): TfExpr {
     const token = this.take();
@@ -703,10 +732,16 @@ class Parser {
         this.sites.push(made);
         return made;
       }
-      if (item.object) fail(token, T('{#0} 是一个对象，这里只能读它的属性，或者改它的属性。', token.text));
+      // Whether a parameter is `null` may be asked of an object, too.
+      if (item.how === 'param' && this.versusOdd()) { item.asked = true; return { kind: 'name', name: token.text, start: token.start, end: token.end }; }
+      if (item.object) fail(token, T('{#0} 是一个对象，这里只能读它的属性、改它的属性，或者拿它和 null、undefined 比较。', token.text));
       if (!item.set) fail(token, T('有一条路走到这里时，{#0} 还没有值。', token.text));
       if (item.how === 'param') item.object = false;
       return { kind: 'name', name: token.text, start: token.start, end: token.end };
+    }
+    if (token.kind === 'name' && Object.hasOwn(ODD, token.text)) {
+      const beside = [this.tokens[this.cursor - 2], this.peek()].some((item) => item?.kind === 'sign' && tfIsEquality(item.text));
+      return beside ? { kind: 'constant', value: ODD[token.text], start: token.start, end: token.end } : fail(token, oddOnly());
     }
     if (token.kind === 'sign' && token.text === '!') fail(token, T('!、&& 和 || 只能用在条件里。'));
     return fail(token, T('这里要写一个值，实际读到「{#0}」。', token.text));
@@ -717,7 +752,7 @@ class Parser {
   private builtin(): TmBuiltinSource {
     const start = this.take('builtin').start;
     const name = this.take();
-    if (!Object.values(TF_BUILTIN).includes(name.text)) fail(name, T('没有这样的内置函数。可以改写的有：{#0}。', Object.values(TF_BUILTIN).join(', ')));
+    if (!Object.values(TF_BUILTIN).includes(name.text)) fail(name, T('没有这样的内置函数。可以改写的有：{#0}。', [...new Set(Object.values(TF_BUILTIN))].join(', ')));
     this.take('(');
     const params: string[] = [];
     const wanted = /^(Negate|Increment|Decrement)$/.test(name.text) ? 1 : 2;

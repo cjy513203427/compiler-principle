@@ -1,6 +1,6 @@
 import { T } from '../i18n';
 import { CompileError } from './model';
-import { isSmi, tfHold, tfObserve, tfSchedule, type TfGraph, type TfNode, type TfRep } from './turbograph';
+import { isSmi, tfHold, tfLoose, tfObserve, tfSchedule, type TfGraph, type TfNode, type TfRep } from './turbograph';
 import { tfArraySize, tfHasRoom, type TfCache, type TfFieldRep, type TfMap, type TfMaps, type TfThing, type TfWiden } from './turboshape';
 import { parseBuiltin, TF_BUILTIN, tfIsUnary, tfText, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
 
@@ -25,6 +25,8 @@ export interface TmNode {
   own?: boolean;
   /** For a store: what the garbage collector has to be told. */
   barrier?: TfNode['barrier'];
+  /** For a constant: a string that the compiler put together. */
+  loose?: boolean;
 }
 export type TmEnd = { kind: 'goto'; to: number } | { kind: 'branch'; condition: number; yes: number; no: number } | { kind: 'return'; value: number } | { kind: 'stop' };
 export interface TmBlock { id: number; nodes: number[]; end?: TmEnd }
@@ -32,8 +34,9 @@ export interface TmCode { nodes: Map<number, TmNode>; blocks: TmBlock[]; params:
 
 /** Everything else gives the same result for the same inputs and is computed once. */
 const EFFECT = /^(Load|Store|Allocate|Call|Deoptimize|Phi|StackCheck)/;
-/** Kinds of heap objects, with the numbers their maps carry; strings are below 128. */
-export const TM_KINDS = { String: 0, HeapNumber: 130, Oddball: 131 } as const;
+/** Kinds of heap objects, with the numbers their maps carry; strings are below 128. A `String` is internalized: there is
+ * only one with this text. A `NewString` was put together while the program ran. */
+export const TM_KINDS = { String: 0, NewString: 32, HeapNumber: 130, Oddball: 131 } as const;
 export type TmKind = keyof typeof TM_KINDS;
 
 class Assembler {
@@ -69,10 +72,12 @@ class Assembler {
     return node.id;
   }
   param(value: number) { const id = this.make('Parameter', [], 'tagged', value); this.params.push(id); return id; }
-  constant(value: TmNode['value'], rep: TmRep): number {
-    const key = `${rep} ${typeof value} ${Object.is(value, -0) ? '-0' : String(value)}`;
+  constant(value: TmNode['value'], rep: TmRep, loose = false): number {
+    const key = `${rep} ${loose ? 'loose' : typeof value} ${Object.is(value, -0) ? '-0' : String(value)}`;
     if (!this.constants.has(key)) this.constants.set(key, this.make('Constant', [], rep, value));
-    return this.constants.get(key)!;
+    const id = this.constants.get(key)!;
+    if (loose) this.nodes.get(id)!.loose = true;
+    return id;
   }
   word(value: number) { return this.constant(value, 'word32'); }
   private maps = new Map<string, number>();
@@ -175,10 +180,92 @@ class Assembler {
   /** The sign bit; the only way to see a -0. */
   private negative(x: number) { return this.op('Int32LessThan', [this.op('Float64ExtractHighWord32', [x], 'word32'), this.word(0)], 'bit'); }
   map(x: number) { return this.op('Load', [x], 'tagged', 'map'); }
-  isKind(x: number, kind: TmKind) {
+  isKind(x: number, kind: 'String' | 'HeapNumber' | 'Oddball') {
     if (kind === 'HeapNumber') return this.op('TaggedEqual', [this.map(x), this.heapNumberMap()], 'bit');
     const type = this.op('Load', [this.map(x)], 'word32', 'instance type');
     return kind === 'String' ? this.op('Uint32LessThan', [type, this.word(128)], 'bit') : this.op('Word32Equal', [type, this.word(TM_KINDS.Oddball)], 'bit');
+  }
+  /** The divisor, if it is written in the program. */
+  private divisor(y: number) { const { op, value } = this.nodes.get(y)!; return op === 'Constant' ? value as number : undefined; }
+  /* Whole numbers, divided. The processor stops the program if the divisor is 0 or if the quotient does not fit, so both are asked about first. */
+  /** `yes` if the divisor is above 0, or if it is below -1; the two cases that are left answer without dividing. */
+  int32Div(x: number, y: number) {
+    const plain = () => this.op('Int32Div', [x, y], 'word32');
+    if (this.divisor(y) !== undefined) return plain();
+    return this.choose(this.op('Int32LessThan', [this.word(0), y], 'bit'), 'word32', plain, () => this.choose(this.op('Int32LessThan', [y, this.word(-1)], 'bit'), 'word32', plain, () =>
+      this.choose(this.op('Word32Equal', [y, this.word(0)], 'bit'), 'word32', () => this.word(0), () => this.op('Int32Sub', [this.word(0), x], 'word32'))));
+  }
+  uint32Div(x: number, y: number) {
+    const plain = () => this.op('Uint32Div', [x, y], 'word32');
+    return this.divisor(y) !== undefined ? plain() : this.choose(this.op('Word32Equal', [y, this.word(0)], 'bit'), 'word32', () => this.word(0), plain);
+  }
+  /** Dividing is slow. If the divisor is a power of two, its lower bits are the remainder. */
+  private masked(y: number, slow: () => number, fast: (mask: number) => number) {
+    const mask = this.op('Int32Add', [y, this.word(-1)], 'word32');
+    return this.choose(this.op('Word32And', [y, mask], 'word32'), 'word32', slow, () => fast(mask));
+  }
+  int32Mod(x: number, y: number) {
+    const plain = () => this.op('Int32Mod', [x, y], 'word32');
+    if (this.divisor(y) !== undefined) return plain();
+    const minus = (value: number) => this.op('Int32Sub', [this.word(0), value], 'word32');
+    return this.choose(this.op('Int32LessThan', [this.word(0), y], 'bit'), 'word32',
+      () => this.masked(y, plain, (mask) => this.choose(this.op('Int32LessThan', [x, this.word(0)], 'bit'), 'word32', () => minus(this.op('Word32And', [minus(x), mask], 'word32')), () => this.op('Word32And', [x, mask], 'word32'))),
+      () => this.choose(this.op('Int32LessThan', [y, this.word(-1)], 'bit'), 'word32', plain, () => this.word(0)));
+  }
+  uint32Mod(x: number, y: number) {
+    const [own, plain] = [this.divisor(y), () => this.op('Uint32Mod', [x, y], 'word32')];
+    if (own !== undefined) return own > 0 && !(own & (own - 1)) ? this.op('Word32And', [x, this.word(own - 1)], 'word32') : plain();
+    return this.choose(this.op('Word32Equal', [y, this.word(0)], 'bit'), 'word32', () => this.word(0), () => this.masked(y, plain, (mask) => this.op('Word32And', [x, mask], 'word32')));
+  }
+  /** The quotient, or the way back to the interpreter if a whole number cannot say it. */
+  checkedInt32Div(x: number, y: number) {
+    const own = this.divisor(y);
+    const plain = () => this.op('Int32Div', [x, y], 'word32');
+    if (own !== undefined && own > 0 && !(own & (own - 1))) {
+      if (own === 1) return x;
+      this.deopt('Unless', this.op('Word32Equal', [this.op('Word32And', [x, this.word(own - 1)], 'word32'), this.word(0)], 'bit'), 'lost precision');
+      return this.op('Word32Sar', [x, this.word(Math.log2(own))], 'word32');
+    }
+    const below = () => {
+      if (own === undefined || own === 0) this.deopt('If', this.op('Word32Equal', [y, this.word(0)], 'bit'), 'division by zero');
+      this.deopt('If', this.op('Word32Equal', [x, this.word(0)], 'bit'), 'minus zero');
+      // The one quotient that is too large: -2147483648 / -1.
+      if (own === undefined || own === -1) this.when(this.op('Word32Equal', [x, this.word(-(2 ** 31))], 'bit'), () => this.deopt('If', this.op('Word32Equal', [y, this.word(-1)], 'bit'), 'overflow'));
+      return plain();
+    };
+    const value = own === undefined ? this.choose(this.op('Int32LessThan', [this.word(0), y], 'bit'), 'word32', plain, below) : own > 0 ? plain() : below();
+    this.deopt('Unless', this.op('Word32Equal', [x, this.op('Int32Mul', [value, y], 'word32')], 'bit'), 'lost precision');
+    return value;
+  }
+  checkedUint32Div(x: number, y: number) {
+    this.deopt('If', this.op('Word32Equal', [y, this.word(0)], 'bit'), 'division by zero');
+    const value = this.op('Uint32Div', [x, y], 'word32');
+    this.deopt('Unless', this.op('Word32Equal', [x, this.op('Int32Mul', [value, y], 'word32')], 'bit'), 'lost precision');
+    return value;
+  }
+  /** The remainder has the sign of the left side, whatever the right side has: V8 turns both around and divides without signs. */
+  checkedInt32Mod(x: number, y: number) {
+    const own = this.divisor(y);
+    const minus = (value: number) => this.op('Int32Sub', [this.word(0), value], 'word32');
+    const zero = (value: number, reason: string) => this.deopt('If', this.op('Word32Equal', [value, this.word(0)], 'bit'), reason);
+    const turned = () => { const value = minus(y); zero(value, 'division by zero'); return value; };
+    const size = own === undefined ? this.choose(this.op('Int32LessThanOrEqual', [y, this.word(0)], 'bit'), 'word32', turned, () => y) : own > 0 ? y : own === 0 ? turned() : this.word(-own);
+    return this.choose(this.op('Int32LessThan', [x, this.word(0)], 'bit'), 'word32',
+      () => { const value = this.op('Uint32Mod', [minus(x), size], 'word32'); zero(value, 'minus zero'); return minus(value); },
+      () => (own === undefined ? this.masked(size, () => this.op('Uint32Mod', [x, size], 'word32'), (mask) => this.op('Word32And', [x, mask], 'word32')) : this.uint32Mod(x, size)));
+  }
+  checkedUint32Mod(x: number, y: number) {
+    this.deopt('If', this.op('Word32Equal', [y, this.word(0)], 'bit'), 'division by zero');
+    return this.divisor(y) !== undefined ? this.uint32Mod(x, y) : this.masked(y, () => this.op('Uint32Mod', [x, y], 'word32'), (mask) => this.op('Word32And', [x, mask], 'word32'));
+  }
+  /** Only NaN differs from itself. */
+  isNan(x: number) { return this.op('Word32Equal', [this.op('Float64Equal', [x, x], 'bit'), this.word(0)], 'bit'); }
+  checkInternalized(x: number) { this.deopt('Unless', this.op('Word32Equal', [this.op('Load', [this.map(x)], 'word32', 'instance type'), this.word(TM_KINDS.String)], 'bit'), 'wrong instance type'); return x; }
+  checkReceiver(x: number) {
+    const [map, reason] = [this.map(x), 'not a JavaScript object, Null or Undefined'];
+    this.deopt('Unless', this.op('Uint32LessThanOrEqual', [this.word(TM_KINDS.Oddball), this.op('Load', [map], 'word32', 'instance type')], 'bit'), reason);
+    this.deopt('If', this.op('TaggedEqual', [map, this.mapConstant('Oddball')], 'bit'), reason);
+    return x;
   }
   /** What a condition makes of any value: 0, NaN, an empty string, null, undefined and false count as false. */
   isTrue(x: number) {
@@ -270,7 +357,7 @@ class Assembler {
 /** From this bit on the first word of a property array holds the hash of the object, below it the length. */
 const HASH = 10;
 const PHIS: Record<TfRep, TmRep> = { tagged: 'tagged', smi: 'tagged', pointer: 'tagged', word32: 'word32', float64: 'float64', bit: 'bit', none: 'word32' };
-const RESULT: Record<string, TmRep> = { Int32: 'word32', Word32: 'word32', Float64: 'float64' };
+const RESULT: Record<string, TmRep> = { Int32: 'word32', Uint32: 'word32', Word32: 'word32', Float64: 'float64' };
 const COMPARES = /(LessThan|LessThanOrEqual|Equal)$/;
 /** Step 6: the graph of the optimizing compiler as machine code. */
 export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
@@ -285,7 +372,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
     switch (node.op) {
       case 'Parameter': return a.param(node.value as number);
       case 'NumberConstant':
-      case 'HeapConstant': return a.constant(node.gap ? undefined : node.value, 'tagged');
+      case 'HeapConstant': return a.constant(node.gap ? undefined : node.value, 'tagged', node.joined);
       case 'Int32Constant': return a.word(node.value as number);
       case 'Float64Constant': return a.constant(node.value, 'float64');
       case 'CheckedTaggedSignedToInt32': a.deopt('Unless', a.isSmi(x), 'not a Smi'); return a.smiToInt32(x);
@@ -342,6 +429,18 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
         if (node.zero === 'check') a.when(a.op('Word32Equal', [value, a.word(0)], 'bit'), () => a.deopt('If', a.op('Int32LessThan', [a.op('Word32Or', inputs, 'word32'), a.word(0)], 'bit'), 'minus zero'));
         return value;
       }
+      case 'Int32Div': return a.int32Div(x, y);
+      case 'Uint32Div': return a.uint32Div(x, y);
+      case 'Int32Mod': return a.int32Mod(x, y);
+      case 'Uint32Mod': return a.uint32Mod(x, y);
+      case 'CheckedInt32Div': return a.checkedInt32Div(x, y);
+      case 'CheckedUint32Div': return a.checkedUint32Div(x, y);
+      case 'CheckedInt32Mod': return a.checkedInt32Mod(x, y);
+      case 'CheckedUint32Mod': return a.checkedUint32Mod(x, y);
+      case 'CheckInternalizedString': return a.checkInternalized(x);
+      case 'CheckReceiverOrNullOrUndefined': return a.checkReceiver(x);
+      case 'NumberIsNaN': return a.isNan(x);
+      case 'ObjectIsNaN': { const no = () => a.constant(0, 'bit'); return a.choose(a.isSmi(x), 'bit', no, () => a.choose(a.isKind(x, 'HeapNumber'), 'bit', () => a.isNan(a.heapValue(x)), no)); }
       case 'CheckedUint32ToInt32': a.deopt('If', a.op('Int32LessThan', [x, a.word(0)], 'bit'), 'lost precision'); return x;
       case 'CheckedFloat64ToInt32': {
         const whole = a.op('RoundFloat64ToInt32', [x], 'word32');
@@ -356,15 +455,17 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'PlainPrimitiveToFloat64': return a.plainNumber(x, 'float64', undefined);
       case 'PlainPrimitiveToWord32': return a.plainNumber(x, 'word32', 'TruncateFloat64ToWord32');
       case 'StringConcat': return a.op('Call', inputs.slice(1), 'tagged', 'StringAdd');
+      case 'StringEqual':
       case 'StringLessThan':
       case 'StringLessThanOrEqual': return a.op('Call', inputs, 'tagged', node.op);
       case 'Call': { const id = a.op('Call', inputs, 'tagged', node.value); if (node.callee) a.nodes.get(id)!.callee = true; return id; }
+      case 'Word64Equal':
       case 'Int64LessThan':
       case 'Int64LessThanOrEqual': return a.op(node.op, inputs.map((id) => a.bits(id)), 'bit');
       default: {
         // Smis of 31 bits are compared as they are, in 32-bit registers.
-        const raw = node.op.startsWith('Int32Less') ? inputs.map((id) => (a.nodes.get(id)!.rep === 'tagged' ? a.low(id) : id)) : inputs;
-        const rep = COMPARES.test(node.op) ? 'bit' : node.op.startsWith('Change') || node.op.startsWith('Truncate') ? (/ToFloat64$/.test(node.op) ? 'float64' : 'word32') : RESULT[/^(Int32|Word32|Float64)/.exec(node.op)![0]];
+        const raw = /^(Int32Less|Word32Equal)/.test(node.op) ? inputs.map((id) => (a.nodes.get(id)!.rep === 'tagged' ? a.low(id) : id)) : inputs;
+        const rep = COMPARES.test(node.op) ? 'bit' : node.op.startsWith('Change') || node.op.startsWith('Truncate') ? (/ToFloat64$/.test(node.op) ? 'float64' : 'word32') : RESULT[/^(Int32|Uint32|Word32|Float64)/.exec(node.op)![0]];
         return a.op(node.op, raw, rep);
       }
     }
@@ -502,20 +603,21 @@ export const TM_MACROS = new Map<string, Signature>([
   ['ChangeInt32ToTagged', [['word32'], 'tagged', (a, [x]) => a.int32ToTagged(x)]],
   ['ChangeUint32ToTagged', [['word32'], 'tagged', (a, [x]) => a.uint32ToTagged(x)]],
   ['ChangeBitToTagged', [['bit'], 'tagged', (a, [x]) => a.truth(x)]],
+  direct('TaggedEqual', ['tagged', 'tagged'], 'bit'),
   direct('BitcastTaggedToWord', ['tagged'], 'word64'),
   direct('BitcastWordToTaggedSigned', ['word64'], 'tagged'),
   direct('TruncateInt64ToInt32', ['word64'], 'word32'),
   direct('ChangeInt32ToInt64', ['word32'], 'word64'),
   ...['Int32AddWithOverflow', 'Int32SubWithOverflow', 'Int32MulWithOverflow'].map((name) => direct(name, W2, 'pair')),
   ...['Int64AddWithOverflow', 'Int64SubWithOverflow'].map((name) => direct(name, ['word64', 'word64'], 'pair64')),
-  ...['Int32Add', 'Int32Sub', 'Int32Mul', 'Word32And', 'Word32Or', 'Word32Xor', 'Word32Shl', 'Word32Sar', 'Word32Shr'].map((name) => direct(name, W2, 'word32')),
+  ...['Int32Add', 'Int32Sub', 'Int32Mul', 'Int32Div', 'Int32Mod', 'Word32And', 'Word32Or', 'Word32Xor', 'Word32Shl', 'Word32Sar', 'Word32Shr'].map((name) => direct(name, W2, 'word32')),
   ...['Word32Equal', 'Int32LessThan', 'Int32LessThanOrEqual', 'Uint32LessThan'].map((name) => direct(name, W2, 'bit')),
-  ...['Float64Add', 'Float64Sub', 'Float64Mul'].map((name) => direct(name, F2, 'float64')),
+  ...['Float64Add', 'Float64Sub', 'Float64Mul', 'Float64Div', 'Float64Mod'].map((name) => direct(name, F2, 'float64')),
   ...['Float64Equal', 'Float64LessThan', 'Float64LessThanOrEqual'].map((name) => direct(name, F2, 'bit')),
   direct('ChangeInt32ToFloat64', ['word32'], 'float64'),
   direct('TruncateFloat64ToWord32', ['float64'], 'word32'),
 ]);
-const CALLS: Record<string, number> = { StringAdd: 2, StringLessThan: 2, StringLessThanOrEqual: 2 };
+const CALLS: Record<string, number> = { StringAdd: 2, StringEqual: 2, StringLessThan: 2, StringLessThanOrEqual: 2 };
 const RUNTIME = new Map(Object.entries(TF_BUILTIN).map(([operator, name]) => [name, operator as TfOperator]));
 
 /** A builtin written in macros as machine code. */
@@ -633,6 +735,20 @@ ${name === 'Add' ? `  if (!TaggedIsSmi(left) && !TaggedIsSmi(right) && IsString(
   }
 ` : ''}  return CallRuntime(${name}, left, right);
 }`;
+const division = (name: string, word: string, result: string) => `builtin ${name}(left, right) {
+  if (TaggedIsSmi(left) && TaggedIsSmi(right)) {
+    const number = SmiToInt32(left);
+    const divisor = SmiToInt32(right);
+    if (!Word32Equal(divisor, 0) && (!Word32Equal(divisor, -1) || !Word32Equal(number, -2147483648))) {
+      const result = Int32${word}(number, divisor);
+      if (${result}) return ChangeInt32ToTagged(result);
+    }
+  }
+  if ((TaggedIsSmi(left) || IsHeapNumber(left)) && (TaggedIsSmi(right) || IsHeapNumber(right))) {
+    return AllocateHeapNumber(Float64${word}(ChangeTaggedToFloat64(left), ChangeTaggedToFloat64(right)));
+  }
+  return CallRuntime(${name}, left, right);
+}`;
 const bitwise = (name: string, word: string, back = 'ChangeInt32ToTagged') => `builtin ${name}(left, right) {
   if ((TaggedIsSmi(left) || IsHeapNumber(left)) && (TaggedIsSmi(right) || IsHeapNumber(right))) {
     return ${back}(${word}(TruncateTaggedToWord32(left), TruncateTaggedToWord32(right)));
@@ -662,6 +778,8 @@ export const TM_LIBRARY: Record<string, string> = {
   Add: arithmetic('Add', 'Add'),
   Subtract: arithmetic('Subtract', 'Sub'),
   Multiply: arithmetic('Multiply', 'Mul', ' && (!Word32Equal(Projection(0, pair), 0) || !Int32LessThan(Word32Or(SmiToInt32(left), SmiToInt32(right)), 0))'),
+  Divide: division('Divide', 'Div', 'Word32Equal(Int32Mul(result, divisor), number) && (!Word32Equal(number, 0) || Int32LessThan(0, divisor))'),
+  Modulus: division('Modulus', 'Mod', '!Word32Equal(result, 0) || !Int32LessThan(number, 0)'),
   BitwiseOr: bitwise('BitwiseOr', 'Word32Or'),
   BitwiseAnd: bitwise('BitwiseAnd', 'Word32And'),
   BitwiseXor: bitwise('BitwiseXor', 'Word32Xor'),
@@ -674,6 +792,16 @@ export const TM_LIBRARY: Record<string, string> = {
   LessThanOrEqual: comparison('LessThanOrEqual', 'LessThanOrEqual'),
   GreaterThan: comparison('GreaterThan', 'LessThan', true),
   GreaterThanOrEqual: comparison('GreaterThanOrEqual', 'LessThanOrEqual', true),
+  StrictEqual: `builtin StrictEqual(left, right) {
+  if (TaggedIsSmi(left) && TaggedIsSmi(right)) return ChangeBitToTagged(TaggedEqual(left, right));
+  if ((TaggedIsSmi(left) || IsHeapNumber(left)) && (TaggedIsSmi(right) || IsHeapNumber(right))) {
+    return ChangeBitToTagged(Float64Equal(ChangeTaggedToFloat64(left), ChangeTaggedToFloat64(right)));
+  }
+  if (!TaggedEqual(left, right) && !TaggedIsSmi(left) && !TaggedIsSmi(right) && IsString(left) && IsString(right)) {
+    return CallBuiltin(StringEqual, left, right);
+  }
+  return ChangeBitToTagged(TaggedEqual(left, right));
+}`,
   Negate: `builtin Negate(value) {
   if (TaggedIsSmi(value)) {
     const pair = Int32SubWithOverflow(0, SmiToInt32(value));
@@ -697,7 +825,7 @@ export function tmLibrary(names: string[], own: TmBuiltinSource[], smi: TfSmi): 
 
 /* ------------------------------------------------------------------- run */
 
-interface HeapObject { kind: TmKind | 'Object' | 'PropertyArray'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
+interface HeapObject { /** The map of an object that belongs to no program. */ kind: TmKind | 'Object' | 'PropertyArray'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
 class Crash extends Error {}
 /** The map of null and undefined; conditions take both for false. */
 const NOTHING = 'Nothing';
@@ -718,18 +846,18 @@ export class TmHeap {
   }
   private place(object: HeapObject): bigint { const word = this.free | 1n; this.free += 0x10n; this.objects.set(word, object); return word; }
   /** The word for a value; numbers outside the Smi range, or marked, get an object. */
-  word(value: TfValue, heap = false): bigint {
+  word(value: TfValue, heap = false, loose = false): bigint {
     if (typeof value === 'number') return isSmi(value, this.smi) && !heap ? BigInt(value) << (this.smi === 32 ? 32n : 1n) : this.place({ kind: 'HeapNumber', value });
-    if (typeof value === 'string' && value) return this.place({ kind: 'String', value });
-    // There is only one empty string, as there is only one undefined.
-    const key = String(value);
-    if (!this.odd.has(key)) this.odd.set(key, this.place({ kind: value === '' ? 'String' : 'Oddball', value }));
+    if (loose) return this.place({ kind: 'NewString', value });
+    // There is only one string with these letters, as there is only one undefined.
+    const key = `${typeof value} ${value}`;
+    if (!this.odd.has(key)) this.odd.set(key, this.place({ kind: typeof value === 'string' ? 'String' : 'Oddball', value }));
     return this.odd.get(key)!;
   }
   /** An object of the program, laid out as its map says. */
   object({ map: id, fields }: TfThing, shapes = this.shapes): bigint {
     const map = shapes.get(id);
-    const words = fields.map(([name, { value, heap }], index): [string, bigint] => [name, this.word(value, heap || map.reps[index] === 'Double')]);
+    const words = fields.map(([name, { value, heap, loose }], index): [string, bigint] => [name, this.word(value, heap || map.reps[index] === 'Double', loose)]);
     return this.place({ kind: 'Object', value: undefined, map, fields: new Map(words.slice(0, map.room)), ...(words.length > map.room && { array: this.array(words.slice(map.room)) }) });
   }
   private array(held: [string, bigint][] = []) { return this.place({ kind: 'PropertyArray', value: undefined, fields: new Map(held) }); }
@@ -743,7 +871,7 @@ export class TmHeap {
   /** What an object looks like now. */
   thing(word: bigint): TfThing {
     const { map } = this.objects.get(word)!;
-    return { map: map!.id, fields: map!.names.map((name) => { const held = this.held(word, name); return [name, { value: this.read(held), ...(this.isHeapNumber(held) && { heap: true }) }]; }) };
+    return { map: map!.id, fields: map!.names.map((name) => { const held = this.held(word, name); return [name, { value: this.read(held), ...(this.isHeapNumber(held) && { heap: true }), ...(this.isLoose(held) && { loose: true }) }]; }) };
   }
   /** Gives an object the map that has taken the place of its own. */
   migrate(word: bigint, map: TfMap) {
@@ -805,8 +933,11 @@ export class TmHeap {
   }
   has(word: bigint, name: string) { return this.objects.get(word)!.map!.names.includes(name); }
   /** The map of an object written out in a call. */
+  /** The map of an object of the program; anything else has none. */
+  shapeOf(word: bigint) { return this.objects.get(word)?.map?.id; }
   mapId(word: bigint) { return this.objects.get(word)!.map!.id; }
   isObject(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind !== 'Oddball'; }
+  isLoose(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind === 'NewString'; }
   isHeapNumber(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind === 'HeapNumber'; }
   load(word: bigint, field: string, own = false): bigint | number {
     if (own) return this.objects.get(word)!.fields!.get(field) ?? this.word(undefined);
@@ -820,7 +951,7 @@ export class TmHeap {
     if (field === 'properties') return object.array ?? (this.none ??= this.array());
     if (field === 'length and hash') return Math.ceil(object.fields!.size / 3) * 3;
     if (field === 'length') return (object.value as string).length;
-    if (object.kind === 'String') throw new Crash(T('把字符串 {#0} 的内容当成浮点数来读', tfText(object.value)));
+    if (typeof object.value === 'string') throw new Crash(T('把字符串 {#0} 的内容当成浮点数来读', tfText(object.value)));
     return Number(object.value);
   }
   describe(word: bigint): string {
@@ -830,7 +961,7 @@ export class TmHeap {
     const object = this.objects.get(word);
     if (object?.map) return `${T('对象')} ${object.map.id}`;
     if (object?.kind === 'PropertyArray') return T('属性数组');
-    return object ? `${object.kind === 'Oddball' ? '' : `${object.kind} `}${tfText(object.value)}` : T('不是对象');
+    return object ? `${object.kind === 'Oddball' ? '' : `${object.kind === 'NewString' ? 'String' : object.kind} `}${tfText(object.value)}` : T('不是对象');
   }
   allocate(what: string): bigint { return what === 'HeapNumber' ? this.place({ kind: 'HeapNumber', value: NaN }) : this.array(); }
   store(word: bigint, value: number | bigint, field: string, own = false) {
@@ -878,13 +1009,16 @@ function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
   if (name === 'TryMigrateInstance') { const map = heap.shapes.current(heap.mapId(words[0])); if (!map) return heap.word(0); heap.migrate(words[0], map); return words[0]; }
   // Whoever asks for a function is about to go back to the interpreter, which looks it up itself.
   if (name === 'LoadGlobalIC') return heap.word(undefined);
-  const [left, right] = words.map((word) => { const value = heap.read(word); return { value, heap: typeof value === 'number' && heap.isHeapNumber(word) }; });
-  if (name === 'NumberToString' || name === 'ToString') return heap.word(String(left.value));
+  const [left, right] = words.map((word) => { const value = heap.read(word); return { value, heap: typeof value === 'number' && heap.isHeapNumber(word), ...(heap.isLoose(word) && { loose: true }) }; });
+  const text = (value: string) => heap.word(value, false, tfLoose(value));
+  if (name === 'NumberToString' || name === 'ToString') return typeof left.value === 'string' ? words[0] : text(String(left.value));
   if (name.endsWith('ToNumber')) return heap.word(Number(left.value));
-  if (name.startsWith('StringAdd')) return heap.word(`${left.value}${right.value}`);
+  // With an empty string on one side the result is the other side itself.
+  if (name.startsWith('StringAdd')) return typeof left.value === 'string' && right.value === '' ? words[0] : typeof right.value === 'string' && left.value === '' ? words[1] : text(`${left.value}${right.value}`);
+  if (name === 'StringEqual') return heap.word(left.value === right.value);
   if (name.startsWith('StringLessThan')) return heap.word(name.endsWith('OrEqual') ? String(left.value) <= String(right.value) : String(left.value) < String(right.value));
   const { result } = tfObserve(RUNTIME.get(name)!, heap.smi, left, right);
-  return heap.word(result.value, result.heap);
+  return heap.word(result.value, result.heap, result.loose);
 }
 
 /** More blocks than any loop of the page passes in one call. */
@@ -907,7 +1041,7 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
     if (node.op === 'MapConstant') return heap.mapOf(node.value as string);
     if (node.op !== 'Constant') return values.get(id);
     if (node.rep !== 'tagged') return node.value;
-    if (!values.has(id)) values.set(id, heap.word(node.value as TfValue));
+    if (!values.has(id)) values.set(id, heap.word(node.value as TfValue, false, node.loose));
     return values.get(id);
   };
   /** The blocks that lead to each block. */
@@ -1005,6 +1139,13 @@ function operate(op: string, inputs: unknown[], value: TmNode['value']): unknown
     case 'Int32Add': return (a + b) | 0;
     case 'Int32Sub': return (a - b) | 0;
     case 'Int32Mul': return Math.imul(a, b);
+    case 'Int32Div':
+    case 'Int32Mod':
+      // An x86 processor divides and takes the remainder with one instruction, which fails if the quotient does not exist or does not fit.
+      if (b === 0 || (a === -(2 ** 31) && b === -1)) throw new Crash(T('处理器做不了 {#0} ÷ {#1}：除法指令报错', a, b));
+      return op === 'Int32Div' ? (a / b) | 0 : (a % b) | 0;
+    case 'Uint32Div':
+    case 'Uint32Mod': if (b === 0) throw new Crash(T('处理器做不了 {#0} ÷ {#1}：除法指令报错', a >>> 0, b)); return op === 'Uint32Div' ? ((a >>> 0) / (b >>> 0)) | 0 : ((a >>> 0) % (b >>> 0)) | 0;
     case 'Word32And': return a & b;
     case 'Word32Or': return a | b;
     case 'Word32Xor': return a ^ b;
@@ -1012,6 +1153,7 @@ function operate(op: string, inputs: unknown[], value: TmNode['value']): unknown
     case 'Word32Sar': return a >> b;
     case 'Word32Shr': return (a >>> b) | 0;
     case 'Word32Equal': return bit(a === b);
+    case 'Word64Equal':
     case 'TaggedEqual': return bit(x === y);
     case 'Int32LessThan': return bit(a < b);
     case 'Int32LessThanOrEqual': return bit(a <= b);
@@ -1021,6 +1163,8 @@ function operate(op: string, inputs: unknown[], value: TmNode['value']): unknown
     case 'Float64Add': return a + b;
     case 'Float64Sub': return a - b;
     case 'Float64Mul': return a * b;
+    case 'Float64Div': return a / b;
+    case 'Float64Mod': return a % b;
     case 'Float64Equal': return bit(a === b);
     case 'Float64LessThan': return bit(a < b);
     case 'Float64LessThanOrEqual': return bit(a <= b);
@@ -1045,4 +1189,4 @@ export function tmShow(node: TmNode, value: unknown, heap: TmHeap): string {
   return `${heap.describe(value)} (${hex})`;
 }
 /** The value a call returns, kept the way the interpreter would keep it. */
-export const tmHeld = (heap: TmHeap, word: bigint) => ({ ...tfHold(heap.read(word), heap.smi), ...(heap.isHeapNumber(word) ? { heap: true } : {}) });
+export const tmHeld = (heap: TmHeap, word: bigint) => ({ ...tfHold(heap.read(word), heap.smi), ...(heap.isHeapNumber(word) ? { heap: true } : {}), ...(heap.isLoose(word) && { loose: true }) });

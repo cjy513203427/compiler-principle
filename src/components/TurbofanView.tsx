@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { tfAround, tfCallText, tfHintName, tfHintText, tfLeftRight, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfDecision, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
+import { tfAround, tfCallText, tfHintName, tfHintText, tfLeftRight, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfDecision, type TfFrame, type TfMade, type TfAsked, type TfSeen } from '../compiler/turbofan';
 import { TF_BARRIERS, tfInside, tfLabel, TF_LEAST, tfLevel, tfOrigin, tfPath, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
-import { tfText, type TfValue } from '../compiler/turbolang';
+import { tfIsQuiet, tfText, type TfValue } from '../compiler/turbolang';
 import { tfArraySize, tfHasRoom, type TfAccess, type TfFieldRep, type TfMap, type TfThing } from '../compiler/turboshape';
 import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmHeap, type TmNode, type TmRun } from '../compiler/turbomachine';
 import { sentences, T } from '../i18n';
@@ -312,26 +312,35 @@ function StackTable({ analysis, deopt }: { analysis: TfAnalysis; deopt: NonNulla
   );
 }
 /** One row for each operator; in a loop it stands for the last time, and what is noted down is that of all rounds. */
-function SeenTable({ analysis, seen, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
+function SeenTable({ analysis, seen, asked, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; asked: TfAsked[]; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
   const reads = analysis.sites.some((site) => site.kind === 'load');
   const writes = analysis.sites.some((site) => site.kind === 'store');
-  const rows = analysis.sites.filter(({ site }) => feedback || seen.some((item) => item.site === site)).map((place) => {
+  const rows = analysis.sites.filter(({ site }) => feedback || [...seen, ...asked].some((item) => item.site === site)).map((place) => {
+    const shape = (map: string) => <><code>{map}</code><small>{T('对象的隐藏类')}</small></>;
+    const again = (times: number) => times > 1 && <small>{T('执行了 {#0} 次', times)}</small>;
+    const label = (times: number) => <><code>{tfSiteText(analysis.source, place)}</code>{ownerOf(analysis, place.site)}{again(times)}</>;
+    if (tfIsQuiet(place)) {
+      const times = asked.filter((one) => one.site === place.site);
+      const item = times.at(-1);
+      const side = (one?: TfAsked['left']) => (typeof one === 'string' ? shape(one) : held(one));
+      return { key: place.site, cells: [label(times.length), side(item?.left), side(item?.right), held(item?.result), ...(feedback ? [item ? '—' : T('没有执行'), <>{T('不记反馈')}<small>{T('只看是不是同一个值')}</small></>] : [])] };
+    }
     const times = seen.filter((one) => one.site === place.site);
     const item = times.at(-1);
-    const name = <><code>{tfSiteText(analysis.source, place)}</code>{ownerOf(analysis, place.site)}{times.length > 1 && <small>{T('执行了 {#0} 次', times.length)}</small>}</>;
+    const name = label(times.length);
     const after = item?.after ?? hints?.[place.site];
     const total = after === undefined ? T('还没有反馈') : <>{tfHintName(after)}<small>{tfHintText(after)}</small></>;
     if (!item) return { key: place.site, cells: [name, '—', '—', '—', T('没有执行'), total] };
     return {
       key: place.site, current: feedback && tfHintName(times[0].before) !== tfHintName(item.after),
-      cells: [name, item.map ? <><code>{item.map}</code><small>{T('对象的隐藏类')}</small></> : held(item.left), held(item.right), held(item.result), ...(feedback ? [[...new Set(times.map((one) => tfHintName(one.hint)))].join(', '), total] : [])],
+      cells: [name, item.map ? shape(item.map) : held(item.left), held(item.right), held(item.result), ...(feedback ? [[...new Set(times.map((one) => tfHintName(one.hint)))].join(', '), total] : [])],
     };
   });
   return (
     <Table title={feedback ? T('每个运算看到了什么') : T('解释器算的运算')} heads={[T('运算'), T('左'), T('右'), T('结果'), ...(feedback ? [T('这一次'), T('合起来')] : [])]} rows={rows}
       note={sentences([
         feedback && (writes ? T('反馈只会变宽。读写属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。写属性那一行，结果写的是存进去的值。编译器按最后一列决定推测什么。') : reads ? T('反馈只会变宽。读属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。编译器按最后一列决定推测什么。') : T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。')),
-        new Set(seen.map((item) => item.site)).size < seen.length && T('执行了不止一次的运算，左、右、结果写的是最后一次。'),
+        [seen, asked].some((list) => new Set(list.map((item) => item.site)).size < list.length) && T('执行了不止一次的运算，左、右、结果写的是最后一次。'),
       ])} />
   );
 }
@@ -529,7 +538,7 @@ function CallCards({ analysis, run }: { analysis: TfAnalysis; run: TfCallRun }) 
       <ObjectTable analysis={analysis} made={run.made} />
       {!!run.optimized?.run.turns.length && <TurnTables compiled={compiled} run={run.optimized.run} heap={run.optimized.heap} />}
       {run.optimized && <CodeCard title={T('{#0} 执行的代码', text)} code={compiled.code} run={run.optimized} origin={origin} />}
-      {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} feedback={false} />}
+      {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} asked={run.interpreted.asked} feedback={false} />}
     </>
   );
 }
@@ -558,7 +567,7 @@ function Complete({ analysis }: { analysis: TfAnalysis }) {
         <ol className="tf-levels">
           {analysis.compiles[round].levels.map((item) => (
             <li key={item.site}>
-              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code>{ownerOf(analysis, item.site)}<small>{item.hint === undefined ? T('没有反馈') : tfHintName(item.hint)}</small></strong>
+              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code>{ownerOf(analysis, item.site)}<small>{tfIsQuiet(analysis.sites[item.site]) ? T('不记反馈') : item.hint === undefined ? T('没有反馈') : tfHintName(item.hint)}</small></strong>
               <dl>
                 <dt>{T('建图')}</dt><dd>{item.built ? names([item.built]) : T('不在这份代码里')}</dd>
                 {item.built && <><dt>{T('推完类型')}</dt><dd>{item.inlined && !item.typed.length ? T('换成了函数本身') : names(item.typed)}</dd>
@@ -632,7 +641,7 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
         <p>{frame.message}</p>
       </section>
 
-      {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} hints={frame.hints} feedback />}
+      {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} asked={frame.asked} hints={frame.hints} feedback />}
       {frame.kind === 'feedback' && <ObjectTable analysis={analysis} made={frame.made} />}
       {(frame.kind === 'build' || frame.kind === 'inline' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
         <Picture graph={frame.graph} kind={frame.kind} marked={frame.kind === 'inline' ? [...frame.graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) > 0).map((node) => node.id) : frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />

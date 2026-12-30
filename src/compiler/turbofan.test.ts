@@ -3,6 +3,7 @@ import { turbofanPresets } from '../content/turbofan';
 import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan';
 import { addCases } from './turboadd.cases';
 import { callCases, sizeCases } from './turbocall.cases';
+import { equalCases, equalSizes } from './turboequal.cases';
 import { flowCases } from './turboflow.cases';
 import { loopCases } from './turboloop.cases';
 import { storeCases } from './turbostore.cases';
@@ -367,8 +368,9 @@ describe('calling other functions', () => {
   const left = (analysis: TfAnalysis) => [...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => `{ ${item.left!.fields.map(([name, { value }]) => `${name}: ${tfText(value)}`).join(', ')} }`).join(' '));
   const stored = (node: TfNode) => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
   const decided = (id: string, change = (code: string) => code) => read(change(preset(id))).frames.flatMap((frame) => (frame.kind === 'inline' ? [frame.decisions.map(({ callee, what }) => `${callee} ${what}`)] : []));
-  it('agrees with Node 22 on values, objects, stack frames and every lowered graph', () => {
-    for (const one of callCases) {
+  const kept: [string, Case[]][] = [['calls', callCases], ['division, remainder and ===', equalCases]];
+  it.each(kept)('agrees with Node 22 on values, objects, stack frames and every lowered graph: %s', (_, cases) => {
+    for (const one of cases) {
       const analysis = read(written(one));
       const [, , , , body, , , first, node, , objects, nodes] = one;
       expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
@@ -377,15 +379,15 @@ describe('calling other functions', () => {
       expect(graphsOf(analysis, 'lowered').map((graph) => tfSequence(graph).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(stored).sort()), body).toEqual(nodes);
     }
   });
-  it('agrees with Chromium on 31-bit Smis', () => {
-    for (const one of callCases.filter(([off]) => !off)) {
+  it.each(kept)('agrees with Chromium on 31-bit Smis: %s', (_, cases) => {
+    for (const one of cases.filter(([off]) => !off)) {
       const analysis = read(written(one, '// smi 31'));
       expect(analysis.warm.map((item) => tfText(item.run.value!)), one[4]).toEqual(one[7]);
       expect(outcome(analysis, false), one[4]).toEqual(one[9]);
     }
   });
   it('knows how long the bytecode of a function is', () => {
-    for (const [params, body, size] of sizeCases) {
+    for (const [params, body, size] of [...sizeCases, ...equalSizes]) {
       const call = `f(${params.split(', ').map((name) => (body.includes(`${name}.`) ? '{}' : '1')).join(', ')});`;
       expect(tfSize(parseTurbo(`function f(${params}) { ${body} }\n${call}\n%OptimizeFunctionOnNextCall(f);\n${call}`).fn), body).toBe(size);
     }
@@ -454,18 +456,100 @@ describe('calling other functions', () => {
   });
 });
 
+describe('division, remainder and strict equality', () => {
+  const why = (analysis: TfAnalysis) => analysis.calls.map((run) => run.deopt?.reason);
+  const hinted = (analysis: TfAnalysis, round = 0) => analysis.compiles[round].hints.map((hint) => tfHintName(hint));
+  const share = (later: string, code = preset('tf-div')) => read(code.replace('share(7, 2)', later));
+  it('divides whole numbers as long as nothing gets lost', () => {
+    const analysis = share('share(7, 2)');
+    expect(analysis.calls.map((run) => run.value)).toEqual([6, 3.5, 6, Infinity]);
+    expect(why(analysis)).toEqual([undefined, 'lost precision', undefined, undefined]);
+    expect([hinted(analysis), hinted(analysis, 1)]).toEqual([['SignedSmall'], ['SignedSmallInputs']]);
+    const [first, second] = graphsOf(analysis, 'lowered').map(labels);
+    expect([first.includes('CheckedInt32Div'), second.includes('Float64Div')]).toEqual([true, true]);
+    // The other three things that whole numbers cannot say.
+    expect(['share(1, 0)', 'share(0, -3)', 'share(-2147483648, -1)'].map((call) => why(share(call))[1])).toEqual(['division by zero', 'minus zero', 'overflow']);
+    expect(share('share(-2147483648, -1)').calls[1].value).toBe(2147483648);
+    expect(share('share(0, 3)').calls[1].deopt).toBeUndefined();
+  });
+  it('checks nothing where only the whole part is used', () => {
+    const analysis = read(preset('tf-page'));
+    expect(analysis.calls.map((run) => run.value)).toEqual([4, 0, 0]);
+    expect(why(analysis)).toEqual([undefined, undefined, undefined]);
+    expect(labels(graphOf(analysis, 'lowered'))).toContain('Int32Div');
+    const machine = (code: string) => { const frame = read(code).frames.find((item) => item.kind === 'machine')!; return [...(frame.kind === 'machine' ? frame.code.nodes.values() : [])].map(({ op }) => op).filter((op) => /^Int32(Div|LessThan|Sub)$/.test(op)); };
+    // For any divisor, 0 and -1 are asked about; for one that is written down there is nothing to ask.
+    expect(machine(preset('tf-page')).sort()).toEqual(['Int32Div', 'Int32Div', 'Int32LessThan', 'Int32LessThan', 'Int32Sub']);
+    expect(machine(preset('tf-page').replace('item / size', 'item / 7'))).toEqual(['Int32Div']);
+  });
+  it('gives a remainder the sign of the left side', () => {
+    const analysis = read(preset('tf-even'));
+    expect(analysis.calls.map((run) => run.value)).toEqual([true, true, true, false]);
+    expect(why(analysis)).toEqual([undefined, 'minus zero', undefined, undefined]);
+    expect(graphsOf(analysis, 'lowered').map((graph) => labels(graph).filter((name) => name.includes('Mod')))).toEqual([['CheckedInt32Mod'], ['Float64Mod']]);
+    const whole = read(preset('tf-even').replace('n % 2', '(n | 0) % 2'));
+    expect(why(whole)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(labels(graphOf(whole, 'lowered')).filter((name) => name.includes('Mod'))).toEqual(['Int32Mod']);
+    const signs = read(program('a, b', 'return a % b;', ['7, 3'], ['7, -3', '-7, 3', '-7, -3', '-6, 3']));
+    expect(signs.calls.map((run) => run.value)).toEqual([1, -1, -1, -0]);
+    expect(why(signs)).toEqual([undefined, undefined, undefined, 'minus zero']);
+  });
+  it('keeps remainders in a loop as plain integers', () => {
+    const analysis = read(preset('tf-gcd'));
+    expect(analysis.calls.map((run) => run.value)).toEqual([21, 2.5]);
+    expect(why(analysis)).toEqual([undefined, 'not a Smi']);
+    // x starts with a parameter that may be anything, so it is tagged in every round; `| 0` settles that.
+    const phis = (item: TfAnalysis) => [...graphOf(item, 'lowered').nodes.values()].flatMap(({ op, rep }) => (op === 'Phi' ? [rep] : [])).sort();
+    expect(phis(analysis)).toEqual(['tagged', 'word32']);
+    expect(phis(read(preset('tf-gcd').replace('let y = b;', 'let y = b | 0;')))).toEqual(['word32', 'word32']);
+  });
+  it('compares with null by address, without feedback and without a check', () => {
+    const analysis = read(preset('tf-null'));
+    expect(analysis.calls.map((run) => [run.value, !!run.optimized, !!run.deopt])).toEqual([[10, true, false], [0, true, false]]);
+    expect(hinted(analysis)[0]).toBe('—');
+    expect(analysis.warm.map(({ run }) => run.asked.map(({ left, right, result }) => [left, right, result].map((side) => (typeof side === 'string' ? side : side.value))))).toEqual([[['M1', null, false]], [[null, null, true]]]);
+    const names = labels(graphOf(analysis, 'lowered'));
+    expect(names.filter((name) => /Equal/.test(name))).toEqual(['Word64Equal']);
+    expect(names.indexOf('Word64Equal')).toBeLessThan(names.findIndex((name) => name.startsWith('CheckMaps')));
+    // An object is neither null nor undefined, and what is neither has no properties here.
+    const more = (call: string) => preset('tf-null').replace(/widthOf\(null\);\n$/, `${call};\n`);
+    expect(why(read(more('widthOf({ height: 1, width: 5 })')))).toEqual([undefined, 'wrong map']);
+    expect(issue(more('widthOf(undefined)'))).toBe('这次调用里 box 是 undefined，没有属性可读写，JavaScript 会抛出 TypeError；这里不支持异常，请先用 === 判断。');
+    expect(issue(more('widthOf(7)'))).toContain('这里要给它一个对象');
+    expect(issue(preset('tf-null').replace('box === null', 'box === box'))).toContain('除了和 null、undefined 比较，不能再有别的用法');
+    // A parameter that is only asked about may be anything.
+    const only = read(program('a', 'return a !== undefined;', ['1', '{ x: 1 }'], ['undefined', "'a'", '{}']));
+    expect(only.calls.map((run) => run.value)).toEqual([false, true, true]);
+  });
+  it('knows that only NaN differs from itself', () => {
+    const analysis = read(preset('tf-nan'));
+    expect(analysis.calls.map((run) => run.value)).toEqual([5, 0, 8]);
+    expect(labels(graphOf(analysis, 'typed'))).toContain('ObjectIsNaN');
+    const { deopt } = analysis.calls[2];
+    expect([deopt!.reason, analysis.source.slice(analysis.sites[deopt!.resume].start, analysis.sites[deopt!.resume].end)]).toEqual(['not a Number or Oddball', 'x !== x']);
+  });
+  it('compares addresses of strings that exist once, and contents of others', () => {
+    const analysis = read(preset('tf-intern'));
+    expect(analysis.calls.map((run) => run.value)).toEqual([true, true, true]);
+    expect(why(analysis)).toEqual([undefined, 'wrong instance type', undefined]);
+    expect(graphsOf(analysis, 'typed').map((graph) => labels(graph).filter((name) => /Internalized|Equal/.test(name)))).toEqual([['ReferenceEqual', 'CheckInternalizedString', 'ReferenceEqual'], ['ReferenceEqual', 'StringEqual']]);
+    // Joining an empty string gives back the string itself.
+    expect(why(read(preset('tf-intern').replace("isHome('/ho', 'me')", "isHome('/home', '')")))[1]).toBeUndefined();
+  });
+});
+
 /** A small generator with a fixed seed. */
 const dice = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 describe('random functions', () => {
   const VALUES = ['0', '-0', '1', '-1', '7', '100', '-3', '1.5', '-2.5', '46341', '65536', '1073741823', '1073741824', '-1073741825', '2147483647', '-2147483648', '4294967295', '1e10', 'NaN', 'Infinity', 'true', 'false', 'null', 'undefined', "'a'", "'12'", "''"];
-  const OPERATORS = ['+', '-', '*', '|', '&', '^', '<<', '>>', '>>>'];
+  const OPERATORS = ['+', '-', '*', '/', '%', '|', '&', '^', '<<', '>>', '>>>'];
   it('give what JavaScript gives, optimized or not, in both layouts', () => {
     const next = dice(94);
     const one = <Item>(list: Item[]) => list[Math.floor(next() * list.length)];
     const expression = (depth: number): string => (depth && next() < 0.8 ? next() < 0.1 ? `(- ${expression(depth - 1)})` : `(${expression(depth - 1)} ${one(OPERATORS)} ${expression(depth - 1)})` : one(['a', 'b', 'a', 'b', '1', '0', '3', '0.5']));
     let ran = 0;
     for (let turn = 0; turn < 500; turn++) {
-      const body = `return ${expression(3)}${next() < 0.2 ? ` ${one(['<', '<=', '>', '>='])} ${expression(1)}` : ''};`;
+      const body = `return ${expression(3)}${next() < 0.2 ? ` ${one(['<', '<=', '>', '>=', '===', '!=='])} ${expression(1)}` : ''};`;
       const pool = one([VALUES.slice(0, 7), VALUES.slice(0, 19), VALUES]);
       const calls = (count: number, from: string[]) => Array.from({ length: count }, () => `${one(from)}, ${one(from)}`);
       const [warm, later] = [calls(1 + Math.floor(next() * 3), pool), [...calls(3, pool), ...calls(2, VALUES)]];
@@ -627,7 +711,7 @@ describe('random functions', () => {
     expect([added > 150, arrays > 40, left > 100]).toEqual([true, true, true]);
   });
   it('and every builtin alone', () => {
-    const all: [string, TfOperator][] = [...OPERATORS, '<', '<=', '>', '>='].map((item) => [`a ${item} b`, item as TfOperator]);
+    const all: [string, TfOperator][] = [...OPERATORS, '<', '<=', '>', '>=', '===', '!=='].map((item) => [`a ${item} b`, item as TfOperator]);
     for (const [text, operator] of [...all, ['-a', 'neg'] as [string, TfOperator]]) for (const smi of ['', '// smi 31']) for (let start = 0; start < VALUES.length; start += 8) {
       const right = VALUES[(start * 7) % VALUES.length];
       const later = VALUES.slice(start, start + 8).map((left) => `${left}, ${right}`);
@@ -743,7 +827,10 @@ describe('programs that are refused', () => {
   it('names the place and the reason', () => {
     expect(issue('')).toContain('先写一个函数');
     expect(issue('function f(a) { return a; }\nf(1);\n%OptimizeFunctionOnNextCall(f);\nf(1);')).toContain('至少一个运算');
-    expect(issue(add.replace('a + b', 'a / b'))).toContain('不认识的字符「/」');
+    expect(issue(add.replace('a + b', 'a ? b'))).not.toBe('');
+    expect(issue(add.replace('a + b', 'a == b'))).toBe('== 会先转换类型再比较，这里不支持，请写 ===。');
+    expect(issue(add.replace('a + b', 'a != b'))).toBe('!= 会先转换类型再比较，这里不支持，请写 !==。');
+    expect(issue(add.replace('a + b', 'a + null'))).toContain('只能写在 === 或 !== 的一边');
     expect(issue(add.replace('a + b', 'a + c'))).toContain('没有叫 c 的参数或变量');
     expect(issue(add.replace('a + b', '(a < b) + 1'))).toContain('比较的结果');
     expect(issue(add.replace('a + b', '1 < 2'))).toContain('写死的常数');
@@ -780,7 +867,7 @@ describe('programs that are refused', () => {
     expect(body(many(TF_LIMITS.properties), object)).toContain(`可能超过 ${TF_LIMITS.properties} 个属性`);
     expect(body(many(TF_LIMITS.properties), '{}, 2')).toBe('');
     expect(body('delete a.x; return b;', object)).toContain('实际读到「delete」');
-    expect(body('a.x = a; return a.x + b;', object)).toContain('只能读它的属性，或者改它的属性');
+    expect(body('a.x = a; return a.x + b;', object)).toContain('只能读它的属性、改它的属性，或者拿它和 null、undefined 比较');
     expect(body('a.x = b < 1; return a.x + b;', object)).toBe('');
     expect(body('return (a.x = b);', object)).not.toBe('');
     expect(issue(`const o = 1;\n${add}`)).toContain('只能存一个对象');
@@ -811,7 +898,8 @@ describe('programs that are refused', () => {
     expect(own('if (left) return left; return right;')).toContain('真假');
     expect(own('return SmiFromInt32(1.5);')).toContain('32 位整数');
     expect(own('while (left) { }')).toContain('只能写 const、if 和 return');
-    expect(own('return left;', 'Divide')).toContain('没有这样的内置函数');
+    expect(own('return left;', 'Power')).toContain('没有这样的内置函数');
+    expect(own('return left;', 'Divide')).toContain('没有用到内置函数 Divide');
     // A variable of one way does not exist on the other.
     expect(own('if (TaggedIsSmi(left)) { const x = left; } else { const x = right; } return x;')).toContain('没有叫 x');
   });

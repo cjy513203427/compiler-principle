@@ -1,4 +1,5 @@
-import { tfIsCompare, tfIsUnary, type TfCondition, type TfExpr, type TfFunction, type TfStmt } from './turbolang';
+import { isSmi } from './turbograph';
+import { tfIsCompare, tfIsUnary, tfOddSide, type TfCondition, type TfExpr, type TfFunction, type TfSmi, type TfStmt } from './turbolang';
 
 // How long the bytecode of a function is. V8 decides by this length whether a call is worth replacing by what the
 // function does, so it has to be known exactly: which registers the interpreter uses, and which copies between them it
@@ -10,7 +11,6 @@ const ACC = -1;
 const isParam = (id: number) => id >= 1000;
 /** These only put something into the accumulator; if the next bytecode overwrites that, they are left out. */
 const LOAD = /^(Ldar|Lda(Zero|Smi|Undefined|Null|True|False|Constant))/;
-const isSmall = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && !Object.is(value, -0) && Math.abs(value) <= 2 ** 30 && value !== 2 ** 30;
 const wide = (value: number) => (value >= -128 && value <= 127 ? 0 : value >= -32768 && value <= 32767 ? 1 : 3);
 class Writer {
   code: { name: string; size: number }[] = [];
@@ -86,7 +86,7 @@ class Writer {
 }
 /** A place that jumps lead to. */
 interface Goal { used: boolean }
-export function tfBytecode(fn: TfFunction): { name: string; size: number }[] {
+export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; size: number }[] {
   const names = new Map(fn.params.map((name, index) => [name, 1000 + index]));
   let locals = 0;
   const declare = (list: TfStmt[]) => list.forEach((item) => {
@@ -100,7 +100,7 @@ export function tfBytecode(fn: TfFunction): { name: string; size: number }[] {
   const bind = (goal: Goal) => { if (goal.used) w.land(); };
   const register = (expr: TfExpr) => { value(expr); return hold(); };
   const held = (name: string) => { w.move(names.get(name)!, ACC); return hold(); };
-  const small = (expr: TfExpr): number | undefined => (expr.kind === 'constant' && isSmall(expr.value) ? expr.value : undefined);
+  const small = (expr: TfExpr): number | undefined => (expr.kind === 'constant' && typeof expr.value === 'number' && isSmi(expr.value, smi) ? expr.value : undefined);
   /** `chained`: it is the first operand of the same operator, as in `5 * a * b`. */
   const value = (expr: TfExpr, chained = false): void => {
     const before = w.next;
@@ -135,10 +135,19 @@ export function tfBytecode(fn: TfFunction): { name: string; size: number }[] {
     const number = small(right);
     if (number !== undefined) w.op('Smi', 3 + (wide(number) ? 1 + 2 * wide(number) : 0), { reads: true }); else { const id = left(); value(right); w.op('Binary', 3, { inputs: [id], reads: true }); }
   };
-  const operator = (expr: TfExpr & { kind: 'operator' }, chained: boolean) => {
+  const operator = (expr: TfExpr & { kind: 'operator' }, chained: boolean, jumps = false) => {
     const { operator: op, args } = expr;
     if (tfIsUnary(op)) { value(args[0]); w.op({ neg: 'Negate', not: 'BitwiseNot', inc: 'Inc', dec: 'Dec' }[op as string] ?? op, 2, { reads: true }); return; }
-    if (tfIsCompare(op)) { const left = register(args[0]); value(args[1]); w.op('Test', 3, { inputs: [left], reads: true }); return; }
+    if (tfIsCompare(op)) {
+      const odd = tfOddSide(args);
+      const other = args.find((item) => item !== odd)!;
+      if (odd && odd.value == null) { value(other); w.op('TestNull', 1, { reads: true }); }
+      else if (odd) { const left = register(other); w.op('LdaTrue', 1); w.op('TestReferenceEqual', 2, { inputs: [left], reads: true }); }
+      else { const left = register(args[0]); value(args[1]); w.op('Test', 3, { inputs: [left], reads: true }); }
+      // Where the answer decides on a jump, the jump is turned round instead.
+      if (op === '!==' && !jumps) w.op('LogicalNot', 1, { reads: true });
+      return;
+    }
     // `5 * a` becomes `a * 5`.
     const turn = !chained && /^[*|&^]$/.test(op) && small(args[0]) !== undefined;
     const [first, second] = turn ? [args[1], args[0]] : args;
@@ -148,7 +157,11 @@ export function tfBytecode(fn: TfFunction): { name: string; size: number }[] {
   const test = (item: TfCondition, yes: Goal, no: Goal, next: 'yes' | 'no') => {
     if (item.kind === 'not') { test(item.operand, no, yes, next === 'yes' ? 'no' : 'yes'); return; }
     if (item.kind === 'test') {
-      value(item.value);
+      const { value: asked } = item;
+      const odd = asked.kind === 'operator' && tfOddSide(asked.args);
+      const before = w.next;
+      // There are jumps for null and undefined; they need no comparison in front of them.
+      if (asked.kind !== 'operator') value(asked); else if (odd && odd.value == null) { value(asked.args.find((one) => one !== odd)!); jump(next === 'yes' ? no : yes, 'JumpIfNull'); w.free(before); return; } else { operator(asked, false, true); w.free(before); }
       const name = item.value.kind === 'operator' ? 'JumpIf' : 'JumpIfToBoolean';
       if (next === 'yes') jump(no, `${name}False`); else jump(yes, `${name}True`);
       return;
@@ -195,4 +208,4 @@ export function tfBytecode(fn: TfFunction): { name: string; size: number }[] {
   statements(fn.body);
   return w.code;
 }
-export const tfSize = (fn: TfFunction) => tfBytecode(fn).reduce((sum, { size }) => sum + size, 0);
+export const tfSize = (fn: TfFunction, smi?: TfSmi) => tfBytecode(fn, smi).reduce((sum, { size }) => sum + size, 0);
