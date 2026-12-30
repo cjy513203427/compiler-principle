@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { tfCallText, tfHintName, tfHintText, tfLeftRight, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
 import { TF_BARRIERS, tfLabel, tfLevel, tfOrigin, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
 import { tfText, type TfValue } from '../compiler/turbolang';
-import type { TfFieldRep, TfMap, TfThing } from '../compiler/turboshape';
+import { tfArraySize, tfHasRoom, type TfAccess, type TfFieldRep, type TfMap, type TfThing } from '../compiler/turboshape';
 import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmHeap, type TmNode, type TmRun } from '../compiler/turbomachine';
 import { sentences, T } from '../i18n';
 import '../styles-loopopt.css';
@@ -37,7 +37,7 @@ const isConstant = (node: TfNode) => /Constant$/.test(node.op);
 /** Constants are written out where they are used, and some nodes only check or leave. */
 const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|CheckIf|StoreField|Unreachable|Deoptimize|JSStackCheck)$/.test(node.op);
 /** What stands in a user of the node: constants are written out. */
-const refer = (graph: TfGraph, id: number) => { const node = graph.nodes.get(id)!; return !isConstant(node) ? `#${id}` : typeof node.value === 'number' ? tfText(node.value) : JSON.stringify(node.value); };
+const refer = (graph: TfGraph, id: number) => { const node = graph.nodes.get(id)!; return !isConstant(node) ? `#${id}` : tfText(node.value as TfValue); };
 
 /** Links a box with one further down; an edge over several rows gets a bend in each of them. */
 function linker(rows: Spot[][]) {
@@ -301,36 +301,46 @@ function SeenTable({ analysis, seen, from = 0, feedback, hints }: { analysis: Tf
 function MapTable({ analysis, maps, made }: { analysis: TfAnalysis; maps: TfMap[]; made: TfMade[] }) {
   if (!maps.length) return null;
   const writes = writesOf(analysis);
+  const grown = maps.some((map) => map.from);
+  const places = (map: TfMap) => { const free = map.room + tfArraySize(map) - map.names.length; return free ? T('空着 {#0} 个位置', free) : T('没有空着的位置'); };
   return (
     <Table title={T('隐藏类')} heads={[T('隐藏类'), T('属性和存法'), T('这次谁用它'), T('状态')]}
       rows={maps.map((map) => {
         const users = made.filter((item) => item.map === map.id).map((item) => analysis.fn.params[item.param]);
-        return { key: map.id, current: users.length > 0, cells: [<code key="m">{map.id}</code>, <ol key="p" className="tf-fields">{map.names.map((name, index) => <li key={name}><code>{name}</code> <small>{map.reps[index]}{writes && ` · ${map.written[index] ? T('改过') : T('没改过')}`}</small></li>)}</ol>, users.length ? <code key="u">{users.join(', ')}</code> : '—', map.dead ? <span className="tf-dead">{T('已停用')}</span> : T('在用')] };
+        return { key: map.id, current: users.length > 0, cells: [<code key="m">{map.id}</code>, <div key="p">{map.names.length ? <ol className="tf-fields">{map.names.map((name, index) => <li key={name}><code>{name}</code> <small>{map.reps[index]}{writes && ` · ${map.written[index] ? T('改过') : T('没改过')}`}{index >= map.room && ` · ${T('在属性数组里')}`}</small></li>)}</ol> : T('还没有属性')}{grown && <small>{places(map)}</small>}</div>, users.length ? <code key="u">{users.join(', ')}</code> : '—', <div key="s">{map.dead ? <span className="tf-dead">{T('已停用')}</span> : T('在用')}{map.from && <small>{T('{#0} 添加 {#1}', map.from, map.names.at(-1)!)}</small>}</div>] };
       })}
       note={sentences([
         T('Smi 只放小整数，读出来不用检查；Double 放任何数字，数字另占一个对象；HeapObject 放字符串、true 这样的对象；Tagged 什么都放。'),
         writes && T('没改过的属性，编译器当它是常量。'),
+        grown && T('对象里的位置是做对象时定下的；{} 留 4 个，写出来几个属性就留几个。用完以后，新的属性放进属性数组，它一次多 3 个位置。'),
       ])} />
   );
 }
-function ReadTable({ analysis, reads }: { analysis: TfAnalysis; reads: TfRead[] }) {
+/** Which property it is, counted from one, and where it is kept if not inside the object. */
+const nthOf = (maps: TfMap[], way: TfAccess, field: string) => { const { names } = maps.find((map) => map.id === way.maps[0])!; return (names.includes(field) ? names.indexOf(field) : names.length) + 1; };
+const outside = (way: TfAccess) => way.apart && <small>{T('在属性数组里')}</small>;
+function ReadTable({ analysis, reads, maps }: { analysis: TfAnalysis; reads: TfRead[]; maps: TfMap[] }) {
   if (!reads.length) return null;
   const rows = reads.flatMap((read) => {
     const name = <code key="t">{tfSiteText(analysis.source, analysis.sites[read.site])}</code>;
     if (!read.ways.length) return [{ key: `${read.site}`, cells: [name, '—', read.lost ? T('见过的都停用了，等于没有反馈') : T('调用内置函数，每次都现查')] }];
-    return read.ways.map((way, index) => ({ key: `${read.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.index === undefined ? T('没有这个属性，结果是 undefined') : T('第 {#0} 个属性，存法是 {#1}', way.index + 1, way.rep!)] }));
+    return read.ways.map((way, index) => ({ key: `${read.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.index === undefined ? T('没有这个属性，结果是 undefined') : <div key="h">{T('第 {#0} 个属性，存法是 {#1}', nthOf(maps, way, read.field), way.rep!)}{outside(way)}</div>] }));
   });
   return <Table title={T('每次读属性怎样读')} heads={[T('读什么'), T('隐藏类是'), T('怎样读')]} rows={rows} />;
 }
 /** What is asked about a value before it is written. */
 const ASKED: Record<TfFieldRep, string> = { Smi: T('是不是 Smi'), Double: T('是不是数字'), HeapObject: T('是不是对象，也就是不是 Smi'), Tagged: T('不用检查') };
-function WriteTable({ analysis, writes }: { analysis: TfAnalysis; writes: TfRead[] }) {
+function WriteTable({ analysis, writes, maps }: { analysis: TfAnalysis; writes: TfRead[]; maps: TfMap[] }) {
   if (!writes.length) return null;
+  const how = (way: TfAccess, field: string) => {
+    const nth = nthOf(maps, way, field);
+    if (way.next) return <div key="h">{T('添加第 {#0} 个属性，换成 {#1}', nth, way.next)}<small>{sentences([way.apart && (tfHasRoom(maps.find((map) => map.id === way.maps[0])!) ? T('放在属性数组里。') : T('先新建属性数组，放在里面。')), way.rep === 'Double' && T('数字放进新的 HeapNumber。')])}</small></div>;
+    return <div key="h">{way.owner ? T('第 {#0} 个属性从来没改过：不写，逆优化', nth) : way.rep === 'Double' ? T('写进第 {#0} 个属性的 HeapNumber 里', nth) : T('写进第 {#0} 个属性', nth)}{outside(way)}</div>;
+  };
   const rows = writes.flatMap((write) => {
     const name = <code key="t">{tfSiteText(analysis.source, analysis.sites[write.site])}</code>;
-    if (!write.ways.length) return [{ key: `${write.site}`, cells: [name, '—', '—', write.lost ? T('见过的都停用了，等于没有反馈') : T('调用内置函数，每次都现查')] }];
-    return write.ways.map((way, index) => ({ key: `${write.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.owner ? '—' : ASKED[way.rep!],
-      way.owner ? T('第 {#0} 个属性从来没改过：不写，逆优化', way.index! + 1) : way.rep === 'Double' ? T('写进第 {#0} 个属性的 HeapNumber 里', way.index! + 1) : T('写进第 {#0} 个属性', way.index! + 1)] }));
+    if (!write.ways.length) return [{ key: `${write.site}`, cells: [name, write.blind ? <code key="m">{write.blind}</code> : '—', '—', write.lost ? T('见过的都停用了，等于没有反馈') : write.blind ? T('不知道下一个隐藏类：调用内置函数') : T('调用内置函数，每次都现查')] }];
+    return write.ways.map((way, index) => ({ key: `${write.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.owner && !way.next ? '—' : ASKED[way.rep!], how(way, write.field)] }));
   });
   return <Table title={T('每次写属性怎样写')} heads={[T('写什么'), T('隐藏类是'), T('先检查写的值'), T('怎样写')]} rows={rows} />;
 }
@@ -339,6 +349,7 @@ function BarrierTable({ graph }: { graph: TfGraph }) {
   const stores = tfSequence(graph).filter((node) => node.op === 'StoreField');
   if (!stores.length) return null;
   const why = (node: TfNode) => {
+    if (node.next) return T('隐藏类也是一个会被回收的对象');
     if (node.barrier === 'pointer') return T('一定是指针：写完直接告诉垃圾回收器');
     if (node.barrier === 'full') return T('可能是指针，也可能是 Smi：先看是哪一种');
     if (node.field === 'Double') return T('改的是 HeapNumber 里的数字，不是指针');
@@ -346,7 +357,7 @@ function BarrierTable({ graph }: { graph: TfGraph }) {
   };
   return (
     <Table title={T('写屏障')} heads={[T('节点'), T('写进去的值'), T('用哪一种'), T('为什么')]}
-      rows={stores.map((node) => ({ key: node.id, current: node.barrier !== 'none', cells: [<code key="n">#{node.id} {tfLabel(node)}</code>, <code key="v">{nodeText(graph, node.inputs[1])}</code>, <code key="b">{TF_BARRIERS[node.barrier!]}</code>, why(node)] }))}
+      rows={stores.map((node) => ({ key: node.id, current: node.barrier !== 'none', cells: [<code key="n">#{node.id} {tfLabel(node)}</code>, <code key="v">{node.next ?? nodeText(graph, node.inputs[1])}</code>, <code key="b">{TF_BARRIERS[node.barrier!]}</code>, why(node)] }))}
       note={T('写屏障是写指针以后多做的几步：老对象开始指向新对象，或者回收器正在标记，都要记下来。实验 49 专门讲它。')} />
   );
 }
@@ -354,9 +365,10 @@ const writesOf = (analysis: TfAnalysis) => analysis.sites.some((site) => site.ki
 /** The objects a call was given, before and after it. */
 function ObjectTable({ analysis, made }: { analysis: TfAnalysis; made: TfMade[] }) {
   if (!made.length || !writesOf(analysis)) return null;
-  const fields = ({ fields: list }: TfThing, before?: TfThing) => (
-    <ol className="tf-fields">{list.map(([name, item], index) => <li key={name} className={before && (!tfSame(item.value, before.fields[index][1].value) || !!item.heap !== !!before.fields[index][1].heap) ? 'tf-changed' : undefined}><code>{name}:</code> {held({ value: item.value, heap: !!item.heap })}</li>)}</ol>
-  );
+  const changed = (item: TfThing['fields'][number][1], old?: TfThing['fields'][number]) => !old || !tfSame(item.value, old[1].value) || !!item.heap !== !!old[1].heap;
+  const fields = ({ fields: list }: TfThing, before?: TfThing) => (!list.length ? T('还没有属性') : (
+    <ol className="tf-fields">{list.map(([name, item], index) => <li key={name} className={before && changed(item, before.fields[index]) ? 'tf-changed' : undefined}><code>{name}:</code> {held({ value: item.value, heap: !!item.heap })}</li>)}</ol>
+  ));
   return (
     <Table title={T('对象里放着什么')} heads={[T('参数'), T('隐藏类'), T('调用以前'), T('调用以后'), T('和 JavaScript')]}
       rows={made.map((item) => ({ key: item.param, cells: [
@@ -587,8 +599,8 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
       {(frame.kind === 'build' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
         <Picture graph={frame.graph} peeled={frame.kind === 'peeled'} marked={frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
       )}
-      {frame.kind === 'access' && <ReadTable analysis={analysis} reads={frame.reads.filter((read) => !read.writes)} />}
-      {frame.kind === 'access' && <WriteTable analysis={analysis} writes={frame.reads.filter((read) => read.writes)} />}
+      {frame.kind === 'access' && <ReadTable analysis={analysis} reads={frame.reads.filter((read) => !read.writes)} maps={frame.maps} />}
+      {frame.kind === 'access' && <WriteTable analysis={analysis} writes={frame.reads.filter((read) => read.writes)} maps={frame.maps} />}
       {frame.kind === 'lowered' && <BarrierTable graph={frame.graph} />}
       {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <MapTable analysis={analysis} maps={frame.maps} made={made} />}
       {(frame.kind === 'typed' || frame.kind === 'peeled') && frame.rewrites.length > 0 && (

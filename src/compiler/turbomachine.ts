@@ -1,7 +1,7 @@
 import { T } from '../i18n';
 import { CompileError } from './model';
 import { isSmi, tfHold, tfObserve, tfSchedule, type TfGraph, type TfNode, type TfRep } from './turbograph';
-import type { TfCache, TfFieldRep, TfMap, TfMaps, TfThing, TfWiden } from './turboshape';
+import { tfArraySize, tfHasRoom, type TfCache, type TfFieldRep, type TfMap, type TfMaps, type TfThing, type TfWiden } from './turboshape';
 import { parseBuiltin, TF_BUILTIN, tfIsUnary, tfText, type TfOperator, type TfSmi, type TfSpan, type TfValue, type TmBuiltinSource, type TmExpr, type TmStmt } from './turbolang';
 
 // Lab 94, the last level: every node becomes the few operators a processor has. The optimizing compiler and the macros in
@@ -19,6 +19,8 @@ export interface TmNode {
   /** The node of the graph, or the place in the macros, it was made for. */
   from?: number;
   at?: TfSpan;
+  /** For a load or a store: the field is a property of the program, whatever its name is. */
+  own?: boolean;
   /** For a store: what the garbage collector has to be told. */
   barrier?: TfNode['barrier'];
 }
@@ -233,10 +235,29 @@ class Assembler {
     this.goto(done);
     this.bind(done);
   }
-  store(x: number, value: number, field: string, barrier: TfNode['barrier']) { this.nodes.get(this.op('Store', [x, value], 'none', field))!.barrier = barrier; }
+  store(x: number, value: number, field: string, barrier: TfNode['barrier']) { const id = this.op('Store', [x, value], 'none', field); this.nodes.get(id)!.barrier = barrier; return id; }
+  /** Reads a property from an object or from a property array; its name may be that of a field every object has. */
+  property(x: number, name: string) { const id = this.op('Load', [x], 'tagged', name); this.nodes.get(id)!.own = true; return id; }
+  setProperty(x: number, name: string, value: number, barrier: TfNode['barrier']) { this.nodes.get(this.store(x, value, name, barrier))!.own = true; }
+  setMap(x: number, id: string) { this.store(x, this.mapConstant(id), 'map', 'map'); }
+  /** A property array with more places than the old one, which held these properties. One word holds its length and the hash of the object; without an array the object keeps the hash in its place. */
+  longer(old: number, size: number, held: string[]) {
+    const hash = held.length
+      ? this.op('Word32And', [this.op('Load', [old], 'word32', 'length and hash'), this.word(-1 << HASH)], 'word32')
+      : this.op('Word32Shl', [this.choose(this.isSmi(old), 'word32', () => this.smiToInt32(old), () => this.word(0)), this.word(HASH)], 'word32');
+    const values = held.map((name) => this.property(old, name));
+    const array = this.op('Allocate', [], 'tagged', `PropertyArray ${size}`);
+    this.op('Store', [array, this.mapConstant('PropertyArray')], 'none', 'map');
+    this.op('Store', [array, this.op('Word32Or', [hash, this.word(size)], 'word32')], 'none', 'length and hash');
+    held.forEach((name, index) => this.setProperty(array, name, values[index], 'none'));
+    for (let place = held.length; place < size; place++) this.op('Store', [array, this.constant(undefined, 'tagged')], 'none', `slot ${place}`);
+    return array;
+  }
   truth(x: number) { return this.choose(x, 'tagged', () => this.constant(true, 'tagged'), () => this.constant(false, 'tagged')); }
 }
 
+/** From this bit on the first word of a property array holds the hash of the object, below it the length. */
+const HASH = 10;
 const PHIS: Record<TfRep, TmRep> = { tagged: 'tagged', smi: 'tagged', pointer: 'tagged', word32: 'word32', float64: 'float64', bit: 'bit', none: 'word32' };
 const RESULT: Record<string, TmRep> = { Int32: 'word32', Word32: 'word32', Float64: 'float64' };
 const COMPARES = /(LessThan|LessThanOrEqual|Equal)$/;
@@ -275,8 +296,14 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'CheckIf': a.deopt('Unless', x, 'Storing to a constant field'); return x;
       case 'CheckMaps': a.checkMap(x, node.maps!, node.migrates); return x;
       case 'CompareMaps': return a.hasMap(a.map(x), node.maps!);
-      case 'LoadField': return node.value === 'HeapNumber.value' ? a.heapValue(x) : a.op('Load', [x], 'tagged', node.value);
-      case 'StoreField': a.store(x, y, node.value === 'HeapNumber.value' ? 'value' : node.value as string, node.barrier); return x;
+      case 'LoadField': return node.value === 'HeapNumber.value' ? a.heapValue(x) : node.value === 'JSObject.properties' ? a.op('Load', [x], 'tagged', 'properties') : a.property(x, node.value as string);
+      case 'StoreField':
+        if (node.next) a.setMap(x, node.next);
+        else if (node.value === 'HeapNumber.value') a.store(x, y, 'value', node.barrier);
+        else if (node.value === 'JSObject.properties') a.store(x, y, 'properties', node.barrier);
+        else a.setProperty(x, node.value as string, y, node.barrier);
+        return x;
+      case 'Allocate': return node.value === 'HeapNumber' ? a.newNumber(x) : a.longer(x, Number(/\d+/.exec(node.value as string)![0]), node.held!);
       case 'CheckNumber': a.when(a.op('Word32Equal', [a.isSmi(x), a.word(0)], 'bit'), () => a.deopt('Unless', a.isKind(x, 'HeapNumber'), 'not a Number')); return x;
       case 'ChangeTaggedToTaggedSigned': return a.choose(a.isSmi(x), 'tagged', () => x, () => a.int32ToTagged(a.op('ChangeFloat64ToInt32', [a.heapValue(x)], 'word32')));
       case 'ChangeFloat64ToTaggedPointer': return a.newNumber(x);
@@ -362,7 +389,7 @@ export function tmLoadCache(field: string, cache: TfCache | undefined, maps: TfM
     a.branch(a.hasMap(map, [id]), hit, next);
     a.bind(hit);
     const index = maps.get(id).names.indexOf(field);
-    const value = index < 0 ? a.constant(undefined, 'tagged') : a.op('Load', [x], 'tagged', field);
+    const value = index < 0 ? a.constant(undefined, 'tagged') : a.property(index < maps.get(id).room ? x : a.op('Load', [x], 'tagged', 'properties'), field);
     // The number in the box may change with the object, so a copy is handed out.
     const boxed = index >= 0 && maps.get(id).reps[index] === 'Double';
     // Noted when the property had a box of its own: by now there may be anything in it.
@@ -396,15 +423,31 @@ export function tmStoreCache(field: string, cache: TfCache | undefined, maps: Tf
     const [hit, next] = [a.block(), a.block()];
     a.branch(a.hasMap(map, [id]), hit, next);
     a.bind(hit);
-    const rep = cache.reps![index];
-    const { names, reps } = maps.get(id);
-    // The box the code would write into is gone when the property can hold anything by now.
-    if (rep === 'Double' && reps[names.indexOf(field)] !== rep) a.goto(miss);
+    const from = maps.get(id);
+    const { names, reps, room } = from;
+    const grown = cache.next?.[id] === undefined ? undefined : maps.get(cache.next[id]);
+    const rep = grown ? grown.reps.at(-1)! : cache.reps![index];
+    const apart = (grown ?? from).names.indexOf(field) >= room;
+    const array = () => a.op('Load', [x], 'tagged', 'properties');
+    /** Stores a value that has passed the checks. */
+    const put = (value: number, barrier: TfNode['barrier']) => {
+      if (!grown) a.setProperty(apart ? array() : x, field, value, barrier);
+      else if (tfHasRoom(from)) { const place = apart ? array() : x; a.setMap(x, grown.id); a.setProperty(place, field, value, barrier); }
+      else {
+        const longer = a.longer(array(), tfArraySize(grown), names.slice(room));
+        a.setProperty(longer, field, value, 'none');
+        a.setMap(x, grown.id);
+        a.store(x, longer, 'properties', 'pointer');
+      }
+      a.return(y);
+    };
+    // The box the code would write into is gone when the property can hold anything by now; and the next map may be out of use.
+    if (grown?.dead || (!grown && rep === 'Double' && reps[names.indexOf(field)] !== rep)) a.goto(miss);
     else if (rep === 'Double') {
       const number = a.block();
       const other = a.block();
       const small = a.isSmi(y);
-      const done = (value: number) => { a.store(a.op('Load', [x], 'tagged', field), value, 'value', 'none'); a.return(y); };
+      const done = (value: number) => { if (grown) put(a.newNumber(value), 'pointer'); else { a.store(a.property(apart ? array() : x, field), value, 'value', 'none'); a.return(y); } };
       a.branch(small, number, other);
       a.bind(number);
       done(a.op('ChangeInt32ToFloat64', [a.smiToInt32(y)], 'float64'));
@@ -415,8 +458,7 @@ export function tmStoreCache(field: string, cache: TfCache | undefined, maps: Tf
       done(a.heapValue(y));
     } else {
       if (rep !== 'Tagged') { const fits = a.block(); a.branch(a.isSmi(y), rep === 'Smi' ? fits : miss, rep === 'Smi' ? miss : fits); a.bind(fits); }
-      a.store(x, y, field, rep === 'Smi' ? 'none' : rep === 'Tagged' ? 'full' : 'pointer');
-      a.return(y);
+      put(y, rep === 'Smi' ? 'none' : rep === 'Tagged' ? 'full' : 'pointer');
     }
     a.bind(next);
   });
@@ -643,7 +685,7 @@ export function tmLibrary(names: string[], own: TmBuiltinSource[], smi: TfSmi): 
 
 /* ------------------------------------------------------------------- run */
 
-interface HeapObject { kind: TmKind | 'Object'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint> }
+interface HeapObject { kind: TmKind | 'Object' | 'PropertyArray'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
 class Crash extends Error {}
 /** The words a program computes with, and the objects some of them point to. */
 export class TmHeap {
@@ -651,6 +693,8 @@ export class TmHeap {
   private maps = new Map<string, bigint>();
   private odd = new Map<string, bigint>();
   private free = 0x1000n;
+  /** Stands in objects that have no property array. */
+  private none?: bigint;
   /** What writes have done to maps. */
   readonly changes: TfWiden[] = [];
   readonly smi: TfSmi;
@@ -670,27 +714,49 @@ export class TmHeap {
   /** An object of the program, laid out as its map says. */
   object({ map: id, fields }: TfThing, shapes = this.shapes): bigint {
     const map = shapes.get(id);
-    return this.place({ kind: 'Object', value: undefined, map, fields: new Map(fields.map(([name, { value, heap }], index) => [name, this.word(value, heap || map.reps[index] === 'Double')])) });
+    const words = fields.map(([name, { value, heap }], index): [string, bigint] => [name, this.word(value, heap || map.reps[index] === 'Double')]);
+    return this.place({ kind: 'Object', value: undefined, map, fields: new Map(words.slice(0, map.room)), ...(words.length > map.room && { array: this.array(words.slice(map.room)) }) });
   }
+  private array(held: [string, bigint][] = []) { return this.place({ kind: 'PropertyArray', value: undefined, fields: new Map(held) }); }
+  /** The properties that stand in the same place as this one: inside the object, or in its array. */
+  private home(word: bigint, name: string): Map<string, bigint> {
+    const { map, fields, array } = this.objects.get(word)!;
+    return map!.names.indexOf(name) < map!.room ? fields! : this.objects.get(array!)!.fields!;
+  }
+  /** What stands in the place of a property. The empty places of an array hold undefined. */
+  private held(word: bigint, name: string) { return this.home(word, name).get(name) ?? this.word(undefined); }
   /** What an object looks like now. */
   thing(word: bigint): TfThing {
-    const { map, fields } = this.objects.get(word)!;
-    return { map: map!.id, fields: [...fields!].map(([name, held]) => [name, { value: this.read(held), ...(this.isHeapNumber(held) && { heap: true }) }]) };
+    const { map } = this.objects.get(word)!;
+    return { map: map!.id, fields: map!.names.map((name) => { const held = this.held(word, name); return [name, { value: this.read(held), ...(this.isHeapNumber(held) && { heap: true }) }]; }) };
   }
   /** Gives an object the map that has taken the place of its own. */
   migrate(word: bigint, map: TfMap) {
     const object = this.objects.get(word)!;
     if (object.map === map) return;
-    map.names.forEach((name) => { const held = object.fields!.get(name)!; if (map.reps[map.names.indexOf(name)] === 'Double' && !this.isHeapNumber(held)) object.fields!.set(name, this.word(this.read(held), true)); });
+    map.names.forEach((name, index) => { const held = this.held(word, name); if (map.reps[index] === 'Double' && !this.isHeapNumber(held)) this.home(word, name).set(name, this.word(this.read(held), true)); });
     object.map = map;
   }
-  /** What the engine itself does to write a property: the map is changed first, if the value does not fit or the property has not been written before. */
+  /** Gives an object one more property and the map that goes with it. */
+  extend(word: bigint, map: TfMap, name: string, value: bigint) {
+    const object = this.objects.get(word)!;
+    if (map.names.length > map.room && !tfHasRoom(object.map!)) object.array = this.array(object.array === undefined ? [] : [...this.objects.get(object.array)!.fields!]);
+    object.map = map;
+    this.put(word, name, value);
+  }
+  /** What the engine itself does to write a property: the map is changed first, if the property is new, if the value does not fit or if the property has not been written before. */
   assign(word: bigint, name: string, value: bigint, shapes = this.shapes): void {
     const object = this.objects.get(word)!;
     this.migrate(word, shapes.update(object.map!.id));
     const place = object.map!.names.indexOf(name);
     const rep = object.map!.reps[place];
     const own: TfFieldRep = !(value & 1n) ? 'Smi' : this.isHeapNumber(value) ? 'Double' : 'HeapObject';
+    if (place < 0) {
+      const { map, changes } = shapes.add(object.map!.id, name, own, (there) => this.holds(there, value));
+      if (shapes === this.shapes) this.changes.push(...changes);
+      this.extend(word, map, name, value);
+      return;
+    }
     const { map, changes } = shapes.write(object.map!.id, name, own, this.holds(rep, value));
     // What is written once more to find out where the interpreter goes on is no news.
     if (shapes === this.shapes) this.changes.push(...changes);
@@ -701,8 +767,10 @@ export class TmHeap {
   private holds(rep: TfFieldRep, value: bigint) { return rep === 'Tagged' || (rep === 'Smi' ? !(value & 1n) : rep === 'Double' ? !(value & 1n) || this.isHeapNumber(value) : !!(value & 1n)); }
   /** Whether code that was made for `rep` can still store the value in this object. */
   fits(rep: TfFieldRep | undefined, word: bigint, name: string, value: bigint) { return !!rep && this.holds(rep, value) && (rep !== 'Double' || this.boxed(word, name)); }
+  /** The map an object gets with a new property, if the code that adds it can take this value. */
+  grows(next: string | undefined, value: bigint): TfMap | undefined { const map = next === undefined ? undefined : this.shapes.get(next); return map && !map.dead && this.holds(map.reps.at(-1)!, value) ? map : undefined; }
   /** Stores a value that fits, and leaves the map as it is. */
-  put(word: bigint, name: string, value: bigint) { this.objects.get(word)!.fields!.set(name, this.boxed(word, name) ? this.word(this.read(value), true) : value); }
+  put(word: bigint, name: string, value: bigint) { this.home(word, name).set(name, this.boxed(word, name) ? this.word(this.read(value), true) : value); }
   mapOf(name: string) {
     if (!this.maps.has(name)) { this.maps.set(name, this.free | 1n); this.free += 0x20n; }
     return this.maps.get(name)!;
@@ -711,8 +779,8 @@ export class TmHeap {
   boxed(word: bigint, name: string) { const { map } = this.objects.get(word)!; return map!.reps[map!.names.indexOf(name)] === 'Double'; }
   /** What the engine itself does to read a property. */
   property(word: bigint, name: string): bigint {
-    const value = this.objects.get(word)!.fields!.get(name);
-    if (value === undefined) return this.word(undefined);
+    if (!this.has(word, name)) return this.word(undefined);
+    const value = this.held(word, name);
     return this.boxed(word, name) ? this.word(this.read(value), true) : value;
   }
   read(word: bigint): TfValue {
@@ -720,18 +788,21 @@ export class TmHeap {
     if (!(word & 1n)) return Number(this.smi === 32 ? word >> 32n : BigInt.asIntN(32, word) >> 1n);
     return this.objects.get(word)!.value;
   }
+  has(word: bigint, name: string) { return this.objects.get(word)!.map!.names.includes(name); }
   /** The map of an object written out in a call. */
   mapId(word: bigint) { return this.objects.get(word)!.map!.id; }
   isObject(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind !== 'Oddball'; }
   isHeapNumber(word: bigint) { return !!(word & 1n) && this.objects.get(word)?.kind === 'HeapNumber'; }
-  load(word: bigint, field: string): bigint | number {
+  load(word: bigint, field: string, own = false): bigint | number {
+    if (own) return this.objects.get(word)!.fields!.get(field) ?? this.word(undefined);
     if (field === 'deprecated') { const id = [...this.maps].find(([, map]) => map === word)?.[0]; if (!id) throw new Crash(); return this.shapes.get(id)?.dead ? 1 : 0; }
     if (field === 'instance type') { const kind = [...this.maps].find(([, map]) => map === word)?.[0]; if (!kind) throw new Crash(); return TM_KINDS[kind as TmKind]; }
     if (!(word & 1n)) throw new Crash(T('把 Smi {#0} 当成地址去读', String(this.read(word))));
     const object = this.objects.get(word);
     if (!object) throw new Crash(T('读了一个没有对象的地址'));
     if (field === 'map') return this.mapOf(object.map?.id ?? object.kind);
-    if (object.fields) return object.fields.get(field)!;
+    if (field === 'properties') return object.array ?? (this.none ??= this.array());
+    if (field === 'length and hash') return Math.ceil(object.fields!.size / 3) * 3;
     if (field === 'length') return (object.value as string).length;
     if (object.kind === 'String') throw new Crash(T('把字符串 {#0} 的内容当成浮点数来读', tfText(object.value)));
     return Number(object.value);
@@ -742,10 +813,18 @@ export class TmHeap {
     if (!(word & 1n)) return `Smi ${this.read(word)}`;
     const object = this.objects.get(word);
     if (object?.map) return `${T('对象')} ${object.map.id}`;
+    if (object?.kind === 'PropertyArray') return T('属性数组');
     return object ? `${object.kind === 'Oddball' ? '' : `${object.kind} `}${tfText(object.value)}` : T('不是对象');
   }
-  allocate(): bigint { return this.place({ kind: 'HeapNumber', value: NaN }); }
-  store(word: bigint, value: number | bigint, field: string) { const object = this.objects.get(word)!; if (object.fields) object.fields.set(field, value as bigint); else object.value = value as number; }
+  allocate(what: string): bigint { return what === 'HeapNumber' ? this.place({ kind: 'HeapNumber', value: NaN }) : this.array(); }
+  store(word: bigint, value: number | bigint, field: string, own = false) {
+    const object = this.objects.get(word)!;
+    if (own) object.fields!.set(field, value as bigint);
+    else if (field === 'properties') object.array = value as bigint;
+    else if (field === 'map') { if (object.map) object.map = this.shapes.get([...this.maps].find(([, map]) => map === value)![0]); }
+    // What stands in the empty places of an array, and how long it is, follows from the map of its object.
+    else if (object.kind !== 'PropertyArray') object.value = value as number;
+  }
 }
 /** Costs, counted the way a processor would see them: names for the same register and the two halves of a result are free. */
 export interface TmCount { nodes: number; loads: number; allocations: number; calls: number }
@@ -772,9 +851,12 @@ function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
     const field = heap.read(words[1]) as string;
     const { dead } = heap.shapes.get(heap.mapId(words[0]));
     const many = name === 'StoreIC_Megamorphic';
+    const next = heap.grows(heap.shapes.stubs.add.get(`${heap.mapId(words[0])}.${field}`), words[2]);
+    if (many && next && !heap.has(words[0], field)) { heap.extend(words[0], next, field, words[2]); return words[2]; }
     if (many && heap.fits(heap.shapes.stubs.store.get(`${heap.mapId(words[0])}.${field}`), words[0], field, words[2])) { heap.put(words[0], field, words[2]); return words[2]; }
+    const [before, added] = [heap.mapId(words[0]), !heap.has(words[0], field)];
     heap.assign(words[0], field, words[2]);
-    if (many && !dead) heap.shapes.stub('store', heap.mapId(words[0]), field);
+    if (many && !dead) heap.shapes.stub('store', added ? before : heap.mapId(words[0]), field, undefined, added ? heap.mapId(words[0]) : undefined);
     return words[2];
   }
   if (name === 'TryMigrateInstance') { const map = heap.shapes.current(heap.mapId(words[0])); if (!map) return heap.word(0); heap.migrate(words[0], map); return words[0]; }
@@ -792,7 +874,7 @@ const ROUTE = 5000;
 const FREE = /^(Bitcast|TruncateInt64ToInt32|Projection|Phi)/;
 export const tmIsFree = (op: string) => FREE.test(op);
 /** Runs machine code on tagged words. */
-export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<string, TmBuiltin>, /** Whether the code is wrong after this change. */ relies?: (change: TfWiden) => boolean): TmRun {
+export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<string, TmBuiltin>, /** Whether the code is wrong after this change. */ relies?: (change: TfWiden) => boolean, /** Writes by way of the inline cache that belongs to a call. */ cached?: (node: number, object: bigint, value: bigint) => TmCount): TmRun {
   const values = new Map<number, unknown>();
   const count = tmZero();
   let own = 0;
@@ -835,16 +917,18 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
           if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values, rounds, turns };
           continue;
         }
-        if (node.op === 'Load') { count.loads++; values.set(id, heap.load(inputs[0] as bigint, node.value as string)); continue; }
-        if (node.op === 'Allocate') { count.allocations++; values.set(id, heap.allocate()); continue; }
-        if (node.op === 'Store') { if (node.value !== 'map') heap.store(inputs[0] as bigint, inputs[1] as number | bigint, node.value as string); continue; }
+        if (node.op === 'Load') { count.loads++; values.set(id, heap.load(inputs[0] as bigint, node.value as string, node.own)); continue; }
+        if (node.op === 'Allocate') { count.allocations++; values.set(id, heap.allocate(node.value as string)); continue; }
+        if (node.op === 'Store') { heap.store(inputs[0] as bigint, inputs[1] as number | bigint, node.value as string, node.own); continue; }
         if (node.op === 'Call') {
           count.calls++;
           const name = node.value as string;
           const target = library.get(name);
           if (!target) {
             const before = heap.changes.length;
-            const made = runtime(name.replace('Runtime::', ''), heap, inputs as bigint[]);
+            let made = inputs[2] as bigint;
+            if (name === 'StoreIC' && cached) Object.assign(count, tmAdd(count, cached(id, inputs[0] as bigint, made)));
+            else made = runtime(name.replace('Runtime::', ''), heap, inputs as bigint[]);
             if (!/^Runtime::TryMigrate|StoreIC/.test(name) && heap.isObject(made)) count.allocations++;
             values.set(id, made);
             // The builtin has changed something this very code relies on: it is left as soon as the call returns.

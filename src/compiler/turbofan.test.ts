@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { turbofanPresets } from '../content/turbofan';
 import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan';
+import { addCases } from './turboadd.cases';
 import { flowCases } from './turboflow.cases';
 import { loopCases } from './turboloop.cases';
 import { storeCases } from './turbostore.cases';
@@ -143,6 +144,11 @@ describe('conditions, properties, loops and compiling again', () => {
     expect(run('tf-const')).toEqual(['22 | opt', '9 | int | Insufficient type feedback for generic named access @1', '12 | opt']);
     expect(run('tf-barrier')).toEqual(['4 | opt', '5 | opt']);
     expect(run('tf-lazy')).toEqual(['4 | opt', '"lab 1" | int | lazy @0']);
+    expect(run('tf-grow')).toEqual(['5 | opt', '0 | int | wrong map @0']);
+    expect([run('tf-room'), run('tf-again')]).toEqual([['41 | opt', '7 | opt'], ['41 | opt', '7 | opt']]);
+    expect(run('tf-optional')).toEqual(['7 | opt', '30 | opt']);
+    expect(run('tf-memo')).toEqual(['24 | opt', '21 | opt']);
+    expect(run('tf-box')).toEqual(['10 | opt', '5 | int | not a Smi @0', '10 | opt', '3 | opt']);
   });
   it('draws a condition as blocks, and a value from two ways as a Phi', () => {
     const [built] = graphsOf(read(preset('tf-branch')), 'build');
@@ -233,7 +239,7 @@ describe('writing properties', () => {
   const runs = (analysis: TfAnalysis) => outcomes(analysis).map((text, index) => text + (analysis.calls[index].deopt?.change ? ' | broken' : ''));
   const stored = (node: TfNode) => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
   it('agrees with Node 22 on values, objects, deoptimizations and every lowered graph', () => {
-    for (const [setup, params, body, warm, rounds, first, node, , objects, nodes] of storeCases) {
+    for (const [setup, params, body, warm, rounds, first, node, , objects, nodes] of [...storeCases, ...addCases]) {
       const analysis = read(several3(setup, params, body, warm, rounds));
       expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
       expect(runs(analysis), body).toEqual(node);
@@ -242,7 +248,7 @@ describe('writing properties', () => {
     }
   });
   it('agrees with Chromium on 31-bit Smis', () => {
-    for (const [setup, params, body, warm, rounds, first, , chrome, objects] of storeCases) {
+    for (const [setup, params, body, warm, rounds, first, , chrome, objects] of [...storeCases, ...addCases]) {
       const analysis = read(`// smi 31\n${several3(setup, params, body, warm, rounds)}`);
       expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
       expect(outcome(analysis, false), body).toEqual(chrome);
@@ -307,6 +313,43 @@ describe('writing properties', () => {
     const { deopt, made } = calls[1];
     expect([deopt!.reason, deopt!.site, deopt!.change]).toEqual(['lazy', 0, expect.objectContaining({ map: 'M1', field: 'v', from: 'Smi', to: 'Tagged' })]);
     expect(made.map((item) => shown(item.left!))).toEqual(['{ v: "lab " }', '{ v: "lab " }']);
+  });
+  it('gives an object the next map with every new property, and knows it from then on', () => {
+    const analysis = read(preset('tf-grow'));
+    expect(labels(graphOf(analysis, 'typed'))).toEqual(['CheckMaps[M1]', 'CheckSmi', 'StoreField[JSObject.map → M2]', 'StoreField[x]', 'CheckSmi', 'StoreField[JSObject.map → M3]', 'StoreField[y]', 'SpeculativeSafeIntegerSubtract[SignedSmall]']);
+    expect(tfSequence(graphOf(analysis, 'lowered')).filter(({ op }) => op === 'StoreField').map(({ barrier }) => barrier)).toEqual(['map', 'none', 'map', 'none']);
+    // The same names in the same order, but made with fewer places: another map.
+    expect(analysis.calls.map((run) => [run.made[0].before.map, run.made[0].left!.map])).toEqual([['M1', 'M3'], ['M4', 'M4']]);
+  });
+  it('puts into a property array what has no place in the object', () => {
+    const analysis = read(preset('tf-room'));
+    expect(labels(graphOf(analysis, 'typed')).filter((name) => name.startsWith('Allocate'))).toEqual(['Allocate[PropertyArray 3]']);
+    expect(analysis.calls.map(({ count }) => count.allocations)).toEqual([1, 1]);
+    // The fourth of them needs a longer array, and what the first one held is still there.
+    const four = read(several3([], 'p, n', 'p.a = n; p.b = 2; p.c = 3; p.d = 4; return p.a + p.d;', ['{ x: 1 }, 1', '{ x: 1 }, 2'], [['{ x: 1 }, 5']]));
+    expect(labels(graphOf(four, 'typed')).filter((name) => name.startsWith('Allocate'))).toEqual(['Allocate[PropertyArray 3]', 'Allocate[PropertyArray 6]']);
+    expect([runs(four), shown(four.calls[0].made[0].left!)]).toEqual([['9 | opt'], '{ x: 1, a: 5, b: 2, c: 3, d: 4 }']);
+  });
+  it('does not know the next map once one piece of feedback has seen the object before and after', () => {
+    const [apart, twice] = ['tf-room', 'tf-again'].map((id) => labels(graphOf(read(preset(id)), 'typed')));
+    expect(apart.some((name) => name.startsWith('JSSetNamedProperty'))).toBe(false);
+    expect(twice).toContain('JSSetNamedProperty[edge]');
+  });
+  it('makes a number in a box of its own for every object that gets a fraction', () => {
+    const [first, second] = graphsOf(read(preset('tf-box')), 'typed').map(labels);
+    expect(first).toContain('CheckSmi');
+    expect(second).toEqual(expect.arrayContaining(['CheckNumber', 'Allocate[HeapNumber]']));
+  });
+  it('throws code away when the map that it gives to objects is out of use', () => {
+    const analysis = read(several3([], 'p, n', 'p.a = n; return n;', ['{}, 1', '{}, 2'], [['{}, 3', '{ a: 0.5, b: 1, c: 1, d: 1 }, 3']]));
+    expect(runs(analysis)).toEqual(['3 | opt', '3 | int | broken']);
+    expect(analysis.frames.filter((frame) => frame.kind === 'call')[1].message).toContain('编译出来的代码添加 a 时换上的隐藏类已经停用，因为 a 不再只放 Smi');
+  });
+  it('takes any name for a property, also one the engine uses itself', () => {
+    for (const name of ['map', 'deprecated', 'length', 'value', 'properties', 'fields', 'next', 'maps']) {
+      const analysis = read(several3([`const o = { ${name}: 1 };`], 'p, n', `p.${name} = n; p.other = n; return p.${name} + 1;`, ['o, 1', '{}, 2'], [['o, 3', '{}, 4']]));
+      expect([...analysis.warm.map(({ run }) => run.value), ...analysis.calls.map(({ value }) => value)], name).toEqual([2, 3, 4, 5]);
+    }
   });
 });
 
@@ -445,6 +488,42 @@ describe('random functions', () => {
     }
     expect(ran).toBeGreaterThan(250);
     expect([left > 100, lazy > 0, broken > 10]).toEqual([true, true, true]);
+  });
+  it('with new properties too: the results, and what the objects hold afterwards, in which order', () => {
+    const next = dice(94);
+    const one = <Item>(list: Item[]) => list[Math.floor(next() * list.length)];
+    const place = () => `${one(['p', 'p', 'q'])}.${one(['x', 'y', 'z', 'w', 'v'])}`;
+    const leaf = () => one(['a', 'r', place(), place(), '1', '0.5']);
+    const sum = () => (next() < 0.5 ? `(${leaf()} ${one(OPERATORS)} ${leaf()})` : leaf());
+    const write = (): string => one([() => `${place()} = ${sum()};`, () => `${place()} = ${sum()};`, () => `${place()} += ${leaf()};`, () => `${place()}++;`])();
+    const inner = (name: string): string => one([write, write, write, () => `if (${sum()} < ${leaf()}) { ${write()} } else { ${write()} }`, () => `for (let ${name} = 0; ${name} < 2; ${name}++) { ${write()} }`])();
+    let [ran, added, arrays, left] = [0, 0, 0, 0];
+    for (let turn = 0; turn < 400; turn++) {
+      const body = `let r = a; ${[write(), ...['i', 'j'].map(inner), write()].join(' ')} return ${sum()};`;
+      const list = VALUES.slice(0, 9);
+      const fresh = () => one(['{}', '{}', `{ x: ${one(list)} }`, `{ y: ${one(["'c'", '1'])}, x: ${one(list)} }`, 'o']);
+      const calls = (count: number) => Array.from({ length: count }, () => `${fresh()}, ${fresh()}, ${one(list)}`);
+      const setup = `const o = ${one(['{}', '{ x: 1 }', "{ z: 'b', w: 0.5 }"])};`;
+      const [warm, rounds] = [calls(2 + Math.floor(next() * 3)), [calls(3), calls(2)]];
+      for (const more of ['', '// smi 31']) {
+        const result = analyzeTurbofan(`${more}\n${setup}\n${several('p, q, a', body, warm, rounds)}`);
+        if (!result.ok) { expect(result.issue.message).toMatch(/写死的常数|最多|不能给它对象|超过/); continue; }
+        ran++;
+        const { analysis } = result;
+        const ways = analysis.compiles.flatMap(({ reads }) => reads.flatMap((item) => item.ways));
+        added += ways.some((way) => way.next) ? 1 : 0;
+        arrays += ways.some((way) => way.next && way.apart) ? 1 : 0;
+        left += analysis.calls.filter((run) => run.deopt).length;
+        // eslint-disable-next-line no-new-func
+        const real = new Function(`${setup}\nfunction f(p, q, a) { ${body} }\nreturn [${[...warm, ...rounds.flat()].map((args) => `((...list) => [f(...list), list.slice(0, 2).map((item) => Object.entries(item))])(${args})`).join(', ')}];`)() as [TfValue, [string, TfValue][][]][];
+        [...analysis.warm.map(({ run, made }) => ({ value: run.value!, made })), ...analysis.calls.map(({ value, made }) => ({ value: value!, made }))].forEach(({ value, made }, index) => {
+          expect(tfSame(value, real[index][0]), `${setup} ${body} ${index}`).toBe(true);
+          expect(made.map((item) => item.left!.fields.map(([name, held]) => [name, held.value])), `${setup} ${body} ${index}`).toEqual(real[index][1]);
+        });
+      }
+    }
+    expect(ran).toBeGreaterThan(250);
+    expect([added > 150, arrays > 40, left > 100]).toEqual([true, true, true]);
   });
   it('and every builtin alone', () => {
     const all: [string, TfOperator][] = [...OPERATORS, '<', '<=', '>', '>='].map((item) => [`a ${item} b`, item as TfOperator]);
@@ -593,7 +672,13 @@ describe('programs that are refused', () => {
     expect(body('return a + b;', object)).toContain('不能给它对象');
     expect(body('a.x = b; return a.x + b;', object)).toBe('');
     expect(body('a.x += b; a.x++; --a.x; return b;', object)).toBe('');
-    expect(body('a.y = b; return a.x + b;', object)).toContain('给对象加属性会换隐藏类');
+    expect(body('a.y = b; return a.x + b;', object)).toBe('');
+    expect(body('a.y = b; return a.x + b;', '{}, 2')).toBe('');
+    const many = (count: number) => `${Array.from({ length: count }, (_, index) => `a.k${index} = b;`).join(' ')} return b;`;
+    expect(body(many(TF_LIMITS.properties - 1), object)).toBe('');
+    expect(body(many(TF_LIMITS.properties), object)).toContain(`可能超过 ${TF_LIMITS.properties} 个属性`);
+    expect(body(many(TF_LIMITS.properties), '{}, 2')).toBe('');
+    expect(body('delete a.x; return b;', object)).toContain('实际读到「delete」');
     expect(body('a.x = a; return a.x + b;', object)).toContain('只能读它的属性，或者改它的属性');
     expect(body('a.x = b < 1; return a.x + b;', object)).toBe('');
     expect(body('return (a.x = b);', object)).not.toBe('');

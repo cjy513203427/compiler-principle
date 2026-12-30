@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('turbofan: feedback, the graph on every level, and a call that falls back', async ({ page }) => {
   await page.goto('/?lab=turbofan');
@@ -130,10 +130,10 @@ test('turbofan: hidden classes, and code that is thrown away', async ({ page }) 
   await page.getByRole('button', { name: '编译并运行', exact: true }).click();
   await end();
   await expect(calls.last()).toHaveText(/83.*一样.*编译出来的代码/);
-  // An object cannot get a property that it does not have yet.
-  await editor.fill((await editor.inputValue()).replace('return', 'p.z = 1; return'));
+  // Properties can be added, but not taken away.
+  await editor.fill((await editor.inputValue()).replace('return', 'delete p.x; return'));
   await page.getByRole('button', { name: '编译并运行', exact: true }).click();
-  await expect(page.locator('.diagnostic, [role="alert"]').first()).toContainText('给对象加属性会换隐藏类');
+  await expect(page.locator('.diagnostic, [role="alert"]').first()).toContainText('实际读到「delete」');
 });
 
 test('turbofan: basic blocks stay inside the figure on a phone', async ({ page }) => {
@@ -221,8 +221,8 @@ test('turbofan: loops stay inside the figure on a phone', async ({ page }) => {
   expect(right).toBeLessThanOrEqual(to);
 });
 
-test('turbofan: writing a property, what the objects hold, and the write barrier', async ({ page }) => {
-  await page.goto('/?lab=turbofan');
+/** Goes through the steps of a preset by keyboard and finds the tables of a step. */
+function walk(page: Page) {
   const preset = page.getByLabel('选择一个观察角度');
   const slider = page.getByRole('slider', { name: '当前步骤' });
   const region = (name: string) => page.getByRole('region', { name, exact: true });
@@ -240,6 +240,16 @@ test('turbofan: writing a property, what the objects hold, and the write barrier
     await slider.fill('0');
     await slider.focus();
   };
+  const run = async (change: (code: string) => string) => {
+    const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+    await editor.fill(change(await editor.inputValue()));
+    await page.getByRole('button', { name: '编译并运行', exact: true }).click();
+  };
+  return { slider, region, rows, told, until, start, run };
+}
+test('turbofan: writing a property, what the objects hold, and the write barrier', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const { slider, region, rows, until, start, run } = walk(page);
 
   await start('tf-store');
   await until('再往固定的位置写');
@@ -268,19 +278,67 @@ test('turbofan: writing a property, what the objects hold, and the write barrier
   await start('tf-alias');
   await page.keyboard.press('End');
   await expect(rows('编译以后的每次调用')).toHaveText([/55.*一样/, /51.*一样/]);
-  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
-  await editor.fill((await editor.inputValue()).replace('  q.x = 1;', '  q.x = 7;'));
-  await page.getByRole('button', { name: '编译并运行', exact: true }).click();
+  await run((code) => code.replace('  q.x = 1;', '  q.x = 7;'));
   await slider.focus();
   await page.keyboard.press('End');
   await expect(rows('编译以后的每次调用')).toHaveText([/55.*一样/, /57.*一样/]);
+});
+
+test('turbofan: adding properties, the next hidden class, and the property array', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto('/?lab=turbofan');
+  const { slider, region, rows, told, until, start, run } = walk(page);
+  const calls = rows('编译以后的每次调用');
+
+  await start('tf-grow');
+  await expect(told).toContainText('p 添加了属性 x、y，隐藏类跟着换：M1 → M2 → M3');
+  await expect(rows('对象里放着什么')).toHaveText([/M1 → M3.*还没有属性.*x: 5.*y: 3.*一样/]);
+  await expect(rows('隐藏类')).toHaveText([/M1.*空着 4 个位置/, /M2.*x.*空着 3 个位置.*M1 添加 x/, /M3.*空着 2 个位置.*M2 添加 y/]);
+  await until('只见过还没有这个属性的对象');
+  await expect(rows('每次写属性怎样写')).toHaveText([/p\.x = x.*M1.*是不是 Smi.*添加第 1 个属性，换成 M2/, /p\.y = y.*M2.*是不是 Smi.*添加第 2 个属性，换成 M3/]);
+  // The compiler gives the object its new class, so it asks for the class only once.
+  await until('后面又查的 3 次去掉了');
+  await expect(region('节点图').locator('.tf-box').filter({ hasText: 'CheckMaps' })).toHaveCount(1);
+  await until('写屏障');
+  await expect(rows('写屏障').filter({ hasText: 'MapWriteBarrier' })).toHaveCount(2);
+  await page.keyboard.press('End');
+  await expect(calls).toHaveText([/5.*一样.*编译出来的代码/, /0.*一样.*逆优化：wrong map/]);
+  // {} leaves four places, { x: 1 } only one: the same names, another hidden class. Made alike, the check passes.
+  await run((code) => code.replace('{ x: 1, y: 1 }, 6, 6', '{}, 6, 6'));
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect(calls.last()).toHaveText(/0.*一样.*编译出来的代码/);
+
+  await start('tf-room');
+  await until('对象里的位置已经用完');
+  await expect(rows('每次写属性怎样写')).toHaveText([/添加第 3 个属性，换成 M2.*先新建属性数组/, /添加第 4 个属性，换成 M3.*放在属性数组里/]);
+  await expect(rows('隐藏类').last()).toHaveText(/M3.*area.*在属性数组里.*edge.*在属性数组里/);
+
+  // A property that is missing has the value undefined, and the picture says so.
+  await start('tf-memo');
+  await until('从输入往结果推出每个值');
+  await expect(region('节点图').locator('.tf-box').filter({ hasText: 'Return' }).filter({ hasText: 'undefined' })).toHaveCount(1);
+  await page.keyboard.press('End');
+  await expect(calls).toHaveText([/24.*一样.*编译出来的代码/, /21.*一样.*编译出来的代码/]);
+
+  await start('tf-box');
+  await until('发现“not a Smi”，逆优化');
+  await expect(rows('对象里放着什么')).toHaveText([/M1 → M3.*还没有属性.*kg: 2\.5.*HeapNumber.*一样/]);
+  await until('第 2 次编译');
+  await until('只见过还没有这个属性的对象');
+  await expect(rows('每次写属性怎样写')).toHaveText([/是不是数字.*添加第 1 个属性，换成 M3.*新的 HeapNumber/]);
+  // At most eight properties can fit in one object here.
+  await run((code) => code.replace('  p.kg = kg;', `${'abcdefghi'.replace(/./g, 'p.$& = kg; ')}p.kg = kg;`));
+  await expect(page.locator('.diagnostic, [role="alert"]').first()).toContainText('可能超过 8 个属性');
+  expect(errors).toEqual([]);
 });
 
 test('turbofan: the tables about writes stay inside the page on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/?lab=turbofan');
   const slider = page.getByRole('slider', { name: '当前步骤' });
-  for (const id of ['tf-barrier', 'tf-lazy']) {
+  for (const id of ['tf-barrier', 'tf-lazy', 'tf-room', 'tf-optional', 'tf-memo']) {
     await page.getByLabel('选择一个观察角度').selectOption(id);
     const last = Number(await slider.getAttribute('max'));
     for (let step = 0; step <= last; step++) {

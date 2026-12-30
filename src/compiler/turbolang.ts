@@ -7,7 +7,7 @@ import { CompileError } from './model';
 // write properties of the objects it is called with. An object with a name lives on between the calls. A `builtin` block replaces one of the builtins of the interpreter; that part is made for
 // this page.
 
-export const TF_LIMITS = { code: 2000, params: 3, operators: 14, warm: 6, later: 10, compiles: 3, branches: 6, loops: 2, steps: 400, fields: 4, objects: 4, text: 40, depth: 24, builtin: 60 };
+export const TF_LIMITS = { code: 2000, params: 3, operators: 14, warm: 6, later: 10, compiles: 3, branches: 6, loops: 2, steps: 400, fields: 4, properties: 8, objects: 4, text: 40, depth: 24, builtin: 60 };
 export interface TfSpan { start: number; end: number }
 const fail = (at: TfSpan, message: string): never => { throw new CompileError({ stage: 'turbofan', message, start: at.start, end: at.end }); };
 
@@ -166,7 +166,7 @@ type Flow = Map<string, boolean>;
 interface Name { how: 'param' | 'const' | 'let'; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean; /** A parameter is an object or not, depending on how it is used first. */ object?: boolean }
 /** Names every object has already. */
 const TAKEN = new Set(Object.getOwnPropertyNames(Object.prototype));
-const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'do', 'break', 'continue', 'in', 'switch', 'case', 'default', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class']);
+const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'do', 'break', 'continue', 'in', 'switch', 'case', 'default', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class', 'delete', 'void', 'instanceof', 'with', 'try', 'catch', 'finally', 'throw', 'super', 'extends', 'enum', 'import', 'export', 'debugger']);
 class Parser {
   private cursor = 0;
   private depth = 0;
@@ -253,8 +253,7 @@ class Parser {
           const at = { start: name.start, end: this.previous().end };
           if (this.fn!.objects.has(param) && !tfIsObject(item)) fail(at, T('函数里用到 {#0} 的属性，这里要给它一个对象，例如 {#1}。', param, '{ x: 1 }'));
           if (!this.fn!.objects.has(param) && tfIsObject(item)) fail(at, T('函数里没有用到 {#0} 的属性，这里不能给它对象。', param));
-          const gone = tfIsObject(item) && this.sites.find((site) => site.kind === 'store' && site.object === param && !item.fields.some(([field]) => field === site.field));
-          if (gone && gone.kind === 'store') fail(at, T('函数要改 {#0}，这个对象却没有 {#1}。给对象加属性会换隐藏类，这一页没有做。', `${param}.${gone.field}`, gone.field));
+          if (tfIsObject(item) && new Set([...item.fields.map(([field]) => field), ...this.sites.flatMap((site) => (site.kind === 'store' ? [site.field] : []))]).size > TF_LIMITS.properties) fail(at, T('函数再添上它写的属性，这个对象可能超过 {#0} 个属性。', TF_LIMITS.properties));
         });
         const list = optimized.length ? later : warm;
         list.push({ start: name.start, end: this.previous().end, args, round: optimized.length });
