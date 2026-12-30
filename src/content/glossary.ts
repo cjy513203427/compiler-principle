@@ -679,4 +679,5 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 25, term: T('迁移'), english: 'Instance migration', definition: T('把用着旧隐藏类的对象搬到新的隐藏类上：属性照新的存法重放一遍，对象还是原来那一个。') },
   { lab: 'turbofan', step: 25, term: T('惰性逆优化'), english: 'Lazy deoptimization', definition: T('代码正停在一次调用里的时候作废：不能马上离开，等被调用的函数返回，再从那里交给解释器。') },
   { lab: 'turbofan', step: 28, term: T('属性数组'), english: 'Property array', definition: T('对象里的位置用完以后，再添加的属性放在这个另外的数组里，对象只记着它在哪里；读的时候要多读一次内存。') },
+  { lab: 'turbofan', step: 33, term: T('反馈污染'), english: 'Type feedback pollution', definition: T('一个函数的反馈由几处调用共用：一处带来的类型，让别处内联进去的那一份也只好按更宽的情况编译。') },
 ];

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { tfCallText, tfHintName, tfHintText, tfLeftRight, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
-import { TF_BARRIERS, tfLabel, tfLevel, tfOrigin, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
+import { tfAround, tfCallText, tfHintName, tfHintText, tfLeftRight, tfSame, tfSiteText, type TfAnalysis, type TfCallRun, type TfCompile, type TfDecision, type TfFrame, type TfMade, type TfSeen } from '../compiler/turbofan';
+import { TF_BARRIERS, tfInside, tfLabel, TF_LEAST, tfLevel, tfOrigin, tfPath, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
 import { tfText, type TfValue } from '../compiler/turbolang';
 import { tfArraySize, tfHasRoom, type TfAccess, type TfFieldRep, type TfMap, type TfThing } from '../compiler/turboshape';
 import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmHeap, type TmNode, type TmRun } from '../compiler/turbomachine';
@@ -12,6 +12,7 @@ function phaseOf(frame: TfFrame): [string, string] {
   switch (frame.kind) {
     case 'feedback': return [T('解释执行，收集反馈'), 'Ignition'];
     case 'build': return [T('建图'), 'BytecodeGraphBuilder'];
+    case 'inline': return [T('把调用换成函数本身'), 'JSInliningHeuristic'];
     case 'access': return [frame.reads.some((read) => read.writes) ? T('按隐藏类读写属性') : T('按隐藏类读属性'), 'JSNativeContextSpecialization'];
     case 'typed': return [T('推类型，换成更具体的节点'), 'TypedLowering'];
     case 'peeled': return [T('剥出循环的第一轮'), 'LoopPeeling'];
@@ -219,7 +220,7 @@ function Blocks({ graph, marked, plan: { frames, ways, backs, tops, heights } }:
   );
 }
 const widthOf = (rows: Spot[][]) => (rows.length ? Math.max(...rows.flat().map((spot) => spot.x + spot.width)) + 12 : 0);
-function Picture({ graph, marked, peeled = false }: { graph: TfGraph; marked: number[]; peeled?: boolean }) {
+function Picture({ graph, marked, kind }: { graph: TfGraph; marked: number[]; kind: TfFrame['kind'] }) {
   const several = graph.blocks.length > 1;
   const plan = several ? layOutBlocks(graph) : undefined;
   const one = several ? undefined : layOut(graph, graph.blocks[0], tfSequence(graph));
@@ -251,7 +252,7 @@ function Picture({ graph, marked, peeled = false }: { graph: TfGraph; marked: nu
         !!plan?.backs.length && T('虚线从一轮的末尾绕回循环头，下一轮从那里开始。'),
         ordered && !several && T('右上角有号码的节点可能逆优化或者调用别的代码，要按这个次序执行。'),
         ordered && several && T('右上角有号码的节点可能逆优化或者调用别的代码，在自己的块里要按这个次序执行；没有号码的，除了 Phi，都不属于哪个块，只是画在用得到它们的地方。'),
-        marked.length > 0 && (peeled ? T('粗边框的节点是搬到前面的第一轮。') : T('粗边框的节点是这一步换上去的。')),
+        marked.length > 0 && (kind === 'peeled' ? T('粗边框的节点是搬到前面的第一轮。') : kind === 'inline' ? T('粗边框的节点来自换进来的函数。') : T('粗边框的节点是这一步换上去的。')),
       ])}</p>
     </section>
   );
@@ -274,14 +275,50 @@ function Table({ title, note, heads, rows }: { title: string; note?: string; hea
   );
 }
 const held = (item?: { value: TfValue; heap: boolean }) => (item ? <><code>{tfText(item.value)}</code>{typeof item.value === 'number' && <small>{item.heap ? 'HeapNumber' : 'Smi'}</small>}</> : '—');
+/** The function an operator belongs to, if it is not the one that is compiled. */
+function ownerOf({ fn, helpers }: TfAnalysis, site: number) {
+  const owner = site < fn.first && [...helpers].reverse().find(({ first }) => site >= first);
+  return owner && <small>{T('在 {#0} 里', owner.name)}</small>;
+}
+/** An operator of the program; one that came in with a function names the calls around it. */
+function place(analysis: TfAnalysis, graph: TfGraph, site: number) {
+  const path = tfPath(graph, site);
+  return <><code>{tfSiteText(analysis.source, analysis.sites[tfOrigin(site)])}</code>{path.length > 0 && <small>{T('在 {#0} 里', tfAround(analysis.sites, analysis.source, path))}</small>}</>;
+}
+/** What becomes of every call. */
+function DecisionTable({ analysis, decisions }: { analysis: TfAnalysis; decisions: TfDecision[] }) {
+  const what = ({ what: kind, turn }: TfDecision) => (kind === 'inlined' ? turn === undefined ? T('内联，见到就换') : T('内联，排在第 {#0} 个', turn) : kind === 'rare' ? T('保留调用：次数太少') : kind === 'off' ? T('保留调用：内联关掉了') : T('逆优化：从来没有执行过'));
+  return (
+    <Table title={T('每处调用怎么办')} heads={[T('哪处调用'), T('字节码长度'), T('平均执行几次'), T('决定'), T('换来的节点')]}
+      rows={decisions.map((item) => ({ key: [...item.path, item.site].join(), current: item.what === 'inlined', cells: [
+        <><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code>{item.path.length > 0 && <small>{T('在 {#0} 里', tfAround(analysis.sites, analysis.source, item.path))}</small>}</>,
+        T('{#0} 字节', item.size), item.often === undefined ? '—' : Number(item.often.toFixed(3)), what(item), item.what !== 'inlined' ? '—' : item.nodes.length ? <code key="n">{item.nodes.map((id) => `#${id}`).join(', ')}</code> : T('一个也没有'),
+      ] }))}
+      note={T('平均执行几次，是用反馈里这处调用的次数除以外面那个函数执行的次数，再乘上外面那个函数自己平均执行几次；不到 {#0} 次就不内联。', TF_LEAST)} />
+  );
+}
+/** The frames the interpreter needs after a deoptimization inside a function that was put in place of a call. */
+function StackTable({ analysis, deopt }: { analysis: TfAnalysis; deopt: NonNullable<TfCallRun['deopt']> }) {
+  const text = (site: number) => <code>{tfSiteText(analysis.source, analysis.sites[site])}</code>;
+  const calls = [...deopt.path].reverse();
+  const callee = (site: number) => { const call = analysis.sites[site]; return call.kind === 'call' ? call.callee : ''; };
+  return (
+    <Table title={T('逆优化补出来的栈帧')} heads={[T('谁的栈帧'), T('从哪里接着算')]}
+      rows={[
+        { key: 'top', current: true, cells: [<code key="f">{callee(calls[0])}</code>, <>{text(deopt.resume)}{deopt.looks && <small>{T('先查找函数名')}</small>}</>] },
+        ...calls.map((site, index) => ({ key: index, cells: [<code key="f">{index + 1 < calls.length ? callee(calls[index + 1]) : analysis.fn.name}</code>, <>{text(site)}<small>{T('拿到返回值以后')}</small></>] })),
+      ]}
+      note={T('最上面一行正在执行，下面的在等它返回。编译出来的代码里没有这些栈帧，只在检查旁边记着：万一不通过，该补出哪几个，每个变量的值在哪里。')} />
+  );
+}
 /** One row for each operator; in a loop it stands for the last time, and what is noted down is that of all rounds. */
-function SeenTable({ analysis, seen, from = 0, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; from?: number; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
+function SeenTable({ analysis, seen, feedback, hints }: { analysis: TfAnalysis; seen: TfSeen[]; feedback: boolean; hints?: (TfFeedback | undefined)[] }) {
   const reads = analysis.sites.some((site) => site.kind === 'load');
   const writes = analysis.sites.some((site) => site.kind === 'store');
-  const rows = analysis.sites.filter(({ site }) => site >= from && (feedback || seen.some((item) => item.site === site))).map((place) => {
+  const rows = analysis.sites.filter(({ site }) => feedback || seen.some((item) => item.site === site)).map((place) => {
     const times = seen.filter((one) => one.site === place.site);
     const item = times.at(-1);
-    const name = <><code>{tfSiteText(analysis.source, place)}</code>{times.length > 1 && <small>{T('执行了 {#0} 次', times.length)}</small>}</>;
+    const name = <><code>{tfSiteText(analysis.source, place)}</code>{ownerOf(analysis, place.site)}{times.length > 1 && <small>{T('执行了 {#0} 次', times.length)}</small>}</>;
     const after = item?.after ?? hints?.[place.site];
     const total = after === undefined ? T('还没有反馈') : <>{tfHintName(after)}<small>{tfHintText(after)}</small></>;
     if (!item) return { key: place.site, cells: [name, '—', '—', '—', T('没有执行'), total] };
@@ -294,7 +331,7 @@ function SeenTable({ analysis, seen, from = 0, feedback, hints }: { analysis: Tf
     <Table title={feedback ? T('每个运算看到了什么') : T('解释器算的运算')} heads={[T('运算'), T('左'), T('右'), T('结果'), ...(feedback ? [T('这一次'), T('合起来')] : [])]} rows={rows}
       note={sentences([
         feedback && (writes ? T('反馈只会变宽。读写属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。写属性那一行，结果写的是存进去的值。编译器按最后一列决定推测什么。') : reads ? T('反馈只会变宽。读属性记下的是对象的隐藏类：见过的都留着，停用了的不再算数。编译器按最后一列决定推测什么。') : T('反馈只会变宽，不会变窄。编译器按最后一列决定推测什么。')),
-        new Set(seen.map((item) => item.site)).size < seen.length && T('循环里的运算执行了不止一次：左、右、结果写的是最后一次。'),
+        new Set(seen.map((item) => item.site)).size < seen.length && T('执行了不止一次的运算，左、右、结果写的是最后一次。'),
       ])} />
   );
 }
@@ -319,10 +356,10 @@ function MapTable({ analysis, maps, made }: { analysis: TfAnalysis; maps: TfMap[
 /** Which property it is, counted from one, and where it is kept if not inside the object. */
 const nthOf = (maps: TfMap[], way: TfAccess, field: string) => { const { names } = maps.find((map) => map.id === way.maps[0])!; return (names.includes(field) ? names.indexOf(field) : names.length) + 1; };
 const outside = (way: TfAccess) => way.apart && <small>{T('在属性数组里')}</small>;
-function ReadTable({ analysis, reads, maps }: { analysis: TfAnalysis; reads: TfRead[]; maps: TfMap[] }) {
+function ReadTable({ analysis, graph, reads, maps }: { analysis: TfAnalysis; graph: TfGraph; reads: TfRead[]; maps: TfMap[] }) {
   if (!reads.length) return null;
   const rows = reads.flatMap((read) => {
-    const name = <code key="t">{tfSiteText(analysis.source, analysis.sites[read.site])}</code>;
+    const name = place(analysis, graph, read.site);
     if (!read.ways.length) return [{ key: `${read.site}`, cells: [name, '—', read.lost ? T('见过的都停用了，等于没有反馈') : T('调用内置函数，每次都现查')] }];
     return read.ways.map((way, index) => ({ key: `${read.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.index === undefined ? T('没有这个属性，结果是 undefined') : <div key="h">{T('第 {#0} 个属性，存法是 {#1}', nthOf(maps, way, read.field), way.rep!)}{outside(way)}</div>] }));
   });
@@ -330,7 +367,7 @@ function ReadTable({ analysis, reads, maps }: { analysis: TfAnalysis; reads: TfR
 }
 /** What is asked about a value before it is written. */
 const ASKED: Record<TfFieldRep, string> = { Smi: T('是不是 Smi'), Double: T('是不是数字'), HeapObject: T('是不是对象，也就是不是 Smi'), Tagged: T('不用检查') };
-function WriteTable({ analysis, writes, maps }: { analysis: TfAnalysis; writes: TfRead[]; maps: TfMap[] }) {
+function WriteTable({ analysis, graph, writes, maps }: { analysis: TfAnalysis; graph: TfGraph; writes: TfRead[]; maps: TfMap[] }) {
   if (!writes.length) return null;
   const how = (way: TfAccess, field: string) => {
     const nth = nthOf(maps, way, field);
@@ -338,7 +375,7 @@ function WriteTable({ analysis, writes, maps }: { analysis: TfAnalysis; writes: 
     return <div key="h">{way.owner ? T('第 {#0} 个属性从来没改过：不写，逆优化', nth) : way.rep === 'Double' ? T('写进第 {#0} 个属性的 HeapNumber 里', nth) : T('写进第 {#0} 个属性', nth)}{outside(way)}</div>;
   };
   const rows = writes.flatMap((write) => {
-    const name = <code key="t">{tfSiteText(analysis.source, analysis.sites[write.site])}</code>;
+    const name = place(analysis, graph, write.site);
     if (!write.ways.length) return [{ key: `${write.site}`, cells: [name, write.blind ? <code key="m">{write.blind}</code> : '—', '—', write.lost ? T('见过的都停用了，等于没有反馈') : write.blind ? T('不知道下一个隐藏类：调用内置函数') : T('调用内置函数，每次都现查')] }];
     return write.ways.map((way, index) => ({ key: `${write.site} ${index}`, cells: [index ? '' : name, <code key="m">{way.maps.join(', ')}</code>, way.owner && !way.next ? '—' : ASKED[way.rep!], how(way, write.field)] }));
   });
@@ -486,12 +523,13 @@ function CallCards({ analysis, run }: { analysis: TfAnalysis; run: TfCallRun }) 
   const origin = (node: TmNode) => (node.from === undefined ? '' : `#${node.from} ${tfLabel(compiled.final.nodes.get(node.from)!)}`);
   return (
     <>
-      <Table title={T('{#0} 花了多少', text)} heads={COST_HEADS} rows={costs([[run.deopt ? T('编译出来的代码，加上退回以后的解释器') : run.optimized ? T('编译出来的代码') : T('解释器'), run.count], [T('一直用内置函数'), run.plain]])}
-        note={sentences([T('调用别的内置函数或者运行时只算一个操作，里面做了什么没有算；解释器取字节码、跳转和记录反馈也没有算。'), writesOf(analysis) && T('写屏障也没有算。')])} />
+      <Table title={T('{#0} 花了多少', text)} heads={COST_HEADS} rows={costs([[run.deopt ? T('编译出来的代码，加上退回以后的解释器') : run.optimized ? T('编译出来的代码') : T('解释器'), run.count], ...(run.apart ? [[T('编译，但是不内联'), run.apart] satisfies [string, TmCount]] : []), [T('一直用内置函数'), run.plain]])}
+        note={sentences([T('调用别的内置函数或者运行时只算一个操作，里面做了什么没有算；解释器取字节码、跳转和记录反馈也没有算。'), writesOf(analysis) && T('写屏障也没有算。'), !!run.apart && T('不内联的那一行，被调用的函数由解释器执行；在 V8 里，它执行得多了也会单独编译。')])} />
+      {!!run.deopt?.path.length && <StackTable analysis={analysis} deopt={run.deopt} />}
       <ObjectTable analysis={analysis} made={run.made} />
       {!!run.optimized?.run.turns.length && <TurnTables compiled={compiled} run={run.optimized.run} heap={run.optimized.heap} />}
       {run.optimized && <CodeCard title={T('{#0} 执行的代码', text)} code={compiled.code} run={run.optimized} origin={origin} />}
-      {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} from={run.deopt?.resume} feedback={false} />}
+      {run.interpreted && <SeenTable analysis={analysis} seen={run.interpreted.seen} feedback={false} />}
     </>
   );
 }
@@ -504,6 +542,7 @@ function Complete({ analysis }: { analysis: TfAnalysis }) {
   const [picked, setPicked] = useState(0);
   const several = analysis.compiles.length > 1;
   const [round, setRound] = useState(analysis.compiles.length - 1);
+  const apart = analysis.calls.some((run) => run.apart);
   const who = (run: TfCallRun) => (run.broken ? T('代码作废，解释器来算') : run.deopt?.change ? T('写的时候隐藏类变了，逆优化') : run.deopt ? T('逆优化：{#0}', run.deopt.reason) : run.optimized ? several ? T('第 {#0} 次编译的代码', run.round + 1) : T('编译出来的代码') : T('解释器'));
   const names = (list: string[]) => (list.length ? <ul className="tf-names">{list.map((name, index) => <li key={index}><code>{name}</code></li>)}</ul> : T('没有了'));
   return (
@@ -519,20 +558,20 @@ function Complete({ analysis }: { analysis: TfAnalysis }) {
         <ol className="tf-levels">
           {analysis.compiles[round].levels.map((item) => (
             <li key={item.site}>
-              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code><small>{item.hint === undefined ? T('没有反馈') : tfHintName(item.hint)}</small></strong>
+              <strong><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code>{ownerOf(analysis, item.site)}<small>{item.hint === undefined ? T('没有反馈') : tfHintName(item.hint)}</small></strong>
               <dl>
-                <dt>{T('建图')}</dt><dd>{names(item.built ? [item.built] : [])}</dd>
-                <dt>{T('推完类型')}</dt><dd>{names(item.typed)}</dd>
+                <dt>{T('建图')}</dt><dd>{item.built ? names([item.built]) : T('不在这份代码里')}</dd>
+                {item.built && <><dt>{T('推完类型')}</dt><dd>{item.inlined && !item.typed.length ? T('换成了函数本身') : names(item.typed)}</dd>
                 <dt>{T('降到机器层')}</dt><dd>{names(item.lowered)}</dd>
-                <dt>{T('展开以后')}</dt><dd>{T('{#0} 个机器操作', item.machine)}</dd>
+                <dt>{T('展开以后')}</dt><dd>{T('{#0} 个机器操作', item.machine)}</dd></>}
               </dl>
             </li>
           ))}
         </ol>
         <p className="figure-caption">{T('“没有了”是指这个运算的结果没有人用，或者和别的节点合并了。')}</p>
       </section>
-      <Table title={T('编译以后的每次调用')} heads={[T('哪次调用'), T('结果'), T('和 JavaScript'), T('谁算的'), T('机器操作'), T('一直用内置函数')]}
-        rows={analysis.calls.map((run) => ({ key: run.call, cells: [<code key="t">{tfCallText(analysis.fn, run.args)}</code>, run.crash ? '—' : <code key="v">{tfText(run.value!)}</code>, verdict(run), who(run), run.count.nodes, run.plain.nodes] }))}
+      <Table title={T('编译以后的每次调用')} heads={[T('哪次调用'), T('结果'), T('和 JavaScript'), T('谁算的'), T('机器操作'), ...(apart ? [T('不内联')] : []), T('一直用内置函数')]}
+        rows={analysis.calls.map((run) => ({ key: run.call, cells: [<code key="t">{tfCallText(analysis.fn, run.args)}</code>, run.crash ? '—' : <code key="v">{tfText(run.value!)}</code>, verdict(run), who(run), run.count.nodes, ...(apart ? [run.apart!.nodes] : []), run.plain.nodes] }))}
         note={T('逆优化的那一次要算两段：编译出来的代码算到一半作废，解释器再接着算。要带着新的反馈再编译，就在程序里再写一次 %OptimizeFunctionOnNextCall；真的 V8 自己数着，函数又热了就再编译。')} />
       {analysis.calls.length > 1 && (
         <label className="tf-pick">
@@ -582,7 +621,6 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
   const [phase, name] = phaseOf(frame);
   const round = 'round' in frame && analysis.compiles.length > 1 ? T('第 {#0} 次编译。', frame.round + 1) : '';
   const made = frame.kind === 'feedback' ? frame.made : frame.kind === 'call' ? frame.run.made : [];
-  const siteOf = (node: TfNode) => (node.site === undefined ? '' : tfSiteText(analysis.source, analysis.sites[tfOrigin(node.site)]));
   return (
     <div className="loopopt-view tf-view">
       <div className="loopopt-status tf-status" role="status">
@@ -596,11 +634,12 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
 
       {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} hints={frame.hints} feedback />}
       {frame.kind === 'feedback' && <ObjectTable analysis={analysis} made={frame.made} />}
-      {(frame.kind === 'build' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
-        <Picture graph={frame.graph} peeled={frame.kind === 'peeled'} marked={frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
+      {(frame.kind === 'build' || frame.kind === 'inline' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
+        <Picture graph={frame.graph} kind={frame.kind} marked={frame.kind === 'inline' ? [...frame.graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) > 0).map((node) => node.id) : frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
       )}
-      {frame.kind === 'access' && <ReadTable analysis={analysis} reads={frame.reads.filter((read) => !read.writes)} maps={frame.maps} />}
-      {frame.kind === 'access' && <WriteTable analysis={analysis} writes={frame.reads.filter((read) => read.writes)} maps={frame.maps} />}
+      {frame.kind === 'inline' && <DecisionTable analysis={analysis} decisions={frame.decisions} />}
+      {frame.kind === 'access' && <ReadTable analysis={analysis} graph={frame.graph} reads={frame.reads.filter((read) => !read.writes)} maps={frame.maps} />}
+      {frame.kind === 'access' && <WriteTable analysis={analysis} graph={frame.graph} writes={frame.reads.filter((read) => read.writes)} maps={frame.maps} />}
       {frame.kind === 'lowered' && <BarrierTable graph={frame.graph} />}
       {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <MapTable analysis={analysis} maps={frame.maps} made={made} />}
       {(frame.kind === 'typed' || frame.kind === 'peeled') && frame.rewrites.length > 0 && (
@@ -611,7 +650,7 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
       {(frame.kind === 'typed' || frame.kind === 'needs') && (
         <Table title={frame.kind === 'typed' ? T('每个值的类型') : T('每个值怎样存')} heads={frame.kind === 'typed' ? [T('节点'), T('来自'), T('可能是什么')] : [T('节点'), T('可能是什么'), T('用到多少'), T('-0 和 0'), T('存成')]}
           rows={frame.kind === 'typed'
-            ? tfSequence(frame.graph).filter(hasValue).map((node) => ({ key: node.id, cells: [<code key="n">{nodeText(frame.graph, node.id)}</code>, siteOf(node) ? <code key="s">{siteOf(node)}</code> : '—', tfTypeText(node.type!)] }))
+            ? tfSequence(frame.graph).filter(hasValue).map((node) => ({ key: node.id, cells: [<code key="n">{nodeText(frame.graph, node.id)}</code>, node.site === undefined ? '—' : place(analysis, frame.graph, node.site), tfTypeText(node.type!)] }))
             : frame.choices.filter(({ node }) => hasValue(frame.graph.nodes.get(node)!)).map((item) => ({ key: item.node, cells: [<code key="n">{nodeText(frame.graph, item.node)}</code>, tfTypeText(item.type), NEEDS[item.need], item.need === 'nothing' ? '—' : item.zeros ? T('不分') : T('要分清'), REPS[item.rep]] }))}
           note={frame.kind === 'needs' ? T('这里的类型已经算上了检查：检查通过以后，值一定在这个范围里。') : undefined} />
       )}

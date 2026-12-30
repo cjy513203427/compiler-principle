@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { turbofanPresets } from '../content/turbofan';
 import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan';
 import { addCases } from './turboadd.cases';
+import { callCases, sizeCases } from './turbocall.cases';
 import { flowCases } from './turboflow.cases';
 import { loopCases } from './turboloop.cases';
 import { storeCases } from './turbostore.cases';
 import { turboCases } from './turbofan.cases';
 import { tfLabel, tfSchedule, tfSequence, tfTypeText, type TfGraph, type TfNode } from './turbograph';
 import { tfAccesses, tfCacheAdd, TfMaps, type TfCache, type TfThing } from './turboshape';
-import { TF_LIMITS, tfOperate, tfText, type TfOperator, type TfValue } from './turbolang';
+import { tfSize } from './turbosize';
+import { parseTurbo, TF_LIMITS, tfOperate, tfText, type TfOperator, type TfValue } from './turbolang';
 
 const preset = (id: string) => turbofanPresets.find((item) => item.id === id)!.code;
 function read(code: string): TfAnalysis {
@@ -76,8 +78,8 @@ describe('the presets', () => {
   });
   it('go on in the interpreter behind the last call', () => {
     const resumed = read(preset('tf-resume')).calls.find((run) => run.deopt)!;
-    expect(resumed.deopt).toEqual({ reason: 'not a Smi', site: 1, resume: 1, rounds: 0 });
-    expect(read(preset('tf-repeat')).calls[1].deopt).toEqual({ reason: 'overflow', site: 2, resume: 0, rounds: 0 });
+    expect(resumed.deopt).toEqual({ reason: 'not a Smi', site: 1, resume: 1, rounds: 0, from: [], path: [] });
+    expect(read(preset('tf-repeat')).calls[1].deopt).toEqual({ reason: 'overflow', site: 2, resume: 0, rounds: 0, from: [], path: [] });
   });
   it('run builtins of one’s own, right and wrong ones', () => {
     const tagged = read(preset('tf-tagged'));
@@ -353,6 +355,105 @@ describe('writing properties', () => {
   });
 });
 
+describe('calling other functions', () => {
+  type Case = (typeof callCases)[number];
+  const written = ([off, setup, helpers, params, body, warm, rounds]: Case, more = '') => {
+    const line = (args: string) => (args.includes(' # ') ? args.replace(' # ', '\nf(') : `f(${args}`) + ');';
+    return `${more}\n${off ? '// inlining off\n' : ''}${setup.join('\n')}\n${helpers.map((text) => `function ${text}\n`).join('')}function f(${params}) { ${body} }\n${warm.map(line).join('\n')}\n${rounds.map((list) => `%OptimizeFunctionOnNextCall(f);\n${list.map(line).join('\n')}`).join('\n')}\n`;
+  };
+  /** An operation as the kept cases name it: by the function it stands in, counted from there. */
+  const spot = (analysis: TfAnalysis, site: number) => { const from = analysis.helpers.filter((item) => site >= item.first && site < analysis.fn.first).at(-1); return from ? from.name + (site - from.first) : String(site - analysis.fn.first); };
+  const runs = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${[...run.deopt.path.map((site) => spot(analysis, site)), spot(analysis, run.deopt.resume) + (run.deopt.looks ? 'l' : '')].join('>')}` : ''}${run.broken || run.deopt?.change ? ' | broken' : ''}`);
+  const left = (analysis: TfAnalysis) => [...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => `{ ${item.left!.fields.map(([name, { value }]) => `${name}: ${tfText(value)}`).join(', ')} }`).join(' '));
+  const stored = (node: TfNode) => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
+  const decided = (id: string, change = (code: string) => code) => read(change(preset(id))).frames.flatMap((frame) => (frame.kind === 'inline' ? [frame.decisions.map(({ callee, what }) => `${callee} ${what}`)] : []));
+  it('agrees with Node 22 on values, objects, stack frames and every lowered graph', () => {
+    for (const one of callCases) {
+      const analysis = read(written(one));
+      const [, , , , body, , , first, node, , objects, nodes] = one;
+      expect(analysis.warm.map((item) => tfText(item.run.value!)), body).toEqual(first);
+      expect(runs(analysis), body).toEqual(node);
+      expect(left(analysis), body).toEqual(objects);
+      expect(graphsOf(analysis, 'lowered').map((graph) => tfSequence(graph).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(stored).sort()), body).toEqual(nodes);
+    }
+  });
+  it('agrees with Chromium on 31-bit Smis', () => {
+    for (const one of callCases.filter(([off]) => !off)) {
+      const analysis = read(written(one, '// smi 31'));
+      expect(analysis.warm.map((item) => tfText(item.run.value!)), one[4]).toEqual(one[7]);
+      expect(outcome(analysis, false), one[4]).toEqual(one[9]);
+    }
+  });
+  it('knows how long the bytecode of a function is', () => {
+    for (const [params, body, size] of sizeCases) {
+      const call = `f(${params.split(', ').map((name) => (body.includes(`${name}.`) ? '{}' : '1')).join(', ')});`;
+      expect(tfSize(parseTurbo(`function f(${params}) { ${body} }\n${call}\n%OptimizeFunctionOnNextCall(f);\n${call}`).fn), body).toBe(size);
+    }
+  });
+  it('puts what the function does in place of the call', () => {
+    const analysis = read(preset('tf-call'));
+    expect(labels(graphOf(analysis, 'build'))).toEqual(['JSLoadGlobal[square]', 'JSCall[square]', 'JSLoadGlobal[square]', 'JSCall[square]', 'SpeculativeSafeIntegerAdd[SignedSmall]']);
+    expect(labels(graphOf(analysis, 'typed'))).toEqual(['SpeculativeNumberMultiply[SignedSmall]', 'SpeculativeNumberMultiply[SignedSmall]', 'SpeculativeSafeIntegerAdd[SignedSmall]']);
+    expect(decided('tf-call')).toEqual([['square inlined', 'square inlined']]);
+    // The first call costs less than the same call with inlining off.
+    expect(analysis.calls[0].count.nodes).toBeLessThan(analysis.calls[0].apart!.nodes);
+    const off = read(preset('tf-call-off'));
+    expect(labels(graphOf(off, 'typed')).filter((name) => name.startsWith('JSCall'))).toEqual(['JSCall[square]', 'JSCall[square]']);
+    expect(off.calls.map((run) => [run.value, run.apart])).toEqual([[61, undefined], [27.25, undefined]]);
+  });
+  it('sees through the call: constants, checks and results', () => {
+    const one = labels(graphOf(read(preset('tf-call-const')), 'typed'));
+    expect(one).toEqual(['SpeculativeNumberMultiply[SignedSmall]', 'SpeculativeSafeIntegerAdd[SignedSmall]']);
+    // Calling area twice reads and checks the object once, and in the end multiplies its sides once.
+    const twice = read(preset('tf-call-twice'));
+    expect(labels(graphOf(twice, 'typed')).filter((name) => /^(CheckMaps|LoadField)/.test(name))).toEqual(['CheckMaps[M1]', 'LoadField[w]', 'LoadField[h]']);
+    expect(['build', 'typed', 'generic'].map((kind) => labels(graphOf(twice, kind as 'typed')).filter((name) => /Mul/.test(name)).length)).toEqual([1, 3, 2]);
+    // In a loop the check is done in the round in front of it.
+    const [loop] = graphsOf(read(preset('tf-call-loop')), 'peeled');
+    const checks = [...loop.nodes.values()].filter(({ op }) => op === 'CheckMaps');
+    expect(checks).toHaveLength(1);
+    const order = tfSequence(loop).map(({ id }) => id);
+    expect(order.indexOf(checks[0].id)).toBeLessThan(Math.min(...[...loop.nodes.values()].filter(({ op, inputs }) => op === 'Phi' && inputs.length === 2).map(({ id }) => order.indexOf(id))));
+  });
+  it('shares one piece of feedback between all calls of a function', () => {
+    expect(labels(graphOf(read(preset('tf-call-mixed')), 'generic'))).toEqual(['Call[Add]', 'Call[StringAddConvertRight]']);
+    const apart = labels(graphOf(read(preset('tf-call-mixed').replace('add(a, b)', 'a + b')), 'lowered'));
+    expect([apart.includes('JSAdd'), apart.includes('CheckedInt32Add')]).toEqual([false, true]);
+  });
+  it('gives every function its own stack frame when it goes back to the interpreter', () => {
+    const analysis = read(preset('tf-call-deep'));
+    const { deopt, value } = analysis.calls[1];
+    expect([deopt!.reason, value]).toEqual(['overflow', 4294967293]);
+    expect([...deopt!.path, deopt!.resume].map((site) => analysis.source.slice(analysis.sites[site].start, analysis.sites[site].end))).toEqual(['quad(a)', 'double(double(x))', 'x + x']);
+    expect(analysis.calls[1].interpreted!.seen.map(({ site }) => spot(analysis, site))).toEqual(['double0', '1']);
+  });
+  it('leaves calls alone that hardly ever run, and leaves the code where none ever ran', () => {
+    expect(decided('tf-call-rare')).toEqual([['fine rare']]);
+    // One call in six is often enough.
+    expect(decided('tf-call-rare', (code) => code.replace('lend(3);\nlend(7);\n', ''))).toEqual([['fine inlined']]);
+    const never = (code: string) => code.replace('lend(33);\n', '');
+    expect(decided('tf-call-rare', never)).toEqual([['fine unseen']]);
+    // What stands in front of the call never ran either, so the code already stops there.
+    expect(read(never(preset('tf-call-rare'))).calls[1].deopt!.reason).toBe('Insufficient type feedback for binary operation');
+    expect(read(never(preset('tf-call-rare')).replace('fine(days - 30)', 'fine(days)')).calls[1].deopt!.reason).toBe('Insufficient type feedback for call');
+  });
+  it('says what is wrong with a call', () => {
+    const later = 'f(1);\n%OptimizeFunctionOnNextCall(f);\nf(1);';
+    const g = 'function g(x) { return x + 1; }\n';
+    expect(issue(`function f(a) { return f(a) + 1; }\n${later}`)).toBe('f 不能调用自己：这里没有递归。');
+    expect(issue(`function f(a) { return h(a) + 1; }\n${later}`)).toBe('没有叫 h 的函数。它要写在前面。');
+    expect(issue(`${g}function f(a) { return g(a, 1) + 1; }\n${later}`)).toBe('g 有 1 个参数，这里给了 2 个。');
+    expect(issue(`${g}function f(a) { return a + 1; }\n${later}`)).toBe('没有人调用函数 g。要编译的函数请写在最后。');
+    expect(issue(`${g}function f(a) { return g(a) + 1; }\ng(1);\n${later}`)).toBe('函数外面只能调用最后写的函数 f。');
+    expect(issue(`${g}function f(a) { return g(a) + 1; }\nf(1);\n%OptimizeFunctionOnNextCall(g);\nf(1);`)).toBe('这里只编译最后写的函数 f；它调用的函数会放进它的代码里。');
+    expect(issue(`// inlining no\n${g}function f(a) { return g(a) + 1; }\n${later}`)).toBe('内联只能打开或者关掉：// inlining on 或 // inlining off。');
+    expect(issue(`function g(q) { return q.x; }\nfunction f(a) { return g(a + 1) + 1; }\n${later}`)).toContain('这里要写一个参数的名字，而且它是对象。');
+    expect(issue(`${g}${g.replaceAll('g', 'h')}${g.replaceAll('g', 'k')}function f(a) { return g(a) + h(a) + k(a); }\n${later}`)).toBe('除了最后那个函数，最多再写 2 个给它调用。');
+    const long = `function g(x) { return ${Array.from({ length: TF_LIMITS.operators }, () => 'x').join(' + ')} + 1; }\n`;
+    expect(issue(`${long}function f(a) { return g(a) + g(a) + g(a); }\n${later}`)).toContain(`最多 ${TF_LIMITS.whole} 个`);
+  });
+});
+
 /** A small generator with a fixed seed. */
 const dice = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 describe('random functions', () => {
@@ -596,7 +697,7 @@ describe('loops', () => {
   });
   it('goes on in the round in which a check failed', () => {
     const [, late] = read(preset('tf-loop-range')).calls;
-    expect(late.deopt).toEqual({ reason: 'overflow', site: 1, resume: 0, rounds: 7 });
+    expect(late.deopt).toEqual({ reason: 'overflow', site: 1, resume: 0, rounds: 7, from: [], path: [] });
     expect(late.interpreted!.seen.filter((item) => item.site === 1)).toHaveLength(1);
     expect(late.interpreted!.rounds).toBe(8);
     // What the Phis took over in each round.

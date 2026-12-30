@@ -19,6 +19,8 @@ export interface TmNode {
   /** The node of the graph, or the place in the macros, it was made for. */
   from?: number;
   at?: TfSpan;
+  /** For a call: `value` is a function of the program. */
+  callee?: boolean;
   /** For a load or a store: the field is a property of the program, whatever its name is. */
   own?: boolean;
   /** For a store: what the garbage collector has to be told. */
@@ -178,6 +180,15 @@ class Assembler {
     const type = this.op('Load', [this.map(x)], 'word32', 'instance type');
     return kind === 'String' ? this.op('Uint32LessThan', [type, this.word(128)], 'bit') : this.op('Word32Equal', [type, this.word(TM_KINDS.Oddball)], 'bit');
   }
+  /** What a condition makes of any value: 0, NaN, an empty string, null, undefined and false count as false. */
+  isTrue(x: number) {
+    const no = () => this.constant(0, 'bit');
+    return this.choose(this.isSmi(x), 'bit', () => this.op('Word32Equal', [this.op('Word32Equal', [this.smiToInt32(x), this.word(0)], 'bit'), this.word(0)], 'bit'), () =>
+      this.choose(this.op('TaggedEqual', [x, this.constant(false, 'tagged')], 'bit'), 'bit', no, () =>
+        this.choose(this.op('TaggedEqual', [x, this.constant('', 'tagged')], 'bit'), 'bit', no, () =>
+          this.choose(this.op('Load', [this.map(x)], 'bit', 'undetectable'), 'bit', no, () =>
+            this.choose(this.isKind(x, 'HeapNumber'), 'bit', () => this.op('Float64LessThan', [this.constant(0, 'float64'), this.op('Float64Abs', [this.heapValue(x)], 'float64')], 'bit'), () => this.constant(1, 'bit'))))));
+  }
   heapValue(x: number) { return this.op('Load', [x], 'float64', 'value'); }
   /** A number that may be a Smi or a HeapNumber; `check` adds the test the feedback asks for. */
   untag(x: number, rep: 'float64' | 'word32', convert: string | undefined, check?: () => void) {
@@ -293,6 +304,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'ChangeFloat64ToTagged': return a.float64ToTagged(x, node.zero === 'check');
       case 'ChangeBitToTagged': return a.truth(x);
       case 'ChangeTaggedToBit': return a.op('TaggedEqual', [x, a.constant(true, 'tagged')], 'bit');
+      case 'TruncateTaggedToBit': return a.isTrue(x);
       case 'CheckIf': a.deopt('Unless', x, 'Storing to a constant field'); return x;
       case 'CheckMaps': a.checkMap(x, node.maps!, node.migrates); return x;
       case 'CompareMaps': return a.hasMap(a.map(x), node.maps!);
@@ -346,7 +358,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'StringConcat': return a.op('Call', inputs.slice(1), 'tagged', 'StringAdd');
       case 'StringLessThan':
       case 'StringLessThanOrEqual': return a.op('Call', inputs, 'tagged', node.op);
-      case 'Call': return a.op('Call', inputs, 'tagged', node.value);
+      case 'Call': { const id = a.op('Call', inputs, 'tagged', node.value); if (node.callee) a.nodes.get(id)!.callee = true; return id; }
       case 'Int64LessThan':
       case 'Int64LessThanOrEqual': return a.op(node.op, inputs.map((id) => a.bits(id)), 'bit');
       default: {
@@ -687,6 +699,8 @@ export function tmLibrary(names: string[], own: TmBuiltinSource[], smi: TfSmi): 
 
 interface HeapObject { kind: TmKind | 'Object' | 'PropertyArray'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
 class Crash extends Error {}
+/** The map of null and undefined; conditions take both for false. */
+const NOTHING = 'Nothing';
 /** The words a program computes with, and the objects some of them point to. */
 export class TmHeap {
   private objects = new Map<bigint, HeapObject>();
@@ -700,15 +714,16 @@ export class TmHeap {
   readonly smi: TfSmi;
   constructor(readonly shapes: TfMaps) {
     this.smi = shapes.smi;
-    for (const kind of Object.keys(TM_KINDS)) { this.maps.set(kind, this.free | 1n); this.free += 0x20n; }
+    for (const kind of [...Object.keys(TM_KINDS), NOTHING]) { this.maps.set(kind, this.free | 1n); this.free += 0x20n; }
   }
   private place(object: HeapObject): bigint { const word = this.free | 1n; this.free += 0x10n; this.objects.set(word, object); return word; }
   /** The word for a value; numbers outside the Smi range, or marked, get an object. */
   word(value: TfValue, heap = false): bigint {
     if (typeof value === 'number') return isSmi(value, this.smi) && !heap ? BigInt(value) << (this.smi === 32 ? 32n : 1n) : this.place({ kind: 'HeapNumber', value });
-    if (typeof value === 'string') return this.place({ kind: 'String', value });
+    if (typeof value === 'string' && value) return this.place({ kind: 'String', value });
+    // There is only one empty string, as there is only one undefined.
     const key = String(value);
-    if (!this.odd.has(key)) this.odd.set(key, this.place({ kind: 'Oddball', value }));
+    if (!this.odd.has(key)) this.odd.set(key, this.place({ kind: value === '' ? 'String' : 'Oddball', value }));
     return this.odd.get(key)!;
   }
   /** An object of the program, laid out as its map says. */
@@ -796,11 +811,12 @@ export class TmHeap {
   load(word: bigint, field: string, own = false): bigint | number {
     if (own) return this.objects.get(word)!.fields!.get(field) ?? this.word(undefined);
     if (field === 'deprecated') { const id = [...this.maps].find(([, map]) => map === word)?.[0]; if (!id) throw new Crash(); return this.shapes.get(id)?.dead ? 1 : 0; }
-    if (field === 'instance type') { const kind = [...this.maps].find(([, map]) => map === word)?.[0]; if (!kind) throw new Crash(); return TM_KINDS[kind as TmKind]; }
+    if (field === 'instance type') { const kind = [...this.maps].find(([, map]) => map === word)?.[0]; if (!kind) throw new Crash(); return TM_KINDS[kind as TmKind] ?? TM_KINDS.Oddball; }
+    if (field === 'undetectable') return word === this.maps.get(NOTHING) ? 1 : 0;
     if (!(word & 1n)) throw new Crash(T('把 Smi {#0} 当成地址去读', String(this.read(word))));
     const object = this.objects.get(word);
     if (!object) throw new Crash(T('读了一个没有对象的地址'));
-    if (field === 'map') return this.mapOf(object.map?.id ?? object.kind);
+    if (field === 'map') return this.mapOf(object.map?.id ?? (object.kind === 'Oddball' && object.value == null ? NOTHING : object.kind));
     if (field === 'properties') return object.array ?? (this.none ??= this.array());
     if (field === 'length and hash') return Math.ceil(object.fields!.size / 3) * 3;
     if (field === 'length') return (object.value as string).length;
@@ -860,6 +876,8 @@ function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
     return words[2];
   }
   if (name === 'TryMigrateInstance') { const map = heap.shapes.current(heap.mapId(words[0])); if (!map) return heap.word(0); heap.migrate(words[0], map); return words[0]; }
+  // Whoever asks for a function is about to go back to the interpreter, which looks it up itself.
+  if (name === 'LoadGlobalIC') return heap.word(undefined);
   const [left, right] = words.map((word) => { const value = heap.read(word); return { value, heap: typeof value === 'number' && heap.isHeapNumber(word) }; });
   if (name === 'NumberToString' || name === 'ToString') return heap.word(String(left.value));
   if (name.endsWith('ToNumber')) return heap.word(Number(left.value));
@@ -873,8 +891,10 @@ function runtime(name: string, heap: TmHeap, words: bigint[]): bigint {
 const ROUTE = 5000;
 const FREE = /^(Bitcast|TruncateInt64ToInt32|Projection|Phi)/;
 export const tmIsFree = (op: string) => FREE.test(op);
+/** What compiled code leaves to others: writes by way of the inline cache that belongs to a call, and calls of functions of the program. */
+export interface TmOutside { cached(node: number, object: bigint, value: bigint): TmCount; call(name: string, words: bigint[]): { value?: bigint; count: TmCount; crash?: string } }
 /** Runs machine code on tagged words. */
-export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<string, TmBuiltin>, /** Whether the code is wrong after this change. */ relies?: (change: TfWiden) => boolean, /** Writes by way of the inline cache that belongs to a call. */ cached?: (node: number, object: bigint, value: bigint) => TmCount): TmRun {
+export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<string, TmBuiltin>, /** Whether the code is wrong after this change. */ relies?: (change: TfWiden) => boolean, outside?: TmOutside): TmRun {
   const values = new Map<number, unknown>();
   const count = tmZero();
   let own = 0;
@@ -923,13 +943,18 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
         if (node.op === 'Call') {
           count.calls++;
           const name = node.value as string;
-          const target = library.get(name);
+          const target = node.callee ? undefined : library.get(name);
           if (!target) {
             const before = heap.changes.length;
             let made = inputs[2] as bigint;
-            if (name === 'StoreIC' && cached) Object.assign(count, tmAdd(count, cached(id, inputs[0] as bigint, made)));
+            if (node.callee) {
+              const { value, count: inner, crash } = outside!.call(name, inputs as bigint[]);
+              Object.assign(count, tmAdd(count, inner));
+              if (crash !== undefined) return { end: { kind: 'crash', reason: crash, node: id }, path, count, own, values, rounds, turns };
+              made = value!;
+            } else if (name === 'StoreIC' && outside) Object.assign(count, tmAdd(count, outside.cached(id, inputs[0] as bigint, made)));
             else made = runtime(name.replace('Runtime::', ''), heap, inputs as bigint[]);
-            if (!/^Runtime::TryMigrate|StoreIC/.test(name) && heap.isObject(made)) count.allocations++;
+            if (!node.callee && !/^Runtime::TryMigrate|StoreIC|LoadGlobalIC/.test(name) && heap.isObject(made)) count.allocations++;
             values.set(id, made);
             // The builtin has changed something this very code relies on: it is left as soon as the call returns.
             const change = relies && heap.changes.slice(before).find(relies);
@@ -992,6 +1017,7 @@ function operate(op: string, inputs: unknown[], value: TmNode['value']): unknown
     case 'Int32LessThanOrEqual': return bit(a <= b);
     case 'Uint32LessThan': return bit(a >>> 0 < b >>> 0);
     case 'Uint32LessThanOrEqual': return bit(a >>> 0 <= b >>> 0);
+    case 'Float64Abs': return Math.abs(a);
     case 'Float64Add': return a + b;
     case 'Float64Sub': return a - b;
     case 'Float64Mul': return a * b;

@@ -347,3 +347,72 @@ test('turbofan: the tables about writes stay inside the page on a phone', async 
     }
   }
 });
+
+test('turbofan: a call replaced by what the function does, and the stack frames behind it', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const boxes = region('节点图').locator('.tf-box');
+  const to = async (text: string) => { await slider.focus(); await page.keyboard.press('Home'); for (let step = 0; step < 40 && !(await status.innerText()).includes(text); step++) await page.keyboard.press('ArrowRight'); await expect(status).toContainText(text); };
+
+  await preset.selectOption('tf-call');
+  await to('建图');
+  await expect(boxes.filter({ hasText: 'JSCall[square]' })).toHaveCount(2);
+  await page.keyboard.press('ArrowRight');
+  await expect(status).toContainText('JSInliningHeuristic');
+  await expect(boxes.filter({ hasText: 'JSCall' })).toHaveCount(0);
+  await expect(boxes.filter({ hasText: 'SpeculativeNumberMultiply' })).toHaveCount(2);
+  await expect(region('每处调用怎么办').locator('tbody tr')).toHaveText([/square\(a\).*6 字节.*1.*内联，见到就换.*#7/, /square\(b\).*6 字节.*1.*内联，见到就换.*#8/]);
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect(region('编译以后的每次调用').locator('tbody tr')).toHaveText([/norm\(5, 6\).*61.*一样.*20.*42.*40/, /norm\(5, 1\.5\).*27\.25.*一样.*逆优化：not a Smi/]);
+  await expect(region('每个运算在各层变成什么').locator('.tf-levels > li').filter({ hasText: 'square(a)' }).first()).toContainText('换成了函数本身');
+
+  await preset.selectOption('tf-call-deep');
+  await slider.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await expect(region('逆优化补出来的栈帧').locator('tbody tr')).toHaveText([/double.*x \+ x/, /quad.*double\(double\(x\)\).*拿到返回值以后/, /next.*quad\(a\).*拿到返回值以后/]);
+});
+
+test('turbofan: calls that stay, and what may be called', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+  const compile = page.getByRole('button', { name: '编译并运行', exact: true });
+  const decisions = async () => { await slider.focus(); await page.keyboard.press('Home'); for (let step = 0; step < 40 && !(await status.innerText()).includes('把调用换成函数本身'); step++) await page.keyboard.press('ArrowRight'); return region('每处调用怎么办').locator('tbody tr'); };
+
+  await preset.selectOption('tf-call-rare');
+  await expect(await decisions()).toHaveText([/fine\(days - 30\).*0\.125.*保留调用：次数太少/]);
+  // Without the one long loan nobody has called fine at all.
+  await editor.fill((await editor.inputValue()).replace('lend(33);\n', ''));
+  await compile.click();
+  await expect(await decisions()).toHaveText([/fine\(days - 30\).*逆优化：从来没有执行过/]);
+
+  await preset.selectOption('tf-call');
+  await editor.fill(`// inlining off\n${await editor.inputValue()}`);
+  await compile.click();
+  await expect(await decisions()).toHaveText([/保留调用：内联关掉了/, /保留调用：内联关掉了/]);
+  await editor.fill((await editor.inputValue()).replace('return x * x;', 'return square(x);'));
+  await compile.click();
+  await expect(page.getByText('square 不能调用自己：这里没有递归。').first()).toBeVisible();
+});
+
+test('turbofan: the tables about calls stay inside the page on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/en/', '/de/']) {
+    await page.goto(`${path}?lab=turbofan`);
+    await page.locator('select').filter({ has: page.locator('option[value="tf-call-deep"]') }).first().selectOption('tf-call-deep');
+    const slider = page.getByRole('slider').first();
+    for (const step of [3, 11, 12]) {
+      await slider.fill(String(step));
+      await expect(page.locator('.tf-view table').first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    }
+  }
+});
