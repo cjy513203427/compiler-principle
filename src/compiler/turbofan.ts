@@ -1,10 +1,10 @@
 import { sentences, T } from '../i18n';
 import { CompileError, type Diagnostic } from './model';
-import { tfBuild, tfGeneric, tfInside, tfJoin, tfKnown, tfLabel, tfObserve, tfOrigin, tfPath, tfPeel, tfRepresent, tfResume, TF_FIRST, TF_INTEGER, TF_LEAST, TF_LOOKUP, TF_SMALL, TF_UNSEEN, tfSequence, tfSpecialize, tfTyped, tfWithin, type TfChoice, type TfCounter, type TfFeedback, type TfGraph, type TfHeld, type TfHint, type TfMerge, type TfNode, type TfPeeled, type TfPoint, type TfRead, type TfRewrite, type TfTarget, type TfTidy, type TfWhole } from './turbograph';
+import { tfBuild, tfGeneric, tfInside, tfJoin, tfKeyOf, tfKnown, tfLabel, tfObserve, tfOrigin, tfPath, tfPeel, tfPlan, tfRepresent, tfResume, TF_FIRST, TF_INTEGER, TF_LEAST, TF_LOOKUP, TF_SMALL, TF_UNSEEN, tfSequence, tfSpecialize, tfTyped, tfWithin, type TfChoice, type TfCounter, type TfFeedback, type TfGraph, type TfHeld, type TfHint, type TfMerge, type TfNode, type TfPeeled, type TfPlan, type TfPoint, type TfRead, type TfRewrite, type TfTarget, type TfTidy, type TfWhole } from './turbograph';
 import { tfSize } from './turbosize';
-import { parseTurbo, TF_BUILTIN, TF_LIMITS, tfIsObject, tfIsQuiet, tfOddSide, tfOperate, tfText, type TfArgument, type TfCall, type TfCondition, type TfExpr, type TfFunction, type TfObject, type TfOperator, type TfSite, type TfSmi, type TfSource, type TfSpan, type TfStmt, type TfStore, type TfValue } from './turbolang';
+import { parseTurbo, TF_BUILTIN, TF_LIMITS, tfIsEquality, tfIsObject, tfIsQuiet, tfOddSide, tfOperate, tfText, type TfArgument, type TfCall, type TfCondition, type TfExpr, type TfFunction, type TfObject, type TfOperator, type TfSite, type TfSmi, type TfSource, type TfSpan, type TfStmt, type TfStore, type TfValue } from './turbolang';
 import { tmAdd, tmHeld, TmHeap, tmIsFree, tmLibrary, tmLoadCache, tmLower, tmRun, tmStoreCache, tmZero, TM_CALL, type TmBuiltin, type TmCode, type TmCount, type TmRun } from './turbomachine';
-import { tfArraySize, tfCacheAdd, tfCacheText, tfHasRoom, TfMaps, TF_GROWS, type TfCache, type TfFieldRep, type TfMap, type TfThing, type TfWiden } from './turboshape';
+import { tfArraySize, tfCacheAdd, tfCacheText, tfHasRoom, tfIsThing, TfMaps, tfFieldRep, TF_GROWS, type TfCache, type TfFieldRep, type TfHolds, type TfMap, type TfPrototype, type TfThing, type TfWiden } from './turboshape';
 
 // Lab 94: what happens to a JavaScript operator between the interpreter and the processor. The interpreter runs builtins
 // and notes down what it sees; the compiler turns the operators into a graph and lowers it level by level; the machine
@@ -19,15 +19,18 @@ export interface TfAsked { site: number; left: TfHeld | string; right: TfHeld | 
 export interface TfInterpreted { value?: TfValue; crash?: { site?: number; reason: string }; count: TmCount; seen: TfSeen[]; asked: TfAsked[]; /** How many rounds of loops ended. */ rounds: number }
 export interface TfDeopt { reason: string; site: number; /** The calls in which the check is that failed. */ from: number[]; /** The operator at which the interpreter goes on, and how many rounds of loops were done by then. */ resume: number; rounds: number; /** That operator is a call, and the interpreter begins with looking up the name. */ looks?: boolean; /** The calls in which that operator is, the outer one first: the functions around go on behind these. */ path: number[]; /** The operator itself is done; a call in it changed this. */ change?: TfWiden }
 /** An object given to a call. One that is written out there is made for it; one with a name was made before. */
-export interface TfMade { param: number; name?: string; map: string; /** How its properties are kept. */ reps: TfFieldRep[]; /** What making it did to maps. */ changes: TfWiden[]; before: TfThing; /** What it looks like once the call is over. */ left?: TfThing; /** What JavaScript leaves in it. */ expected?: [string, TfValue][] }
+export interface TfMade { param: number; name?: string; map: string; /** How its properties are kept. */ reps: TfFieldRep[]; /** What making it did to maps. */ changes: TfWiden[]; before: TfThing; /** What it looks like once the call is over. */ left?: TfThing; /** What JavaScript leaves in it. */ expected?: TfPlain }
+/** An object that a call can reach: `path` says how, such as `p`, or `p.a` for one inside another. */
+export interface TfReached { path: string; before: TfThing; left: TfThing }
 /** An object with a name, when it is made. */
-export interface TfBorn { name: string; map: string; changes: TfWiden[] }
+export interface TfBorn { name: string; map: string; thing: TfThing; changes: TfWiden[] }
 /** What an inline cache holds after a call from compiled code. */
 export interface TfNoted { site: number; after: TfFeedback }
 export interface TfCallRun {
   call: number;
   args: TfArgument[];
   made: TfMade[];
+  reached: TfReached[];
   /** The objects with a name that were made since the last call. */
   born: TfBorn[];
   /** Which compiled code the call belongs to. */
@@ -38,6 +41,8 @@ export interface TfCallRun {
   crash?: string;
   optimized?: { run: TmRun; heap: TmHeap; /** What its calls of an inline cache have noted. */ noted: TfNoted[] };
   deopt?: TfDeopt;
+  /** The compiled code contains this map, which is out of use: V8 does not install such code. */
+  stale?: string;
   /** The compiled code relied on this property; it was thrown away before it could run. */
   broken?: TfWiden;
   interpreted?: TfInterpreted;
@@ -48,17 +53,17 @@ export interface TfCallRun {
   apart?: TmCount;
 }
 /** What became of one call. `path` are the calls around it, the outer one first. */
-export interface TfDecision { site: number; path: number[]; callee: string; /** How often it runs for every run of the whole code. */ often?: number; /** How many bytes of bytecode the function has. */ size: number; /** In which turn a longer function was put in; small ones go in at once. */ turn?: number; what: 'inlined' | 'rare' | 'unseen' | 'off'; /** The nodes that came in its place. */ nodes: number[] }
+export interface TfDecision { site: number; path: number[]; callee: string; /** How often it runs for every run of the whole code. */ often?: number; /** How many bytes of bytecode the function has; missing if it could be one of several. */ size?: number; /** In which turn a longer function was put in; small ones go in at once. */ turn?: number; /** The function a method was the last time, checked before every call. */ asked?: boolean; what: 'inlined' | 'rare' | 'unseen' | 'off' | 'many'; /** The nodes that came in its place. */ nodes: number[] }
 /** The nodes one operator of the program became on each level. */
 export interface TfLevels { site: number; /** A call that was replaced by what the function does. */ inlined?: boolean; hint?: TfFeedback; built: string; typed: string[]; lowered: string[]; machine: number }
 /** The code made at one `%OptimizeFunctionOnNextCall`. */
 export interface TfCompile { hints: (TfFeedback | undefined)[]; final: TfGraph; code: TmCode; levels: TfLevels[]; reads: TfRead[]; maps: TfMap[]; resume: Map<number, TfPoint>; /** The loops whose first round stands in front of them. */ peeled: number[] }
 type Shared = { message: string };
 export type TfFrame = Shared & (
-  | { kind: 'feedback'; call: number; seen: TfSeen[]; asked: TfAsked[]; made: TfMade[]; maps: TfMap[]; hints: (TfFeedback | undefined)[]; value: TfValue; crash?: string; count: TmCount }
+  | { kind: 'feedback'; call: number; seen: TfSeen[]; asked: TfAsked[]; made: TfMade[]; reached: TfReached[]; maps: TfMap[]; classes: TfPrototype[]; hints: (TfFeedback | undefined)[]; value: TfValue; crash?: string; count: TmCount }
   | { kind: 'build'; graph: TfGraph; round: number }
   | { kind: 'inline'; graph: TfGraph; decisions: TfDecision[]; round: number }
-  | { kind: 'access'; graph: TfGraph; reads: TfRead[]; maps: TfMap[]; round: number }
+  | { kind: 'access'; graph: TfGraph; reads: TfRead[]; maps: TfMap[]; classes: TfPrototype[]; round: number }
   | { kind: 'typed'; graph: TfGraph; rewrites: TfRewrite[]; merged: TfMerge[]; /** The variables of loops whose range follows from their start, their step and the condition. */ counters: [number, TfCounter][]; round: number }
   | { kind: 'peeled'; graph: TfGraph; peeled: TfPeeled[]; whole: TfWhole[]; rewrites: TfRewrite[]; merged: TfMerge[]; round: number }
   | { kind: 'needs'; graph: TfGraph; choices: TfChoice[]; round: number }
@@ -67,7 +72,7 @@ export type TfFrame = Shared & (
   | { kind: 'machine'; code: TmCode; round: number }
   | { kind: 'kept'; round: number }
   | { kind: 'builtin'; name: string }
-  | { kind: 'call'; run: TfCallRun; maps: TfMap[] }
+  | { kind: 'call'; run: TfCallRun; maps: TfMap[]; classes: TfPrototype[] }
   | { kind: 'complete' }
 );
 export interface TfAnalysis {
@@ -78,7 +83,7 @@ export interface TfAnalysis {
   sites: TfSite[];
   compiles: TfCompile[];
   library: TmBuiltin[];
-  warm: { args: TfArgument[]; made: TfMade[]; born: TfBorn[]; expected: TfValue; run: TfInterpreted }[];
+  warm: { args: TfArgument[]; made: TfMade[]; reached: TfReached[]; born: TfBorn[]; expected: TfValue; run: TfInterpreted }[];
   calls: TfCallRun[];
   frames: TfFrame[];
 }
@@ -86,12 +91,12 @@ export type TfResult = { ok: true; analysis: TfAnalysis } | { ok: false; issue: 
 
 export const tfCallText = (fn: TfFunction, args: TfArgument[]) => `${fn.name}(${args.map(tfText).join(', ')})`;
 /** What an operator looks like in the program. In `p.x += 1` the addition has the same place as the write, which is told apart. */
-export const tfSiteText = (source: string, site: TfSpan | TfSite) => ('kind' in site && site.kind === 'store' && site.again ? `${site.object}.${site.field} = …` : source.slice(site.start, site.end));
+export const tfSiteText = (source: string, site: TfSpan | TfSite) => ('kind' in site && site.kind === 'store' && site.again ? `${source.slice(site.object.start, site.object.end)}.${site.field} = …` : source.slice(site.start, site.end));
 export const tfSame = (a: TfValue, b: TfValue) => Object.is(a, b);
-export const tfHintName = (hint?: TfFeedback) => (hint === undefined ? '—' : typeof hint === 'string' ? hint : 'target' in hint ? hint.target : tfCacheText(hint));
+export const tfHintName = (hint?: TfFeedback) => (hint === undefined ? '—' : typeof hint === 'string' ? hint : 'target' in hint ? (hint.many ? T('不止一个') : hint.target) : tfCacheText(hint));
 /** What a hint means, in words. */
 export function tfHintText(hint: TfFeedback): string {
-  if (typeof hint !== 'string') return 'target' in hint ? T('只调用过 {#0}，一共 {#1} 次', hint.target, hint.count) : hint.many ? T('隐藏类太多，不再记') : hint.maps.length > 1 ? T('多态：见过 {#0} 个隐藏类', hint.maps.length) : T('单态：只见过一个隐藏类');
+  if (typeof hint !== 'string') return 'target' in hint ? hint.many ? T('调用过不止一个函数，一共 {#0} 次', hint.count) : T('只调用过 {#0}，一共 {#1} 次', hint.target, hint.count) : hint.many ? T('隐藏类太多，不再记') : hint.maps.length > 1 ? T('多态：见过 {#0} 个隐藏类', hint.maps.length) : T('单态：只见过一个隐藏类');
   switch (hint) {
     case 'SignedSmall': return T('两边和结果都是 Smi');
     case 'SignedSmallInputs': return T('两边都是 Smi，结果不是');
@@ -100,41 +105,76 @@ export function tfHintText(hint: TfFeedback): string {
     case 'NumberOrBoolean': return T('有过 true 和 true、false 和 false 相比');
     case 'InternalizedString': return T('两边都是内部化字符串');
     case 'String': return T('两边都是字符串');
+    case 'Receiver': return T('两边都是对象');
     case 'ReceiverOrNullOrUndefined': return T('左边是对象、null 或 undefined');
     case 'Any': return T('什么都有过，不再推测');
   }
 }
 /** What creating an object changed, in words. */
-export function tfWidenText({ map, field, from, to, next, dead, written }: TfWiden): string {
+export function tfWidenText({ map, field, from, to, next, dead, written, kind, left, method }: TfWiden): string {
+  if (method) return written ? T('{#0}.{#1} 换成了另一个函数，从此不再算常量', map, field) : T('{#0}.{#1} 又换了一个函数', map, field);
+  if (left) return T('有一个对象离开了 {#0}：从此不能说“隐藏类是 {#0} 的对象不会再变”', map);
   if (written) return T('{#0} 的属性 {#1} 第一次被改，从此不再算常量', map, field);
+  if (kind && !dead && from === to) return T('{#0} 的属性 {#1} 里原来都是隐藏类为 {#2} 的对象，现在来了别的，从此可以是任何对象', map, field, kind);
   if (dead && !next) return T('{#0} 也有这个只放小整数的 {#1}，一起停用', map, field);
   return next ? T('{#0} 的属性 {#1} 原来只放 {#2}，现在来了小数：换成新的隐藏类 {#3}', map, field, from, next) : T('{#0} 的属性 {#1} 从 {#2} 放宽成 {#3}', map, field, from, to);
 }
 /** The same for several changes; where one thing happened to more than one map, it is said once. */
 function widenTexts(changes: TfWiden[]): string[] {
   const alike = new Map<string, TfWiden[]>();
-  for (const change of changes) { const key = JSON.stringify({ ...change, map: '' }); alike.set(key, [...(alike.get(key) ?? []), change]); }
+  // That an object leaves its map is told where it matters: when compiled code relied on it.
+  for (const change of changes) { if (change.left) continue; const key = JSON.stringify({ ...change, map: '' }); alike.set(key, [...(alike.get(key) ?? []), change]); }
   return [...alike.values()].map((list) => T('{#0}。', tfWidenText({ ...list[0], map: list.map(({ map }) => map).join(T('、')) })));
 }
-export const tfThingText = ({ fields }: TfThing) => (!fields.length ? '{}' : `{ ${fields.map(([name, { value }]) => `${name}: ${tfText(value)}`).join(', ')} }`);
+/** An object with everything that is inside it; where it is found inside itself, there is only a dot. */
+export function tfThingText(thing: TfThing, around: TfThing[] = []): string {
+  if (around.includes(thing)) return '…';
+  return bracket(thing.of, thing.fields.map(([name, { value }]) => `${name}: ${tfIsThing(value) ? tfThingText(value, [...around, thing]) : tfText(value)}`));
+}
+export function tfPlainText(plain: TfPlain, around: TfPlain[] = []): string {
+  if (around.includes(plain)) return '…';
+  return bracket(plain.of, [...plain.fields].map(([name, value]) => `${name}: ${value instanceof TfPlain ? tfPlainText(value, [...around, plain]) : tfText(value)}`));
+}
+const bracket = (of: string | undefined, inner: string[]) => `${of ? `${of} ` : ''}${inner.length ? `{ ${inner.join(', ')} }` : '{}'}`;
+/** Whether an object holds what JavaScript leaves in it, and so do those it leads to. */
+function alike(thing: TfThing, plain: TfPlain, met = new Map<TfThing, TfPlain>()): boolean {
+  if (met.has(thing)) return met.get(thing) === plain;
+  met.set(thing, plain);
+  const names = [...plain.fields.keys()];
+  return thing.of === plain.of && names.length === thing.fields.length && thing.fields.every(([name, { value }], index) => {
+    const other = plain.fields.get(name);
+    return names[index] === name && (tfIsThing(value) ? other instanceof TfPlain && alike(value, other, met) : !(other instanceof TfPlain) && tfSame(value, other as TfValue));
+  });
+}
 /** Whether the objects hold what JavaScript leaves in them. */
-export const tfLeftRight = (made: TfMade[]) => made.every(({ left, expected }) => left!.fields.every(([name, { value }], index) => expected![index][0] === name && tfSame(value, expected![index][1])));
+export const tfLeftRight = (made: TfMade[]) => { const met = new Map<TfThing, TfPlain>(); return made.every(({ left, expected }) => alike(left!, expected!, met)); };
 
 type TfRing = TfSite & { kind: 'call' };
 /** Runs the statements of the function; what an operator, a read and a test do is up to the caller. */
-interface Machine<Value> { /** Another round of a loop is done. */ round(): void; /** A call begins: the name is looked up. */ look(site: TfRing): void; /** `run` does what the function does. */ call(site: TfRing, args: Value[], run: () => Value): Value; constant(value: TfValue): Value; operator(site: TfSite & { kind: 'operator' }, args: Value[]): Value; load(site: TfSite & { kind: 'load' }, object: Value): Value; store(site: TfStore, object: Value, value: Value): void; truth(value: Value): boolean }
+interface Machine<Value> { /** Another round of a loop is done. */ round(): void; /** A call begins: the name is looked up. */ look(site: TfRing): void; /** `run` does what the function does. */ /** The function that a method turned out to be. */ target(site: TfRing, method: Value): TfFunction; call(site: TfRing, target: TfFunction, args: Value[], run: () => Value): Value; constant(value: TfValue): Value; operator(site: TfSite & { kind: 'operator' }, args: Value[]): Value; load(site: TfSite & { kind: 'load' }, object: Value): Value; store(site: TfStore, object: Value, value: Value): void; truth(value: Value): boolean }
 function execute<Value>(source: Pick<TfSource, 'helpers'>, fn: TfFunction, args: Value[], machine: Machine<Value>): Value {
   const names = new Map(fn.params.map((name, index) => [name, args[index]]));
+  /** The object that `p.a.x += 1` has found for its read and its write. */
+  let held: Value;
   const value = (expr: TfExpr): Value => {
     switch (expr.kind) {
       case 'constant': return machine.constant(expr.value);
       case 'name': return names.get(expr.name)!;
       case 'choice': return value(test(expr.condition) ? expr.yes : expr.no);
-      case 'load': return machine.load(expr, names.get(expr.object)!);
+      case 'held': return held;
+      case 'load': return machine.load(expr, value(expr.object));
       case 'call': {
+        if (expr.method) {
+          const own = value(expr.method.object);
+          const method = machine.load(expr.method, own);
+          const given = [own, ...expr.args.map(value)];
+          const target = machine.target(expr, method);
+          return machine.call(expr, target, given, () => execute(source, target, given, machine));
+        }
         machine.look(expr);
         const given = expr.args.map(value);
-        return machine.call(expr, given, () => execute(source, source.helpers.find((item) => item.name === expr.callee)!, given, machine));
+        const target = source.helpers.find((item) => item.name === expr.callee)!;
+        return machine.call(expr, target, given, () => execute(source, target, given, machine));
       }
       case 'operator': return machine.operator(expr, expr.args.map(value));
     }
@@ -155,7 +195,7 @@ function execute<Value>(source: Pick<TfSource, 'helpers'>, fn: TfFunction, args:
         case 'break':
         case 'continue': return item.kind;
         case 'assign': names.set(item.name, value(item.value)); break;
-        case 'store': machine.store(item, names.get(item.object)!, value(item.value)); break;
+        case 'store': { const own = value(item.object); held = own; machine.store(item, own, value(item.value)); break; }
         case 'if': { const done = test(item.condition) ? statements(item.then) : statements(item.otherwise ?? []); if (done) return done; break; }
         case 'loop': while (!item.condition || test(item.condition)) {
           const done = statements(item.body);
@@ -175,36 +215,52 @@ class Endless extends Error {}
 /** Counts the operators and the rounds of one call. */
 const meter = () => { let steps = 0; return () => { if (++steps > TF_LIMITS.steps) throw new Endless(); }; };
 /** An object as JavaScript sees it. */
-type Plain = Map<string, TfValue>;
-/** `null` and `undefined` have no properties: JavaScript throws. */
-class Nothing extends Error { constructor(readonly site: TfSite & { field: string }, readonly value: null | undefined) { super(); } }
-const there = (site: TfSite & { field: string }, object: TfValue | Plain) => { if (object == null) throw new Nothing(site, object as null | undefined); return object as Plain; };
-/** The function as JavaScript runs it. */
-const reference = (source: TfSource, args: (TfValue | Plain)[], step = meter()): TfValue => execute<TfValue | Plain>(source, source.fn, args, {
+export class TfPlain {
+  constructor(readonly fields: Map<string, TfValue | TfPlain>, readonly of?: string) {}
+  /** The same, and all it leads to, as it is now. */
+  copy(done = new Map<TfPlain, TfPlain>()): TfPlain {
+    if (done.has(this)) return done.get(this)!;
+    const made = new TfPlain(new Map(), this.of);
+    done.set(this, made);
+    this.fields.forEach((value, name) => made.fields.set(name, value instanceof TfPlain ? value.copy(done) : value));
+    return made;
+  }
+}
+type Any = TfValue | TfPlain | TfFunction;
+/** What the page leaves out: JavaScript throws, or turns an object into something else. */
+class Odd extends Error { constructor(readonly at: TfSite & { kind: 'load' | 'store' | 'operator' | 'call' }, readonly value: Any) { super(); } }
+const there = (site: TfSite & { kind: 'load' | 'store' }, object: Any) => { if (!(object instanceof TfPlain)) throw new Odd(site, object); return object; };
+/** The function as JavaScript runs it. `find` gives the method of a class. */
+const reference = (source: TfSource, args: Any[], find: (of: string, method: string) => TfFunction | undefined, step = meter()): Any => execute<Any>(source, source.fn, args, {
   round: step,
   look: () => {},
-  call: (_, __, run) => { step(); return run(); },
+  target: (site, method) => { if (!isFunction(method)) throw new Odd(site, method); return method; },
+  call: (_, __, ___, run) => { step(); return run(); },
   constant: (value) => value,
-  operator: (site, values) => { step(); return tfOperate(site.operator, values[0] as TfValue, values[1] as TfValue); },
-  load: (site, object) => there(site, object).get(site.field),
-  store: (site, object, value) => { step(); there(site, object).set(site.field, value as TfValue); },
+  operator: (site, values) => {
+    step();
+    if (tfIsEquality(site.operator)) return (values[0] === values[1]) === (site.operator === '===');
+    const object = values.find((value) => value instanceof TfPlain);
+    if (object) throw new Odd(site, object);
+    return tfOperate(site.operator, values[0] as TfValue, values[1] as TfValue);
+  },
+  load: (site, object) => { const { of, fields } = there(site, object); return fields.get(site.field) ?? (site.method && of ? find(of, site.field) : fields.get(site.field)); },
+  store: (site, object, value) => { step(); there(site, object).fields.set(site.field, value as TfValue | TfPlain); },
   truth: (value) => !!value,
-}) as TfValue;
+});
+const isFunction = (value: Any): value is TfFunction => typeof value === 'object' && value !== null && !(value instanceof TfPlain);
 
-/** One call with the objects it is given. */
-interface Call { args: TfArgument[]; made: TfMade[]; born: TfBorn[]; plain: (TfValue | Plain)[] }
-/** The words a call is given. An object with a name that is given twice is one object. */
-const wordsOf = ({ args, made }: Call, heap: TmHeap, shapes: TfMaps = heap.shapes) => {
+/** One call with the objects it is given. `named` are all objects with a name, which others may lead to. */
+interface Call { args: TfArgument[]; made: TfMade[]; born: TfBorn[]; plain: (TfValue | TfPlain)[]; /** The methods that were replaced. */ patched: TfWiden[]; named: TfThing[]; reached: TfReached[] }
+/** The words a call is given, and where every object is. One that is given twice, or found in two places, is one object. */
+const wordsOf = ({ args, made, named }: Call, heap: TmHeap, shapes: TfMaps = heap.shapes) => {
   const placed = new Map<TfThing, bigint>();
-  return args.map((value, index) => {
-    if (!tfIsObject(value)) return heap.word(value);
-    const { before } = made.find((item) => item.param === index)!;
-    if (!placed.has(before)) placed.set(before, heap.object(before, shapes));
-    return placed.get(before)!;
-  });
+  const words = args.map((value, index) => (tfIsObject(value) ? heap.object(made.find((item) => item.param === index)!.before, shapes, placed) : heap.word(value)));
+  for (const thing of named) heap.object(thing, shapes, placed);
+  return { words, placed };
 };
 /** For a call that the optimized code has begun: where it stopped, and the objects and maps as they were before. */
-interface Rest { from: TfPoint & { /** The calls in which that is, the outer one first. */ path: number[]; /** The operator there is done already. */ behind?: boolean }; words: bigint[]; shapes: TfMaps; called: (path: number[]) => boolean }
+interface Rest { from: TfPoint & { /** The calls in which that is, the outer one first. */ path: number[]; /** The operator there is done already. */ behind?: boolean }; words: bigint[]; /** For each copy the object it was made of. */ own: Map<bigint, bigint>; shapes: TfMaps; called: (path: number[]) => boolean }
 /** What the interpreter has noted: the feedback, and how often each function was run from its start. */
 interface Notes { hints: (TfFeedback | undefined)[]; runs: Map<string, number> }
 const copied = ({ hints, runs }: Notes): Notes => ({ hints: [...hints], runs: new Map(runs) });
@@ -249,8 +305,7 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
   const arrive = (site: number) => reached(site, false);
   const called = (site: number) => rest?.called([...path, site]) ?? true;
   /** What the optimized code did is done once more on copies of the objects; from then on the objects themselves count. */
-  const own = new Map(rest?.words.map((word, index) => [word, words[index]]));
-  const real = (word: bigint) => own.get(word) ?? word;
+  const real = (word: bigint) => rest?.own.get(word) ?? word;
   const step = meter();
   /** The optimized code had a number of its own computing in a register; the interpreter gets a small integer where one will do. */
   const handed = (site: number, made: bigint) => { const value = heap.read(made); return !on && !called(site) && typeof value === 'number' ? heap.word(value) : made; };
@@ -262,15 +317,16 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
   const run = () => execute<bigint>(source, fn, rest?.words ?? words, {
     round: () => { rounds++; step(); },
     look: ({ site }) => arrive(site + TF_LOOKUP),
-    call: ({ site, callee }, _, inner) => {
+    target: (_, method) => source.helpers.find((item) => item.name === heap.closureOf(method))!,
+    call: ({ site }, { name }, _, inner) => {
       arrive(site);
       step();
       const before = hints[site] as TfTarget | undefined;
-      const hint: TfTarget = { target: callee, count: 1 };
-      const after = { ...hint, count: (before?.count ?? 0) + 1 };
+      const hint: TfTarget = { target: name, count: 1 };
+      const after: TfTarget = { ...(before && (before.many || before.target !== name) ? { target: '', many: true } : { target: name }), count: (before?.count ?? 0) + 1 };
       const [learns, turn] = [on, rounds];
       if (on) { hints[site] = after; count = tmAdd(count, TM_CALL); }
-      begin(source.helpers.find((item) => item.name === callee)!);
+      begin(source.helpers.find((item) => item.name === name)!);
       path.push(site);
       const made = inner();
       path.pop();
@@ -295,21 +351,22 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
       const run = tmRun(tmLoadCache(field, before, maps), [object], heap, library);
       count = tmAdd(tmAdd(count, run.count), TM_CALL);
       const { word: made } = run.end as { word: bigint };
-      note(site, { maps: [map], many: false }, run.count.calls ? spread(maps, 'load', field, before, map, tfCacheAdd(before, map, maps, maps.get(map).reps[maps.get(map).names.indexOf(field)] ?? 'Tagged')) : before!, { map, result: tmHeld(heap, made) });
+      note(site, { maps: [map], many: false }, run.count.calls ? spread(maps, 'load', field, before, map, tfCacheAdd(before, map, maps, maps.get(map).reps[maps.get(map).names.indexOf(field)] ?? 'Tagged', undefined, heap.closureOf(made) !== undefined)) : before!, { map, result: tmHeld(heap, made) });
       return made;
     },
-    store: ({ site, field }, given, value) => {
+    store: ({ site, field }, given, handedOn) => {
       arrive(site);
       step();
-      if (!on) { heap.assign(given, field, value, rest!.shapes); reached(site, true); return; }
-      const object = real(given);
+      if (!on) { heap.assign(given, field, handedOn, rest!.shapes); reached(site, true); return; }
+      const [object, value] = [real(given), real(handedOn)];
       const before = hints[site] as TfCache | undefined;
       const done = storeCached(field, before, object, value, heap, library);
       count = tmAdd(tmAdd(count, done.count), TM_CALL);
       note(site, done.seen, done.after!, { map: done.map, result: tmHeld(heap, value), ...(done.changes.length && { changes: done.changes }) });
     },
-    operator: ({ site, operator, args }, inputs) => {
+    operator: ({ site, operator, args }, given) => {
       step();
+      const inputs = on ? given.map(real) : given;
       // Next to undefined, null, true or false the interpreter compares two words itself; it calls nothing and notes nothing.
       if (tfOddSide(args)) {
         const word = heap.word((inputs[0] === inputs[1]) === (operator === '==='));
@@ -319,7 +376,7 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
       }
       arrive(site);
       const [left, right] = inputs.map((item) => tmHeld(heap, item));
-      const { result, hint } = tfObserve(operator, smi, left, right);
+      const { result, hint } = tfObserve(operator, smi, left, right, inputs[0] === inputs[1]);
       note(site, hint, tfJoin(hints[site] as TfHint | undefined, hint), { left, right, result });
       // What the optimized code computed itself is right, even if the builtin is not.
       if (!on && !called(site)) return heap.word(result.value, false, result.loose);
@@ -335,7 +392,7 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
   try {
     begin(fn);
     const word = run();
-    return { word, ...(crash ? { crash } : { value: heap.read(word) }), count, seen, asked, rounds };
+    return { word: on ? real(word) : word, ...(crash ? { crash } : { value: heap.read(word) }), count, seen, asked, rounds };
   } catch (error) {
     // A builtin that compares wrongly can keep a loop going for ever.
     if (error instanceof Endless) return { crash: crash ?? { reason: T('循环停不下来') }, count, seen, asked, rounds };
@@ -345,19 +402,23 @@ function interpret(source: TfSource, words: bigint[], heap: TmHeap, library: Map
 
 /** What became of the calls, in the order in which they stand in the code. */
 function decisionsOf(graph: TfGraph, { helpers, sites, inlining, smi }: TfSource): TfDecision[] {
-  const sizeOf = (callee: string) => tfSize(helpers.find((item) => item.name === callee)!, smi);
-  const list: TfDecision[] = graph.inlined.map(({ id, site, callee, often, size, turn }) => ({ site: tfOrigin(site), path: tfPath(graph, site), callee, often, size, ...(size > TF_SMALL && { turn }), what: 'inlined', nodes: [...graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) === id).map((node) => node.id) }));
+  const target = (callee: string) => { const found = helpers.find((item) => item.name === callee); return found && { size: tfSize(found, smi) }; };
+  /** Which function it is, is asked right before the call. */
+  const asked = (site: number) => [...graph.nodes.values()].some((node) => node.op === 'CheckIf' && node.value === 'WrongCallTarget' && node.site === site);
+  const list: TfDecision[] = graph.inlined.map(({ id, site, callee, often, size, turn }) => ({ site: tfOrigin(site), path: tfPath(graph, site), callee, often, size, ...(size > TF_SMALL && { turn }), ...(asked(site) && { asked: true }), what: 'inlined', nodes: [...graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) === id).map((node) => node.id) }));
   // A call that never ran leaves the name that was looked up, or the place where the code gives up.
   const rest = [...graph.nodes.values()].filter((node) => /^JS(Call|LoadGlobal)$/.test(node.op) || (node.op === 'Deoptimize' && node.value === TF_UNSEEN.call));
   const keyOf = (node: TfNode) => [...tfPath(graph, node.site!), tfOrigin(node.site!)].join();
   const kept = [...new Set(rest.map(keyOf))].map((key): TfDecision => {
     const [first] = rest.filter((node) => keyOf(node) === key).sort((a, b) => Number(b.op === 'JSCall') - Number(a.op === 'JSCall'));
     const site = tfOrigin(first.site!);
-    const { callee } = sites[site] as TfRing;
-    return { site, path: tfPath(graph, first.site!), callee, size: sizeOf(callee), nodes: [], ...(first.op === 'JSCall' ? { often: first.often, what: inlining ? 'rare' : 'off' } : { what: 'unseen' }) };
+    const callee = first.op === 'JSCall' ? first.value as string : (sites[site] as TfRing).callee;
+    return { site, path: tfPath(graph, first.site!), callee, ...target(callee), nodes: [], ...(asked(first.site!) && { asked: true }), ...(first.op === 'JSCall' ? { often: first.often, what: !inlining ? 'off' : first.open && first.often! >= TF_LEAST ? 'many' : 'rare' } : { what: 'unseen' }) };
   });
-  return [...list, ...kept].sort((a, b) => [...a.path, a.site].map((call, index) => call - ([...b.path, b.site][index] ?? -1)).find((far) => far) ?? -1);
+  return [...list, ...kept].sort((a, b) => [...a.path, a.site].map((call, index) => call - ([...b.path, b.site][index] ?? -1)).find((far) => far) ?? a.path.length - b.path.length);
 }
+/** The function an operator is written in. */
+export const tfOwner = ({ fn, helpers }: Pick<TfSource, 'fn' | 'helpers'>, site: number) => helpers.find(({ first, last }) => site >= first && site < last) ?? fn;
 /** Something in a function that was put in place of calls. */
 export const tfAround = (sites: TfSite[], code: string, path: number[]) => path.map((site) => tfSiteText(code, sites[site])).join(' → ');
 const insideOf = (sites: TfSite[], code: string) => (what: string, path: number[]) => (path.length ? T('{#0} 里的 {#1}', tfAround(sites, code, path), what) : what);
@@ -371,11 +432,17 @@ function levelsOf(sites: TfSite[], hints: (TfFeedback | undefined)[], graphs: { 
 }
 function decisionText(list: TfDecision[]): string[] {
   const of = (what: TfDecision['what']) => list.filter((item) => item.what === what);
-  const [inlined, rare, unseen, off] = [of('inlined'), of('rare'), of('unseen'), of('off')];
+  const [inlined, rare, unseen, off, many] = [of('inlined'), of('rare'), of('unseen'), of('off'), of('many')];
+  const places = (items: TfDecision[]) => new Set(items.map(({ path, site }) => [...path, site].join())).size;
+  const split = places(inlined.filter((item) => inlined.some((other) => other !== item && other.site === item.site && other.path.join() === item.path.join())));
+  const asked = places(list.filter((item) => item.asked));
   const twice = [...new Set(inlined.map((item) => item.callee))].filter((name) => inlined.filter((item) => item.callee === name).length > 1);
   const late = inlined.filter((item) => item.turn !== undefined);
   return [
-    ...(inlined.length ? [T('{#0} 处调用换成函数本身做的事，这叫内联（inlining）：实参直接接到用参数的地方，返回值直接交给用结果的地方，查函数名和调用都省掉了。', inlined.length)] : []),
+    ...(inlined.length ? [T('{#0} 处调用换成函数本身做的事，这叫内联（inlining）：实参直接接到用参数的地方，返回值直接交给用结果的地方，找函数和调用都省掉了。', places(inlined))] : []),
+    ...(split ? [T('{#0} 处调用见过不止一个类：每个类的方法各换进来一份，运行时看是哪个函数，就走哪条路。', split)] : []),
+    ...(asked ? [T('{#0} 处的方法是从原型里读出来的，以前每次都是同一个函数，这次却不一定。所以调用以前先比一比，不是它就逆优化。', asked)] : []),
+    ...(many.length ? [T('{#0} 处的方法是从原型里读出来的，调用过的函数又不止一个：编译的时候不知道会是谁，保留调用。', many.length)] : []),
     ...(inlined.some((item) => item.path.length) ? [T('换进来的函数里还有调用，照样能换。')] : []),
     ...(twice.length ? [T('{#0} 换进来不止一次：每处各有一份，各自接着优化。可是反馈只有一份，是几处调用混在一起记的。', twice.join(T('、')))] : []),
     ...(late.length ? [T('字节码不超过 {#0} 个字节的函数，V8 见到就换；{#1} 更长，要排队：执行得多的先换。', TF_SMALL, [...new Set(late.map((item) => item.callee))].join(T('、')))] : []),
@@ -409,10 +476,11 @@ function analyze(code: string, apart = false): TfAnalysis {
   const maps = new TfMaps(smi);
   const frames: TfFrame[] = [];
   const textOf = (site: number) => tfSiteText(code, sites[tfOrigin(site)]);
+  const methodAt = ({ site }: TfRead) => { const item = sites[tfOrigin(site)]; return item.kind === 'load' && !!item.method; };
   /** What becomes of the reads; those that go alike share a sentence. */
   const readText = (reads: TfRead[]) => {
     const alike = new Map<string, TfRead[]>();
-    for (const read of reads) { const key = `${read.lost} ${read.sure} ${read.blind} ${read.writes} ${read.ways.length} ${read.ways.flatMap((way) => way.maps).length} ${read.ways.filter((way) => way.next).length}`; alike.set(key, [...(alike.get(key) ?? []), read]); }
+    for (const read of reads) { const key = `${read.ways.map(({ method }) => (method ? method.written ? 'asked' : 'fixed' : '')).join() || !!methodAt(read)} ${read.lost} ${read.sure} ${read.blind} ${read.writes} ${read.ways.length} ${read.ways.flatMap((way) => way.maps).length} ${read.ways.filter((way) => way.next).length}`; alike.set(key, [...(alike.get(key) ?? []), read]); }
     const texts = [...alike.values()].map((list) => {
       const names = [...new Set(list.map(({ site }) => textOf(site)))].join(T('、'));
       const [{ ways, lost, sure, blind, writes }] = list;
@@ -420,6 +488,16 @@ function analyze(code: string, apart = false): TfAnalysis {
       if (lost) return T('{#0}：见过的隐藏类都停用了，等于没有反馈，走到这里就逆优化。', names);
       if (sure) return T('{#0}：这里见过的隐藏类太多，可是前面已经查过这个对象的隐藏类，就照查过的来。', names);
       if (blind) return T('{#0}：前面查过对象的隐藏类，可能是 {#1}；这样的对象从来没有添加过这个属性，编译器不知道接下来换成哪个隐藏类。不推测，调用什么对象都能写的内置函数。', names, blind);
+      if (ways.length && methodAt(list[0])) {
+        const own = [...new Set(list.flatMap((read) => read.ways.flatMap(({ method }) => (method ? [`${method.of}.prototype`] : []))))].join(T('、'));
+        if (ways.every(({ method }) => method && !method.written)) {
+          return total === 1 ? T('{#0}：方法在原型上，不在对象里。隐藏类记着原型是谁，{#1} 的方法又从来没有换过，所以查过隐藏类就知道是哪个函数，不用去读原型。', names, own)
+            : ways.length === 1 ? T('{#0}：见过 {#1} 个隐藏类，原型都是 {#2}，方法从来没有换过：检查一次隐藏类就知道是哪个函数。', names, total, own)
+              : T('{#0}：见过 {#1} 个隐藏类，方法在各自的原型上，都没有换过。逐个比较隐藏类，每条路上是哪个函数都已经知道；最后一种猜错了就逆优化。', names, total);
+        }
+        return ways.length === 1 ? T('{#0}：{#1} 的这个方法换过，以后还可能再换，不能当常量。先检查隐藏类，再从原型里读出函数。', names, own)
+          : T('{#0}：见过 {#1} 个隐藏类，逐个比较。方法换过的，要从原型里读出函数；没有换过的，是哪个函数已经知道。', names, total);
+      }
       const adds = ways.filter((way) => way.next).length;
       const moves = [...new Set(list.flatMap((read) => read.ways.flatMap((way) => (way.next ? [`${way.maps[0]} → ${way.next}`] : []))))].join(T('、'));
       if (adds && total === 1) return T('{#0}：只见过还没有这个属性的对象。先检查隐藏类，再写进这个值，同时换上下一个隐藏类：{#1}。', names, moves);
@@ -437,9 +515,11 @@ function analyze(code: string, apart = false): TfAnalysis {
     const kinds = new Set(reads.flatMap(({ writes, ways }) => (writes ? ways.map((way) => (way.next && way.rep === 'Double' ? 'box' : way.owner && !way.next ? 'constant' : way.rep!)) : [])));
     const outside = reads.flatMap(({ ways }) => ways.filter((way) => way.next && way.apart).map((way) => maps.get(way.maps[0])));
     const full = outside.filter((map) => !tfHasRoom(map));
-    const kept = [...new Set(reads.filter(({ ways }) => ways.some((way) => way.apart && !way.next)).map(({ site }) => textOf(site)))];
+    const kept = [...new Set(reads.filter(({ ways }) => ways.some((way) => way.apart && !way.next && !way.method)).map(({ site }) => textOf(site)))];
+    const fixed = [...new Set(reads.flatMap(({ ways }) => ways.flatMap(({ method }) => (method && !method.written ? [`${method.of}.prototype`] : []))))];
     return [
       ...texts,
+      ...(fixed.length ? [T('运行的时候不检查原型：这段代码登记在 {#0} 的隐藏类上，谁第一次换掉那里的方法，谁就让代码作废。', fixed.join(T('、')))] : []),
       ...(kinds.has('Smi') ? [T('只放 Smi 的属性，写以前先检查值是不是 Smi。')] : []),
       ...(kinds.has('Double') ? [T('只放数字的属性，写以前先检查值是不是数字；数字写进原来那个 HeapNumber，不新建对象。')] : []),
       ...(kinds.has('box') ? [T('添加的属性里放过小数：写以前先检查值是不是数字，再新建一个 HeapNumber 来放，每个对象各有一个。')] : []),
@@ -452,26 +532,58 @@ function analyze(code: string, apart = false): TfAnalysis {
     ];
   };
   /** The objects with a name, as the engine keeps them and as JavaScript sees them. */
-  const named = new Map<string, { thing: TfThing; plain: Plain }>();
-  const make = (object: TfObject) => {
-    const { map, changes } = maps.create(object);
-    const thing: TfThing = { map: map.id, fields: object.fields.map(([name, value], index) => [name, { value, heap: map.reps[index] === 'Double' }]) };
-    return { thing, changes, plain: new Map(object.fields) };
+  const named = new Map<string, { thing: TfThing; plain: TfPlain }>();
+  /** Once a literal is complete, V8 goes through it again: a map that has gone out of use meanwhile is replaced. */
+  const renew = (thing: TfThing) => {
+    const map = maps.update(thing.map);
+    thing.map = map.id;
+    thing.fields.forEach(([, slot], index) => { if (tfIsThing(slot.value)) renew(slot.value); else slot.heap = map.reps[index] === 'Double'; });
   };
+  /** Makes an object; those that a constructor is given come first, and one that is written out inside comes after the properties before it. */
+  const make = (object: TfObject, changes: TfWiden[], inside = false): { thing: TfThing; plain: TfPlain } => {
+    if (object.name !== undefined && named.has(object.name)) return named.get(object.name)!;
+    const parts = new Map<TfArgument, { thing: TfThing; plain: TfPlain }>();
+    const { of } = object;
+    const names = object.fields.map(([name]) => name);
+    for (const item of object.args ?? []) if (tfIsObject(item) && !parts.has(item)) parts.set(item, make(item, changes));
+    const holds: TfHolds[] = [];
+    for (const [, value] of object.fields) {
+      if (tfIsObject(value) && !parts.has(value)) {
+        if (of === undefined && holds.length) {
+          const begun = maps.begin(names.slice(0, holds.length), holds, names.length);
+          holds.splice(0, holds.length, ...begun.holds);
+          changes.push(...begun.changes);
+        }
+        parts.set(value, make(value, changes, of === undefined));
+      }
+      holds.push(parts.has(value) ? maps.holds(parts.get(value)!.thing.map) : { rep: tfFieldRep(value as TfValue, smi) });
+    }
+    const { map, changes: more } = maps.create(names, holds, of);
+    changes.push(...more);
+    const thing: TfThing = { map: map.id, ...(of && { of }), fields: object.fields.map(([name, value], index) => [name, { value: parts.get(value)?.thing ?? (value as TfValue), heap: map.reps[index] === 'Double' }]) };
+    if (of === undefined && !inside) renew(thing);
+    return {
+      thing,
+      plain: new TfPlain(new Map(object.fields.map(([name, value]) => [name, parts.get(value)?.plain ?? (value as TfValue)])), of),
+    };
+  };
+  for (const { of, method, name } of source.helpers) if (of && !source.patches.some((item) => item.fn.name === name)) maps.define(of, method!, name);
   let done = 0;
   const create = ({ args }: TfCall): Call => {
-    const born = source.objects.filter((item) => item.before === done).map(({ name, object }) => { const { changes, ...item } = make(object); named.set(name, item); return { name, map: item.thing.map, changes }; });
+    const patched = source.patches.filter((item) => item.before === done).flatMap(({ of, method, fn: made }) => maps.define(of, method, made.name));
+    const born = source.objects.filter((item) => item.before === done).map(({ name, object }) => { const changes: TfWiden[] = []; const item = make(object, changes); named.set(name, item); return { name, map: item.thing.map, thing: item.thing, changes }; });
     done++;
     const plain: Call['plain'] = [];
     const made = args.flatMap((value, param): TfMade[] => {
       if (!tfIsObject(value)) { plain.push(value); return []; }
-      const { thing, changes, plain: item } = value.name === undefined ? make(value) : { ...named.get(value.name)!, changes: [] };
+      const changes: TfWiden[] = [];
+      const { thing, plain: item } = make(value, changes);
       plain.push(item);
       return [{ param, ...(value.name !== undefined && { name: value.name }), map: thing.map, reps: [...maps.get(thing.map).reps], changes, before: thing }];
     });
-    return { args, made, born, plain };
+    return { args, made, born, plain, patched, named: [...named.values()].map(({ thing }) => thing), reached: [] };
   };
-  const widened = ({ born, made }: Call) => [...born, ...made].flatMap((item) => item.changes);
+  const widened = ({ born, made, patched }: Call) => [...patched, ...[...born, ...made].flatMap((item) => item.changes)];
   /** What was made since the last call, and what that did to maps. */
   const news = (call: Call) => [
     ...call.born.map(({ name, map }) => T('对象 {#0} 做好了，隐藏类是 {#1}。', name, map)),
@@ -486,22 +598,38 @@ function analyze(code: string, apart = false): TfAnalysis {
     for (let at = maps.get(to).from; list[0] !== from && at; at = maps.get(at).from) list.unshift(at);
     return (list[0] === from ? list : [from, to]).join(' → ');
   };
-  /** Which objects got properties they did not have. One object may be given twice. */
-  const grown = ({ made }: Call) => made.filter(({ name, before, left }, index) => left!.fields.length > before.fields.length && (name === undefined || made.findIndex((item) => item.name === name) === index))
-    .map(({ param, before, left }) => T('{#0} 添加了属性 {#1}，隐藏类跟着换：{#2}。', fn.params[param], left!.fields.slice(before.fields.length).map(([name]) => name).join(T('、')), trail(before.map, left!.map)));
+  const grown = (call: Call) => call.reached.filter(({ before, left }) => left.fields.length > before.fields.length).map(({ path, before, left }) => T('{#0} 添加了属性 {#1}，隐藏类跟着换：{#2}。', path, left.fields.slice(before.fields.length).map(([name]) => name).join(T('、')), trail(before.map, left.map)));
   /** The call is over: what it left in the objects. */
-  const leave = ({ made, plain }: Call, heap: TmHeap, words: bigint[]) => {
-    for (const item of made) {
-      item.left = heap.thing(words[item.param]);
-      item.expected = [...plain[item.param] as Plain];
-      if (item.name !== undefined) named.get(item.name)!.thing = item.left;
+  const leave = (call: Call, heap: TmHeap, { words, placed }: ReturnType<typeof wordsOf>) => {
+    const [seen, met] = [new Map<bigint, TfThing>(), new Map<TfPlain, TfPlain>()];
+    for (const item of call.made) {
+      item.left = heap.thing(words[item.param], seen);
+      item.expected = (call.plain[item.param] as TfPlain).copy(met);
     }
+    for (const item of named.values()) item.thing = heap.thing(placed.get(item.thing)!, seen);
+    // One object may be found in several places.
+    const visited = new Set<TfThing>();
+    const visit = (path: string, thing: TfThing) => {
+      if (visited.has(thing)) return;
+      visited.add(thing);
+      call.reached.push({ path, before: thing, left: heap.thing(placed.get(thing)!, seen) });
+      for (const [name, { value }] of thing.fields) if (tfIsThing(value)) visit(`${path}.${name}`, value);
+    };
+    for (const { param, before } of call.made) visit(fn.params[param], before);
   };
-  const right = (call: TfCall, plain: Call['plain']) => {
-    try { return reference(source, plain); } catch (error) {
-      if (error instanceof Endless) throw new CompileError({ stage: 'turbofan', message: T('这次调用要做的事超过 {#0} 步：循环转得太多，或者停不下来。', TF_LIMITS.steps), start: call.start, end: call.end });
-      if (error instanceof Nothing) throw new CompileError({ stage: 'turbofan', message: T('这次调用里 {#0} 是 {#1}，没有属性可读写，JavaScript 会抛出 TypeError；这里不支持异常，请先用 === 判断。', (error.site as { object: string }).object, tfText(error.value)), start: call.start, end: call.end });
-      throw error;
+  const right = (call: TfCall, plain: Call['plain']): TfValue => {
+    const stop = (message: string): never => { throw new CompileError({ stage: 'turbofan', message, start: call.start, end: call.end }); };
+    try {
+      const value = reference(source, plain, (of, method) => source.helpers.find((item) => item.name === maps.method(of, method)?.fn));
+      return value instanceof TfPlain ? stop(T('这次调用返回一个对象。要编译的函数请返回数字、字符串这样的值，例如对象的一个属性，才好和 JavaScript 的结果比较。')) : value as TfValue;
+    } catch (error) {
+      if (error instanceof Endless) return stop(T('这次调用要做的事超过 {#0} 步：循环转得太多，或者停不下来。', TF_LIMITS.steps));
+      if (!(error instanceof Odd)) throw error;
+      const { at, value } = error;
+      if (at.kind === 'operator') return stop(T('这次调用里 {#0} 有一边是对象：JavaScript 会先把它变成字符串或数字，这里不支持。对象只能用 === 和 !== 比较。', textOf(at.site)));
+      if (at.kind === 'call') return stop(T('这次调用里 {#0} 没有方法 {#1}，JavaScript 会抛出 TypeError；这里不支持异常。', code.slice(at.method!.object.start, at.method!.object.end), at.callee));
+      const name = code.slice(at.object.start, at.object.end);
+      return stop(value == null ? T('这次调用里 {#0} 是 {#1}，没有属性可读写，JavaScript 会抛出 TypeError；这里不支持异常，请先用 === 判断。', name, tfText(value as TfValue)) : T('这次调用里 {#0} 是 {#1}，不是对象：这里只能读写对象的属性。', name, tfText(value as TfValue)));
     }
   };
   const hints: (TfFeedback | undefined)[] = [];
@@ -510,9 +638,9 @@ function analyze(code: string, apart = false): TfAnalysis {
     const call = create(item);
     const expected = right(item, call.plain);
     const heap = new TmHeap(maps);
-    const words = wordsOf(call, heap);
-    const run = interpret(source, words, heap, library, notes);
-    leave(call, heap, words);
+    const given = wordsOf(call, heap);
+    const run = interpret(source, given.words, heap, library, notes);
+    leave(call, heap, given);
     const changed = run.seen.filter((seen) => tfHintName(seen.before) !== tfHintName(seen.after));
     const message = sentences([
       T('第 {#0} 次调用 {#1}：解释器用内置函数算每个运算，顺便记下两边是什么。', index + 1, tfCallText(fn, call.args)),
@@ -525,8 +653,8 @@ function analyze(code: string, apart = false): TfAnalysis {
       ...grown(call),
       ...kept(call),
     ]);
-    frames.push({ kind: 'feedback', message, call: index, seen: run.seen, asked: run.asked, made: call.made, maps: maps.copy(), hints: [...hints], value: expected, crash: run.crash?.reason, count: run.count });
-    return { args: call.args, made: call.made, born: call.born, expected, run };
+    frames.push({ kind: 'feedback', message, call: index, seen: run.seen, asked: run.asked, made: call.made, reached: call.reached, maps: maps.copy(), classes: maps.prototypes, hints: [...hints], value: expected, crash: run.crash?.reason, count: run.count });
+    return { args: call.args, made: call.made, reached: call.reached, born: call.born, expected, run };
   });
 
   const compiles: TfCompile[] = [];
@@ -539,20 +667,34 @@ function analyze(code: string, apart = false): TfAnalysis {
     const noted = [...hints];
     const built = tfBuild(source, noted);
     const ringing = sites.some((site) => site.kind === 'call');
-    const inlined = ringing ? tfBuild(source, noted, { plain: built, runs: new Map(notes.runs), off: !source.inlining }) : built;
+    // Which function a method is follows from the maps of the object, and what is known about those follows from the code in
+    // front of it. So the methods are settled one after the other, each with the functions before it already in place.
+    const plans = new Map<string, TfPlan>();
+    let inlined = built;
+    let special = ringing ? undefined : tfSpecialize(built, noted, maps);
+    while (!special) {
+      inlined = tfBuild(source, noted, { plain: built, runs: new Map(notes.runs), off: !source.inlining, plans });
+      const tried = tfSpecialize(inlined, noted, maps);
+      const open = tried.reads.find((read) => { const item = sites[tfOrigin(read.site)]; return item.kind === 'load' && item.method && !read.lost && !plans.has(tfKeyOf(inlined, read.site)); });
+      if (!open) { special = tried; break; }
+      const caller = sites.find((item) => item.kind === 'call' && item.method?.site === tfOrigin(open.site))!;
+      plans.set(tfKeyOf(inlined, open.site), tfPlan(open, noted[caller.site] as TfTarget | undefined));
+    }
     const loops = built.blocks.filter((block) => block.loop);
     const meeting = [...built.nodes.values()].some((node) => node.op === 'Phi' && !loops.some((head) => head.id === node.block));
     const count = (test: (op: string) => boolean, graph = built) => [...graph.nodes.values()].filter((node) => test(node.op)).length;
-    const [guesses, plain, reading, writing, unseen, ringed] = [count((op) => op.startsWith('Speculative')), count((op) => op.startsWith('JS') && !/^JS(LoadNamed|SetNamedProperty|StackCheck|LoadGlobal|Call|StrictEqual)$/.test(op)), count((op) => op === 'JSLoadNamed'), count((op) => op === 'JSSetNamedProperty'), count((op) => op === 'Deoptimize'), count((op) => op === 'JSCall')];
+    const [guesses, plain, reading, writing, unseen, ringed] = [count((op) => op.startsWith('Speculative')), count((op) => op.startsWith('JS') && !/^JS(LoadNamed|SetNamedProperty|StackCheck|LoadGlobal|Call|StrictEqual)$/.test(op)), count((op) => op === 'JSLoadNamed'), count((op) => op === 'JSSetNamedProperty'), count((op) => op === 'Deoptimize'), count((op) => op === 'JSLoadGlobal')];
+    const methods = [...built.nodes.values()].filter((node) => { const item = node.op === 'JSLoadNamed' ? sites[tfOrigin(node.site!)] : undefined; return item?.kind === 'load' && item.method; }).length;
     const [equal, quiet] = [count((op) => op === 'JSStrictEqual'), count((op) => op === 'ReferenceEqual')];
     frames.push({ kind: 'build', round, graph: built, message: sentences([
       ...(news(call).length ? [T('下一次调用的参数先算好，然后才编译。')] : []),
       ...news(call),
       round ? T('第 {#0} 次编译：反馈比上一次多，从头再来一遍。每个运算变成一个节点。', round + 1) : T('编译开始：每个运算变成一个节点，箭头从输入指向使用它的节点。'),
       ...(guesses ? [T('{#0} 个运算照反馈推测操作数的样子，节点名字里带 Speculative；猜错了就逆优化。', guesses)] : []),
-      ...(reading ? [T('{#0} 次读属性先写成 JSLoadNamed，它什么对象都能读。', reading)] : []),
+      ...(reading > methods ? [T('{#0} 次读属性先写成 JSLoadNamed，它什么对象都能读。', reading - methods)] : []),
       ...(writing ? [T('{#0} 次写属性先写成 JSSetNamedProperty，它什么对象都能写。', writing)] : []),
       ...(ringed ? [T('{#0} 处调用先写成 JSLoadGlobal 和 JSCall：按名字找到函数，再调用它。函数里面做什么，这时还没有看。', ringed)] : []),
+      ...(methods ? [T('{#0} 处方法调用先写成 JSLoadNamed 和 JSCall：从对象读出方法，再把对象当作 this 传给它。', methods)] : []),
       ...(equal ? [T('{#0} 个 === 或 !== 先写成 JSStrictEqual，按什么来比，推类型的时候再定。', equal)] : []),
       ...(quiet ? [T('{#0} 处和 null、undefined、true 或 false 的比较不看反馈：这些值在内存里各只有一份，写成 ReferenceEqual，比较是不是同一个就行。', quiet)] : []),
       ...(plain ? [T('{#0} 个运算没有可用的推测，保持 JavaScript 的意思，名字以 JS 开头。', plain)] : []),
@@ -564,8 +706,7 @@ function analyze(code: string, apart = false): TfAnalysis {
 
     const decisions = decisionsOf(inlined, source);
     if (ringing) frames.push({ kind: 'inline', round, graph: inlined, decisions, message: sentences(decisionText(decisions)) });
-    const special = tfSpecialize(inlined, noted, maps);
-    if (special.reads.length) frames.push({ kind: 'access', round, graph: special.graph, reads: special.reads, maps: maps.copy(), message: sentences(readText(special.reads)) });
+    if (special.reads.length) frames.push({ kind: 'access', round, graph: special.graph, reads: special.reads, maps: maps.copy(), classes: maps.prototypes, message: sentences(readText(special.reads)) });
 
     const first = tfTyped(special.graph);
     const { graph: apart, peeled, whole } = tfPeel(first.graph);
@@ -578,8 +719,10 @@ function analyze(code: string, apart = false): TfAnalysis {
     const twice = (merged: TfMerge[], { nodes }: TfGraph) => {
       const [checks, loads, stores] = ['CheckMaps', 'LoadField', 'StoreField'].map((op) => merged.filter(({ gone }) => gone.op === op));
       const places = new Set(loads.map(({ gone }) => gone.site!).filter((site) => sites[tfOrigin(site)].kind === 'load' && ![...nodes.values()].some((node) => node.op === 'LoadField' && node.site === site))).size;
+      const told = checks.filter((item) => item.told).length;
       return [
-        ...(checks.length ? [T('同一个对象查过一次隐藏类，后面又查的 {#0} 次去掉了。', checks.length)] : []),
+        ...(checks.length > told ? [T('同一个对象查过一次隐藏类，后面又查的 {#0} 次去掉了。', checks.length - told)] : []),
+        ...(told ? [T('从属性里读出来的对象，有 {#0} 处不用查隐藏类：那个属性只放过一种对象。代码登记在这条记录上，它一变，代码就作废。', told)] : []),
         ...(stored && places ? [T('有 {#0} 处读属性不用真的读：刚才读过，或者刚刚写进去，值就在手边。', places)] : []),
         ...(stores.length ? [T('有 {#0} 次写去掉了：属性里已经是这个值。', stores.length)] : []),
       ];
@@ -660,14 +803,26 @@ function analyze(code: string, apart = false): TfAnalysis {
     const { args, made, born } = call;
     const expected = right(item, call.plain);
     const apart = new TmHeap(maps.twin());
-    const alone = interpret(source, wordsOf(call, apart), apart, library, copied(notes));
-    const run: TfCallRun = { call: index, args, made, born, round: compiles.length - 1, expected, count: tmZero(), plain: alone.count };
+    const alone = interpret(source, wordsOf(call, apart).words, apart, library, copied(notes));
+    const run: TfCallRun = { call: index, args, made, reached: call.reached, born, round: compiles.length - 1, expected, count: tmZero(), plain: alone.count };
     // The compiled code uses some properties without checking what they hold, or takes them for constant; it relies on the map for that.
-    const relies = (change: TfWiden) => live!.reads.some((read) => (change.written && read.looked ? read.looked : read.ways).some((way) => (change.dead ? way.next === change.map : read.field === change.field && way.index !== undefined && (way.next ? way.next === change.map : way.maps.includes(change.map)))));
+    const relies = (change: TfWiden) => live!.reads.some((read) => {
+      // All methods of a class that were never replaced stand and fall together: V8 notes code that takes one for constant in one place.
+      if (change.method) return !!change.written && read.ways.some(({ method }) => method && !method.written && `${method.of}.prototype` === change.map);
+      if ((change.left || change.dead) && read.stable?.includes(change.map)) return true;
+      const ways = change.written && read.looked ? read.looked : read.ways;
+      return !change.left && ways.some((way) => (change.dead ? way.next === change.map : read.field === change.field && way.index !== undefined && (way.next ? way.next === change.map : way.maps.includes(change.map))));
+    });
     const broken = live && !fresh && widened(call).find(relies);
     if (broken) { live = undefined; run.broken = broken; }
+    if (live && fresh) {
+      const { final } = live;
+      run.stale = final.blocks.flatMap(({ order }) => order.flatMap((id) => final.nodes.get(id)!.maps ?? [])).find((id) => maps.get(id).dead);
+      if (run.stale) live = undefined;
+    }
     const heap = new TmHeap(maps);
-    const words = wordsOf(call, heap);
+    const given = wordsOf(call, heap);
+    const { words, placed } = given;
     if (!live) {
       const rest = interpret(source, words, heap, library, notes);
       Object.assign(run, { interpreted: rest, value: rest.value, crash: rest.crash?.reason, count: rest.count });
@@ -704,24 +859,31 @@ function analyze(code: string, apart = false): TfAnalysis {
         // Whether the name of a function is still to be looked up, or the arguments are there already.
         const point = { site: back.site % TF_FIRST, path: tfPath(final, back.site), rounds: done.rounds - back.rounds };
         const boxed = new Set([...final.nodes.values()].filter((node) => node.op === 'Call').map((node) => [...tfPath(final, node.site!), tfOrigin(node.site!)].join()));
-        const rest = interpret(source, words, heap, library, notes, { from: { ...point, ...(change && { behind: true }) }, words: wordsOf(call, heap, shapes), shapes, called: (at) => at.some((_, index) => boxed.has(at.slice(0, index + 1).join())) });
+        const copies = wordsOf(call, heap, shapes);
+        const own = new Map([...copies.placed].map(([thing, word]) => [word, placed.get(thing)!]));
+        const rest = interpret(source, words, heap, library, notes, { from: { ...point, ...(change && { behind: true }) }, words: copies.words, own, shapes, called: (at) => at.some((_, index) => boxed.has(at.slice(0, index + 1).join())) });
         Object.assign(run, { deopt: { reason, site: tfOrigin(copy), from: tfPath(final, copy), resume: tfOrigin(point.site), ...(point.site >= TF_LOOKUP && { looks: true }), rounds: point.rounds, path: point.path, ...(change && { change }) }, interpreted: rest, value: rest.value, crash: rest.crash?.reason, count: tmAdd(done.count, rest.count) });
         live = undefined;
       }
     }
-    leave(call, heap, words);
+    leave(call, heap, given);
     const text = tfCallText(fn, args);
     const learned: TfNoted[] = [...(run.optimized?.noted ?? []), ...(run.interpreted?.seen.filter((seen) => tfHintName(seen.before) !== tfHintName(seen.after)) ?? [])];
-    frames.push({ kind: 'call', run, maps: maps.copy(), message: sentences([
+    frames.push({ kind: 'call', run, maps: maps.copy(), classes: maps.prototypes, message: sentences([
       ...(fresh ? [] : news(call)),
-      run.deopt?.change ? T('{#0}：{#1} 调用内置函数来写。写完以后，隐藏类上记的东西变了，编译出来的代码靠的正是原来那一条；内置函数一返回，代码就作废，解释器接着往下算。', text, textOf(run.deopt.site))
+      run.stale ? T('代码里要检查隐藏类 {#0}，可是编译的时候它已经停用。带着这样的代码只会反复逆优化，V8 不把它装上；{#1} 还是由解释器用内置函数算。', run.stale, text)
+        : run.deopt?.change ? T('{#0}：{#1} 调用内置函数来写。写完以后，隐藏类上记的东西变了，编译出来的代码靠的正是原来那一条；内置函数一返回，代码就作废，解释器接着往下算。', text, textOf(run.deopt.site))
+        : run.broken && compiles[run.round].reads.some((read) => read.stable?.includes(run.broken!.map)) && (run.broken.left || run.broken.dead) ? T('编译出来的代码认定隐藏类是 {#0} 的对象不会再换隐藏类，读出来就不再检查。这一点不成立了，代码还没有运行就作废，{#1} 由解释器用内置函数算。', run.broken.map, text)
+        : run.broken?.method ? T('编译出来的代码认定 {#0} 的方法都没有换过。这一点不成立了，代码还没有运行就作废，{#1} 由解释器用内置函数算。', run.broken.map, text)
+        : run.broken?.kind && run.broken.from === run.broken.to ? T('编译出来的代码认定 {#0} 里的对象隐藏类都是 {#1}。这一点不成立了，代码还没有运行就作废，{#2} 由解释器用内置函数算。', run.broken.field, run.broken.kind, text)
         : run.broken && !reads(run.round, run.broken.field) ? T('编译出来的代码添加 {#0} 时换上的隐藏类已经停用，因为 {#0} 不再只放 {#1}。代码还没有运行就作废，{#2} 由解释器用内置函数算。', run.broken.field, run.broken.from, text)
         : run.broken ? T('编译出来的代码认定 {#0} 里只有 {#1}，读出来就不再检查。这一点不成立了，代码还没有运行就作废，{#2} 由解释器用内置函数算。', run.broken.field, run.broken.from, text)
         : run.deopt ? T('{#0}：检查 {#1} 时发现“{#2}”，逆优化。解释器从 {#3} 接着算。', text, within(textOf(run.deopt.site), run.deopt.from), run.deopt.reason, within(run.deopt.looks ? T('查找函数 {#0}', (sites[run.deopt.resume] as TfRing).callee) : textOf(run.deopt.resume), run.deopt.path))
           : run.optimized ? T('{#0} 用编译出来的代码算完，执行了 {#1} 个机器级操作。', text, run.count.nodes)
             : T('{#0}：编译出来的代码已经作废，由解释器用内置函数算。', text),
+      ...(run.broken?.method && !compiles[run.round].reads.some((read) => read.field === run.broken!.field && methodAt(read)) ? [T('这段代码没有用到 {#0}，可是登记是记在整个原型的隐藏类上的，不分是哪个方法。', run.broken.field)] : []),
       ...widenTexts(heap.changes),
-      ...(run.deopt?.path.length ? [T('编译出来的代码只有 {#0} 一个栈帧，解释器却要每个函数一个：逆优化时把 {#1} 的栈帧也补出来，算完再照常返回。', fn.name, run.deopt.path.map((site) => (sites[site] as TfRing).callee).join(T('、')))] : []),
+      ...(run.deopt?.path.length ? [T('编译出来的代码只有 {#0} 一个栈帧，解释器却要每个函数一个：逆优化时把 {#1} 的栈帧也补出来，算完再照常返回。', fn.name, [...run.deopt.path.slice(1), run.deopt.resume].map((site) => tfOwner(source, site).name).join(T('、')))] : []),
       ...(run.deopt?.rounds ? [T('前面转完的 {#0} 轮不用重做。', run.deopt.rounds)] : []),
       ...(run.interpreted && run.interpreted.rounds > (run.deopt?.rounds ?? 0) ? [run.deopt ? T('解释器接着转完余下的 {#0} 轮。', run.interpreted.rounds - run.deopt.rounds) : T('循环转完 {#0} 轮。', run.interpreted.rounds)] : run.optimized?.run.rounds && !run.deopt ? [T('循环转完 {#0} 轮。', run.optimized.run.rounds)] : []),
       ...(learned.length ? [T('反馈跟着更新：{#0}。', [...new Map(learned.map((seen) => [seen.site, seen])).values()].map((seen) => T('{#0} 现在是 {#1}', textOf(seen.site), tfHintName(seen.after))).join(T('；')))] : []),

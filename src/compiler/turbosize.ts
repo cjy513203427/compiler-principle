@@ -99,7 +99,8 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
   const jump = (goal: Goal, name = 'Jump') => { if (w.dead) return; goal.used = true; w.op(name, 2, { reads: name !== 'Jump', writes: false }); if (name === 'Jump') w.dead = true; };
   const bind = (goal: Goal) => { if (goal.used) w.land(); };
   const register = (expr: TfExpr) => { value(expr); return hold(); };
-  const held = (name: string) => { w.move(names.get(name)!, ACC); return hold(); };
+  /** Where the object of `p.a.x += 1` is kept for its read and its write. */
+  let own = ACC;
   const small = (expr: TfExpr): number | undefined => (expr.kind === 'constant' && typeof expr.value === 'number' && isSmi(expr.value, smi) ? expr.value : undefined);
   /** `chained`: it is the first operand of the same operator, as in `5 * a * b`. */
   const value = (expr: TfExpr, chained = false): void => {
@@ -107,11 +108,12 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
     switch (expr.kind) {
       case 'constant': {
         const number = small(expr);
-        if (number === 0) w.op('LdaZero', 1); else if (number !== undefined) w.op('LdaSmi', 2 + (wide(number) && 1 + wide(number))); else w.op('LdaConstant', 2);
+        if (number === 0) w.op('LdaZero', 1); else if (expr.value == null) w.op(expr.value === null ? 'LdaNull' : 'LdaUndefined', 1); else if (number !== undefined) w.op('LdaSmi', 2 + (wide(number) && 1 + wide(number))); else w.op('LdaConstant', 2);
         break;
       }
       case 'name': w.move(names.get(expr.name)!, ACC); break;
-      case 'load': w.op('GetNamedProperty', 4, { inputs: [held(expr.object)] }); break;
+      case 'load': w.op('GetNamedProperty', 4, { inputs: [expr.object.kind === 'held' ? own : register(expr.object)] }); break;
+      case 'held': break;
       case 'choice': {
         const [yes, no, done] = [{ used: false }, { used: false }, { used: false }];
         test(expr.condition, yes, no, 'yes');
@@ -120,8 +122,15 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
       }
       case 'call': {
         const callee = w.take();
+        if (expr.method) {
+          const object = register(expr.method.object);
+          w.op('GetNamedProperty', 4, { inputs: [object] }); w.move(ACC, callee);
+          const args = expr.args.map(register);
+          if (args.length < 3) w.op(`CallProperty${args.length}`, 4 + args.length, { inputs: [callee, object, ...args] }); else w.op('CallProperty', 5, { inputs: [callee], list: [object, ...args] });
+          break;
+        }
         w.op('LdaGlobal', 3); w.move(ACC, callee);
-        const args = expr.args.map((item) => { value(item); return hold(); });
+        const args = expr.args.map(register);
         if (args.length < 3) w.op(`CallUndefinedReceiver${args.length}`, 3 + args.length, { inputs: [callee, ...args] }); else w.op('CallUndefinedReceiver', 5, { inputs: [callee], list: args });
         break;
       }
@@ -180,7 +189,8 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
         case 'break': jump(out!.breaks); break;
         case 'continue': jump(out!.continues); break;
         case 'assign': case 'store': {
-          const object = item.kind === 'store' ? held(item.object) : undefined;
+          const object = item.kind === 'store' ? register(item.object) : undefined;
+          if (object !== undefined) own = object;
           const { value: right } = item;
           // In `r += a` the copy of the old r is still in use when r gets its new value.
           if (item.again && right.kind === 'operator' && !tfIsUnary(right.operator)) { value(right.args[0]); binary(right.args[1], hold); } else value(right);

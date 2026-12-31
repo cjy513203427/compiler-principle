@@ -3,17 +3,18 @@ import { CompileError } from './model';
 
 // Lab 94: the program a visitor writes. It is JavaScript that Node runs with --allow-natives-syntax: one small function,
 // calls that give the interpreter something to observe, `%OptimizeFunctionOnNextCall(f)`, and calls that run the
-// optimized code; the function can be compiled again later. The function may branch, may repeat statements and may read and
-// write properties of the objects it is called with. An object with a name lives on between the calls. A `builtin` block replaces one of the builtins of the interpreter; that part is made for
-// this page.
+// optimized code; the function can be compiled again later. The function may branch, may repeat statements, may read and
+// write properties of objects, also of objects inside objects, and may call other functions and methods. An object with a
+// name lives on between the calls. A `builtin` block replaces one of the builtins of the interpreter; that part is made
+// for this page.
 
-export const TF_LIMITS = { code: 2000, params: 3, operators: 14, warm: 8, later: 10, compiles: 3, helpers: 2, whole: 30, branches: 6, loops: 2, steps: 400, fields: 4, properties: 8, objects: 4, text: 40, depth: 24, builtin: 60 };
+export const TF_LIMITS = { code: 2000, params: 3, operators: 14, warm: 8, later: 10, compiles: 3, helpers: 2, whole: 30, branches: 6, loops: 2, steps: 400, fields: 4, properties: 8, objects: 4, things: 12, classes: 3, methods: 3, patches: 3, text: 40, depth: 24, builtin: 60 };
 export interface TfSpan { start: number; end: number }
 const fail = (at: TfSpan, message: string): never => { throw new CompileError({ stage: 'turbofan', message, start: at.start, end: at.end }); };
 
 export type TfValue = number | string | boolean | null | undefined;
-/** An object written out in a call, or one with a name of its own; the order of its properties matters. */
-export interface TfObject { fields: [string, TfValue][]; name?: string }
+/** An object written out in a call, or one with a name of its own; the order of its properties matters. `of` is its class, and `args` are what the constructor gets. */
+export interface TfObject { fields: [string, TfArgument][]; name?: string; of?: string; args?: TfArgument[] }
 /** `const name = { … };` between the calls; `before` counts the calls that stand in front of it. */
 export interface TfNamed extends TfSpan { name: string; object: TfObject; before: number }
 export type TfArgument = TfValue | TfObject;
@@ -29,19 +30,23 @@ export type TfExpr = TfSpan & (
   | { kind: 'constant'; value: TfValue }
   | { kind: 'name'; name: string }
   | { kind: 'operator'; operator: TfOperator; /** Position among the operators and reads of the function, in the order they stand. */ site: number; args: TfExpr[] }
-  /** Reads of one property of one parameter note what they see in the same place, that of the first. */
-  | { kind: 'load'; object: string; field: string; site: number; slot: number }
+  /** Reads of one property of one variable note what they see in the same place, that of the first. */
+  | { kind: 'load'; object: TfExpr; field: string; site: number; slot: number; /** It is a method, and a call follows. */ method?: boolean }
   | { kind: 'choice'; condition: TfCondition; yes: TfExpr; no: TfExpr }
-  /** A call of another function of the program. For an object only its name can be handed on. */
-  | { kind: 'call'; callee: string; args: TfExpr[]; site: number }
+  /** A call of another function of the program. For a method `callee` is only its name: which function that is depends on the object. */
+  | { kind: 'call'; callee: string; args: TfExpr[]; site: number; method?: TfMethod }
+  /** In `p.a.x += 1` the object `p.a` is found once; the read in the value takes it from there. */
+  | { kind: 'held' }
 );
+/** The read of the method in front of the brackets of `p.a.f()`. */
+export type TfMethod = TfExpr & { kind: 'load' };
 export type TfCondition = TfSpan & (
   | { kind: 'test'; value: TfExpr }
   | { kind: 'not'; operand: TfCondition }
   | { kind: 'and' | 'or'; left: TfCondition; right: TfCondition }
 );
 /** `p.x = …`; what it notes goes to the first write of that property. */
-export type TfStore = TfSpan & { kind: 'store'; object: string; field: string; value: TfExpr; site: number; slot: number; /** The property is read first: `+=`, `++`. */ again?: boolean };
+export type TfStore = TfSpan & { kind: 'store'; object: TfExpr; field: string; value: TfExpr; site: number; slot: number; /** The property is read first: `+=`, `++`. */ again?: boolean };
 export type TfStmt = TfStore | TfSpan & (
   | { kind: 'assign'; name: string; value: TfExpr; /** Written as `+=`, `++` and the like. */ again?: boolean }
   | { kind: 'if'; condition: TfCondition; then: TfStmt[]; otherwise?: TfStmt[] }
@@ -53,13 +58,17 @@ export type TfStmt = TfStore | TfSpan & (
   | { kind: 'continue' }
   | { kind: 'return'; value: TfExpr }
 );
-export interface TfFunction extends TfSpan { name: string; params: string[]; /** The parameters whose properties are read or written. */ objects: Set<string>; /** The parameters that are only compared with `null` and the like: an object will do, and so will any other value. */ either: Set<string>; body: TfStmt[]; /** The number of its first operator among those of all functions. */ first: number; /** Whether it returns the result of a comparison. */ truth: boolean; /** The operators there are once every call is replaced by what it does. */ whole: number }
+export interface TfFunction extends TfSpan { /** For a method with the name of its class in front, and with a number behind if it has taken the place of another one. */ name: string; /** A method has `this` as its first parameter. */ params: string[]; body: TfStmt[]; /** The number of its first operator among those of all functions, and the one behind its last. */ first: number; last: number; /** Whether it returns the result of a comparison. */ truth: boolean; /** The operators there are once every call is replaced by what it does. */ whole: number; /** For a method: its class, and its name without the class. */ of?: string; method?: string }
+/** A class: what its constructor puts into a new object, and its methods. They stand in one object, the prototype, that all objects of the class share. */
+export interface TfClass extends TfSpan { name: string; params: string[]; sets: { field: string; /** The number of a parameter, or a value written out. */ param?: number; value?: TfValue }[]; methods: TfFunction[] }
+/** `C.prototype.f = function (…) { … };` between the calls. */
+export interface TfPatch extends TfSpan { of: string; method: string; fn: TfFunction; before: number }
 export interface TfCall extends TfSpan { args: TfArgument[]; /** How many times `%OptimizeFunctionOnNextCall` stands before the call. */ round: number }
 export type TfSite = (TfExpr & { kind: 'operator' | 'load' | 'call' }) | TfStore;
 /** Bits of a Smi: 32 as in Node, 31 with pointer compression as in Chrome and in the book. */
 export type TfSmi = 31 | 32;
 /** `fn` is the function that gets compiled, the last one; `helpers` are those in front of it that are called. */
-export interface TfSource { fn: TfFunction; helpers: TfFunction[]; /** Whether calls may be replaced by what the function does. */ inlining: boolean; smi: TfSmi; warm: TfCall[]; later: TfCall[]; builtins: TmBuiltinSource[]; objects: TfNamed[]; sites: TfSite[] }
+export interface TfSource { fn: TfFunction; helpers: TfFunction[]; /** Whether calls may be replaced by what the function does. */ inlining: boolean; smi: TfSmi; warm: TfCall[]; later: TfCall[]; builtins: TmBuiltinSource[]; objects: TfNamed[]; classes: TfClass[]; patches: TfPatch[]; sites: TfSite[] }
 
 /* The macros of a builtin. */
 export type TmExpr = TfSpan & (
@@ -117,6 +126,7 @@ export function tfOperate(operator: TfOperator, left: TfValue, right?: TfValue):
 }
 export function tfText(value: TfArgument): string {
   if (tfIsObject(value) && value.name) return value.name;
+  if (tfIsObject(value) && value.of) return `new ${value.of}(${value.args!.map(tfText).join(', ')})`;
   if (tfIsObject(value)) return value.fields.length ? `{ ${value.fields.map(([name, item]) => `${name}: ${tfText(item)}`).join(', ')} }` : '{}';
   return typeof value === 'string' ? JSON.stringify(value) : Object.is(value, -0) ? '-0' : String(value);
 }
@@ -185,21 +195,33 @@ function scan(code: string): { tokens: Token[]; smi: TfSmi; inlining: boolean } 
 }
 
 type Flow = Map<string, boolean>;
-interface Name { how: 'param' | 'const' | 'let'; /** Whether it is compared with `null` and the like. */ asked?: boolean; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean; /** A parameter is an object or not, depending on how it is used first. */ object?: boolean }
+interface Scope { names: string[]; inner: Scope[] }
+interface Name { how: 'param' | 'const' | 'let'; /** Which values it may hold: results of comparisons, or everything else. */ truth?: boolean; /** Whether every way to this place has given it a value. */ set: boolean }
 /** Names every object has already. */
 const TAKEN = new Set(Object.getOwnPropertyNames(Object.prototype));
 const WORDS = new Set(['function', 'return', 'let', 'const', 'var', 'if', 'else', 'while', 'for', 'do', 'break', 'continue', 'in', 'switch', 'case', 'default', 'builtin', 'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval', 'this', 'new', 'typeof', 'class', 'delete', 'void', 'instanceof', 'with', 'try', 'catch', 'finally', 'throw', 'super', 'extends', 'enum', 'import', 'export', 'debugger']);
 /** A comparison with one of those values. Each of them exists once in memory, so the answer needs no feedback, and the interpreter notes none down. */
 export const tfIsQuiet = (site: TfSite) => site.kind === 'operator' && !!tfOddSide(site.args);
-const oddOnly = () => T('undefined、null、true 和 false 在函数里只能写在 === 或 !== 的一边。');
+const oddOnly = (value: TfValue) => (value == null ? T('undefined 和 null 可以存起来、传给函数、返回，或者写在 === 或 !== 的一边，不能参加别的运算。') : T('true 和 false 在函数里只能写在 === 或 !== 的一边。'));
 /** Values with a name of their own. */
 const ODD: Record<string, TfValue> = { undefined, null: null, true: true, false: false };
 class Parser {
   private cursor = 0;
   private depth = 0;
+  /** All functions and methods, in the order in which they are written. */
   private functions: TfFunction[] = [];
+  private classes: TfClass[] = [];
+  private patches: TfPatch[] = [];
+  /** The functions with a name of their own; the last one gets compiled. */
+  private get plain() { return this.functions.filter((item) => item.of === undefined); }
+  /** The objects with a name so far. */
+  private objects: TfNamed[] = [];
+  /** Properties that are read, written or part of an object, with one place each: none of them may be the name of a method. */
+  private fields = new Map<string, TfSpan>();
   /** The function being read: its name, the number of its first operator, and what its returns give so far. */
-  private own = { name: '', first: 0, truth: undefined as boolean | undefined, whole: 0 };
+  /** The variables of the function by the blocks they are declared in. */
+  private scope: Scope = { names: [], inner: [] };
+  private own = { name: '', method: false, first: 0, truth: undefined as boolean | undefined };
   private sites: TfSite[] = [];
   private branches = 0;
   /** Functions that return the result of a comparison on one way and something else on another, with that return. */
@@ -237,27 +259,33 @@ class Parser {
   }
 
   /** The function that gets compiled: the last one, as soon as something else than a function follows. */
-  private get fn(): TfFunction | undefined { return this.functions.at(-1); }
+  private get fn(): TfFunction | undefined { return this.plain.at(-1); }
   program(smi: TfSmi): Omit<TfSource, 'inlining'> {
     const warm: TfCall[] = [];
     const later: TfCall[] = [];
     const builtins: TmBuiltinSource[] = [];
     const optimized: Token[] = [];
-    const objects: TfNamed[] = [];
+    const { objects } = this;
     while (this.peek().kind !== 'eof') {
       const token = this.peek();
       if (this.eat(';')) continue;
       if (this.is('function')) {
         if (warm.length) fail(token, T('函数都要写在第一次调用以前。'));
-        if (this.functions.length > TF_LIMITS.helpers) fail(token, T('除了最后那个函数，最多再写 {#0} 个给它调用。', TF_LIMITS.helpers));
+        if (this.plain.length > TF_LIMITS.helpers) fail(token, T('除了最后那个函数，最多再写 {#0} 个给它调用。', TF_LIMITS.helpers));
         this.function();
+      } else if (this.is('class')) {
+        if (warm.length) fail(token, T('类都要写在第一次调用以前。'));
+        if (this.classes.length === TF_LIMITS.classes) fail(token, T('最多写 {#0} 个类。', TF_LIMITS.classes));
+        this.class();
+      } else if (this.classes.some((item) => this.is(item.name)) && this.is('.', 1)) {
+        this.patch(warm.length + later.length);
       } else if (this.is('const')) {
         const { start } = this.take();
         const name = this.name(T('一个变量名'));
-        if (objects.some((item) => item.name === name.text) || this.functions.some((item) => item.name === name.text)) fail(name, T('名字 {#0} 用了两次。', name.text));
+        this.unused(name);
         this.take('=');
-        if (!this.is('{')) fail(this.peek(), T('函数外面的 const 只能存一个对象，例如 {#0}。', 'const o = { x: 1 };'));
-        const object = { ...this.object(), name: name.text };
+        if (!this.is('{') && !this.is('new')) fail(this.peek(), T('函数外面的 const 只能存一个对象，例如 {#0}。', 'const o = { x: 1 };'));
+        const object = { ...this.thing(), name: name.text };
         objects.push({ name: name.text, object, before: warm.length + later.length, start, end: this.previous().end });
         if (objects.length > TF_LIMITS.objects) fail(name, T('最多 {#0} 个有名字的对象。', TF_LIMITS.objects));
         this.separate();
@@ -270,7 +298,17 @@ class Parser {
         if (native.text !== '%PrepareFunctionForOptimization' && native.text !== '%OptimizeFunctionOnNextCall') fail(native, T('只支持 %PrepareFunctionForOptimization 和 %OptimizeFunctionOnNextCall。'));
         this.take('(');
         const name = this.name(T('一个函数名'));
-        if (!this.functions.some((item) => item.name === name.text)) fail(name, T('要先写好函数 {#0}，再在这里用它。', name.text));
+        const made = this.classes.find((item) => item.name === name.text);
+        if (made) {
+          if (native.text === '%OptimizeFunctionOnNextCall') fail(name, T('这里只编译最后写的函数 {#0}；它调用的函数会放进它的代码里。', this.fn?.name ?? '…'));
+          this.take('.'); this.take('prototype'); this.take('.');
+          const method = this.name(T('一个方法名'));
+          if (!made.methods.some((item) => item.method === method.text)) fail(method, T('类 {#0} 没有方法 {#1}。', made.name, method.text));
+          this.take(')');
+          this.eat(';');
+          continue;
+        }
+        if (!this.plain.some((item) => item.name === name.text)) fail(name, T('要先写好函数 {#0}，再在这里用它。', name.text));
         this.take(')');
         if (native.text === '%OptimizeFunctionOnNextCall') {
           if (name.text !== this.fn!.name) fail(name, T('这里只编译最后写的函数 {#0}；它调用的函数会放进它的代码里。', this.fn!.name));
@@ -280,17 +318,10 @@ class Parser {
         }
       } else {
         const name = this.name(T('function、builtin 或对函数的调用'));
-        if (!this.functions.some((item) => item.name === name.text)) fail(name, T('没有叫 {#0} 的函数。', name.text));
+        if (!this.plain.some((item) => item.name === name.text)) fail(name, T('没有叫 {#0} 的函数。', name.text));
         if (name.text !== this.fn!.name) fail(name, T('函数外面只能调用最后写的函数 {#0}。', this.fn!.name));
-        const args = this.args(objects);
+        const args = this.args();
         if (args.length !== this.fn!.params.length) fail({ start: name.start, end: this.previous().end }, T('{#0} 有 {#1} 个参数，这里给了 {#2} 个。', name.text, this.fn!.params.length, args.length));
-        args.forEach((item, index) => {
-          const param = this.fn!.params[index];
-          const at = { start: name.start, end: this.previous().end };
-          if (this.fn!.objects.has(param) && item != null && !tfIsObject(item)) fail(at, T('函数里用到 {#0} 的属性，这里要给它一个对象，例如 {#1}。', param, '{ x: 1 }'));
-          if (!this.fn!.objects.has(param) && !this.fn!.either.has(param) && tfIsObject(item)) fail(at, T('函数里没有用到 {#0} 的属性，这里不能给它对象。', param));
-          if (tfIsObject(item) && new Set([...item.fields.map(([field]) => field), ...this.sites.flatMap((site) => (site.kind === 'store' ? [site.field] : []))]).size > TF_LIMITS.properties) fail(at, T('函数再添上它写的属性，这个对象可能超过 {#0} 个属性。', TF_LIMITS.properties));
-        });
         const list = optimized.length ? later : warm;
         list.push({ start: name.start, end: this.previous().end, args, round: optimized.length });
         if (warm.length > TF_LIMITS.warm) fail(name, T('编译之前最多调用 {#0} 次。', TF_LIMITS.warm));
@@ -300,29 +331,83 @@ class Parser {
     }
     const end = { start: Math.max(0, this.code.length - 1), end: this.code.length };
     if (!this.fn) return fail(end, T('先写一个函数，例如 function add(a, b) { return a + b; }。'));
-    if (this.fn.first === this.sites.length) fail(this.fn, T('函数里要有至少一个运算，编译器才有事可做。'));
+    if (this.fn.first === this.fn.last) fail(this.fn, T('函数里要有至少一个运算，编译器才有事可做。'));
     if (!warm.length) fail(end, T('编译之前至少要调用一次 {#0}，解释器才有东西可以记录。', this.fn.name));
     if (!optimized.length) fail(end, T('还要写一行 %OptimizeFunctionOnNextCall({#0});，编译器从这里开始工作。', this.fn.name));
     if (!later.some((call) => call.round === optimized.length)) fail(optimized.at(-1)!, T('编译之后至少再调用一次 {#0}，才能运行编译出来的代码。', this.fn.name));
-    const idle = this.functions.slice(0, -1).find(({ name }) => !this.sites.some((site) => site.kind === 'call' && site.callee === name));
+    const idle = this.plain.slice(0, -1).find(({ name }) => !this.sites.some((site) => site.kind === 'call' && !site.method && site.callee === name));
     if (idle) fail(idle, T('没有人调用函数 {#0}。要编译的函数请写在最后。', idle.name));
-    return { fn: this.fn, helpers: this.functions.slice(0, -1), smi, warm, later, builtins, objects, sites: this.sites };
+    this.measure();
+    this.compare([...warm, ...later]);
+    const { fn } = this;
+    return { fn, helpers: this.functions.filter((item) => item !== fn), smi, warm, later, builtins, objects, classes: this.classes, patches: this.patches, sites: this.sites };
   }
+  /** Whoever is called by this call: for a method, whatever has its name. */
+  private targets({ method, callee }: TfExpr & { kind: 'call' }) { return this.functions.filter((item) => (method ? item.method === callee : item.name === callee)); }
+  /** How large each function gets if every call is replaced by what it does. None may lead back to itself. */
+  private measure() {
+    const [sizes, open] = [new Map<TfFunction, number>(), new Set<TfFunction>()];
+    const visit = (fn: TfFunction): number => {
+      if (sizes.has(fn)) return sizes.get(fn)!;
+      open.add(fn);
+      const calls = this.sites.slice(fn.first, fn.last).flatMap((site) => (site.kind === 'call' ? [site] : []));
+      for (const site of calls) for (const target of this.targets(site)) if (open.has(target)) fail(site, T('{#0} 会绕回来调用自己：这里没有递归。', fn.name));
+      const whole = fn.last - fn.first + calls.flatMap((site) => this.targets(site)).reduce((sum, target) => sum + visit(target), 0);
+      open.delete(fn);
+      sizes.set(fn, whole);
+      if (whole > TF_LIMITS.whole) fail({ start: fn.start, end: fn.end }, T('把调用都换成函数里的运算，{#0} 就有 {#1} 个运算；最多 {#2} 个。', fn.name, whole, TF_LIMITS.whole));
+      return whole;
+    };
+    for (const fn of this.functions) fn.whole = visit(fn);
+  }
+  /** What can be said about the objects only when the whole program is known. */
+  private compare(calls: TfCall[]) {
+    const methods = new Set(this.functions.flatMap((item) => item.method ?? []));
+    for (const [field, at] of this.fields) if (methods.has(field)) fail(at, T('{#0} 是方法的名字，不能再当属性用；方法只能直接调用，例如 {#1}。', field, `p.${field}()`));
+    const written = this.sites.flatMap((site) => (site.kind === 'store' ? [site.field] : []));
+    const check = (value: TfArgument, at: TfSpan, seen = new Set<TfObject>()): number => {
+      if (!tfIsObject(value) || seen.has(value)) return 0;
+      seen.add(value);
+      if (new Set([...value.fields.map(([field]) => field), ...written]).size > TF_LIMITS.properties) fail(at, T('函数再添上它写的属性，这个对象可能超过 {#0} 个属性。', TF_LIMITS.properties));
+      const count = value.fields.reduce((sum, [, item]) => sum + check(item, at, seen), 1);
+      if (count > TF_LIMITS.things) fail(at, T('这里连着的对象超过 {#0} 个。', TF_LIMITS.things));
+      return count;
+    };
+    for (const { object, start, end } of this.objects) check(object, { start, end });
+    for (const { args, start, end } of calls) for (const item of args) check(item, { start, end });
+  }
+  private unused(name: Token) { if ([...this.objects, ...this.functions, ...this.classes].some((item) => item.name === name.text)) fail(name, T('名字 {#0} 用了两次。', name.text)); }
   /** Statements outside the function end with a semicolon or with the line. */
-  private separate() {
-    if (!this.eat(';') && this.peek().kind !== 'eof' && !/\n/.test(this.code.slice(this.previous().end, this.peek().start))) fail(this.peek(), T('语句之间要有分号或者换行。'));
+  private separate(end?: string) {
+    if (!this.eat(';') && this.peek().kind !== 'eof' && !(end && this.is(end)) && !/\n/.test(this.code.slice(this.previous().end, this.peek().start))) fail(this.peek(), T('语句之间要有分号或者换行。'));
   }
-  private args(objects: TfNamed[]): TfArgument[] {
+  private args(): TfArgument[] {
     this.take('(');
     const values: TfArgument[] = [];
     while (!this.is(')')) {
-      const named = objects.find((item) => this.peek().kind === 'name' && item.name === this.peek().text);
-      if (named) this.take();
-      values.push(named ? named.object : this.is('{') ? this.object() : this.value());
+      values.push(this.argument());
       if (!this.eat(',')) break;
     }
     this.take(')');
     return values;
+  }
+  /** What a call gets, or a constructor. */
+  private argument(): TfArgument {
+    const token = this.peek();
+    const named = this.objects.find((item) => token.kind === 'name' && item.name === token.text);
+    if (named) { this.take(); return named.object; }
+    return this.is('{') || this.is('new') ? this.nested(() => this.thing()) : this.value();
+  }
+  /** An object that is made here: written out, or by a class. */
+  private thing(): TfObject {
+    if (!this.is('new')) return this.object();
+    const { start } = this.take();
+    const name = this.name(T('一个类名'));
+    const made = this.classes.find((item) => item.name === name.text);
+    if (!made) return fail(name, T('没有叫 {#0} 的类。', name.text));
+    const args = this.args();
+    if (args.length !== made.params.length) fail({ start, end: this.previous().end }, T('{#0} 的构造函数有 {#1} 个参数，这里给了 {#2} 个。', made.name, made.params.length, args.length));
+    return { of: made.name, args, fields: made.sets.map(({ field, param, value }) => [field, param === undefined ? value : args[param]]) };
   }
   private value(): TfValue {
     const minus = this.eat('-');
@@ -341,7 +426,8 @@ class Parser {
       if (fields.some(([item]) => item === name)) fail(this.previous(), T('名字 {#0} 用了两次。', name));
       this.take(':');
       const token = this.peek();
-      const value = this.value();
+      if (this.is('new') || this.objects.some((item) => this.is(item.name))) fail(token, T('写在花括号里的对象，属性只能是数字、字符串、true、false、null 或另一对花括号：别的值要先算出来，V8 会先放一个 0 占位，隐藏类也跟着不同。要放已经有的对象，请用类：构造函数的参数可以是对象。'));
+      const value = this.is('{') ? this.nested(() => this.object()) : this.value();
       if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) fail(token, T('对象里请写数字、字符串、true、false 或 null：别的值要先算出来，V8 会先放一个 0 占位，隐藏类也跟着不同。'));
       fields.push([name, value]);
       if (!this.eat(',')) break;
@@ -353,37 +439,118 @@ class Parser {
   private field(): string {
     const token = this.name(T('一个属性名'));
     if (TAKEN.has(token.text)) fail(token, T('每个对象本来就有 {#0}，请换一个名字。', token.text));
+    if (!this.is('(') && !this.fields.has(token.text)) this.fields.set(token.text, token);
     return token.text;
   }
   private function() {
     const start = this.take('function').start;
     const token = this.name(T('一个函数名'));
-    const name = token.text;
-    if (this.functions.some((item) => item.name === name)) fail(token, T('名字 {#0} 用了两次。', name));
-    this.own = { name, first: this.sites.length, truth: undefined, whole: 0 };
-    this.names = new Map();
+    this.unused(token);
+    this.functions.push(this.define(start, token.text));
+  }
+  /** Parameters and statements of a function; `method` is set for one that belongs to a class. */
+  private define(start: number, name: string, method?: { of: string; method: string }): TfFunction {
+    this.own = { name, method: !!method, first: this.sites.length, truth: undefined };
+    this.names = new Map(method ? [['this', { how: 'const', truth: false, set: true }]] : []);
     this.used = new Set([name, ...this.functions.map((item) => item.name)]);
-    [this.live, this.count, this.branches] = [true, 0, 0];
+    [this.live, this.count, this.branches, this.scope] = [true, 0, 0, { names: [], inner: [] }];
     this.take('(');
-    const params: string[] = [];
+    const params: string[] = method ? ['this'] : [];
     while (!this.is(')')) {
       const token = this.name(T('参数名'));
       this.declare(token, { how: 'param', truth: false, set: true });
       params.push(token.text);
-      if (params.length > TF_LIMITS.params) fail(token, T('最多 {#0} 个参数。', TF_LIMITS.params));
+      if (params.length > TF_LIMITS.params + (method ? 1 : 0)) fail(token, T('最多 {#0} 个参数。', TF_LIMITS.params));
       if (!this.eat(',')) break;
     }
     this.take(')');
-    const known = new Map(this.names);
     const body = this.statements();
     const end = this.previous().end;
-    if (this.live) fail({ start: end - 1, end }, T('有一条路走到了末尾，却没有 return。'));
-    const own = this.sites.length - this.own.first;
-    if (own > TF_LIMITS.operators) fail({ start, end }, T('一个函数最多 {#0} 个运算，读属性、写属性和调用也算。', TF_LIMITS.operators));
-    const whole = own + this.own.whole;
-    if (whole > TF_LIMITS.whole) fail({ start, end }, T('把调用都换成函数里的运算，{#0} 就有 {#1} 个运算；最多 {#2} 个。', name, whole, TF_LIMITS.whole));
+    // Whoever comes to the end returns undefined.
+    if (this.live) body.push(this.returning({ kind: 'constant', value: undefined, start: end - 1, end }, end - 1));
+    const { first } = this.own;
+    this.share(params);
+    if (this.sites.length - first > TF_LIMITS.operators) fail({ start, end }, T('一个函数最多 {#0} 个运算，读属性、写属性和调用也算。', TF_LIMITS.operators));
     if (this.branches > TF_LIMITS.branches) fail({ start, end }, T('一个函数最多 {#0} 个条件。', TF_LIMITS.branches));
-    this.functions.push({ name, params, objects: new Set(params.filter((item) => known.get(item)!.object)), either: new Set(params.filter((item) => known.get(item)!.asked && known.get(item)!.object === undefined)), body, start, end, first: this.own.first, truth: !!this.own.truth, whole });
+    return { name, params, body, start, end, first, last: this.sites.length, truth: !!this.own.truth, whole: 0, ...method };
+  }
+  /** A method that is already there under this name, in any class. Whoever calls it has to know whether it answers with true or false. */
+  private likewise(token: Token, made: TfFunction) {
+    const other = this.functions.find((item) => item.method === made.method);
+    if (other && (other.truth !== made.truth || this.mixed.has(made.name))) fail(token, T('{#0} 和 {#1} 同名，要么都返回比较的结果，要么都不是。', made.name, other.name));
+  }
+  private class() {
+    const { start } = this.take('class');
+    const token = this.name(T('一个类名'));
+    this.unused(token);
+    if (this.is('extends')) fail(this.peek(), T('这里不支持 extends：每个类的原型只有一层。'));
+    const made: TfClass = { name: token.text, params: [], sets: [], methods: [], start, end: start };
+    this.take('{');
+    while (!this.is('}')) {
+      if (this.eat(';')) continue;
+      const name = this.name(T('一个方法名'));
+      if (/^(static|get|set|async)$/.test(name.text) && !this.is('(')) fail(name, T('类里只能写构造函数和普通的方法。'));
+      if (!this.is('(')) fail(this.peek(), T('类里只能写构造函数和普通的方法。'));
+      if (name.text === 'constructor') { if (made.params.length || made.sets.length || made.methods.length) fail(name, T('构造函数只能有一个，写在方法前面。')); this.construct(made); continue; }
+      if (TAKEN.has(name.text)) fail(name, T('每个对象本来就有 {#0}，请换一个名字。', name.text));
+      if (made.methods.some((item) => item.method === name.text)) fail(name, T('名字 {#0} 用了两次。', name.text));
+      if (made.methods.length === TF_LIMITS.methods) fail(name, T('一个类最多 {#0} 个方法。', TF_LIMITS.methods));
+      const method = this.define(name.start, `${made.name}.${name.text}`, { of: made.name, method: name.text });
+      this.likewise(name, method);
+      made.methods.push(method);
+      this.functions.push(method);
+    }
+    made.end = this.take('}').end;
+    this.classes.push(made);
+  }
+  /** The constructor only puts its parameters, or values written out, into the new object: it is no code that gets compiled. */
+  private construct(made: TfClass) {
+    this.take('(');
+    while (!this.is(')')) {
+      const token = this.name(T('参数名'));
+      if (made.params.includes(token.text)) fail(token, T('名字 {#0} 用了两次。', token.text));
+      made.params.push(token.text);
+      if (!this.eat(',')) break;
+    }
+    this.take(')');
+    this.take('{');
+    while (!this.is('}')) {
+      if (this.eat(';')) continue;
+      const token = this.peek();
+      if (!this.is('this')) fail(token, T('构造函数里只能写 {#0} 这样的赋值，右边是参数或者写死的值。', 'this.x = x;'));
+      this.take();
+      this.take('.');
+      const field = this.field();
+      if (made.sets.some((item) => item.field === field)) fail(this.previous(), T('名字 {#0} 用了两次。', field));
+      this.take('=');
+      const param = this.peek().kind === 'name' ? made.params.indexOf(this.peek().text) : -1;
+      if (param >= 0) this.take();
+      made.sets.push(param >= 0 ? { field, param } : { field, value: this.value() });
+      if (made.sets.length > TF_LIMITS.fields) fail(token, T('一个对象最多 {#0} 个属性。', TF_LIMITS.fields));
+      this.separate('}');
+    }
+    this.take('}');
+  }
+  /** `C.prototype.f = function (…) { … };` */
+  private patch(before: number) {
+    const token = this.take();
+    const made = this.classes.find((item) => item.name === token.text)!;
+    this.take('.');
+    if (!this.is('prototype')) fail(this.peek(), T('这里只能换掉原型上的方法：{#0}。', `${made.name}.prototype.f = function () { … };`));
+    this.take();
+    this.take('.');
+    const name = this.name(T('一个方法名'));
+    const { length } = this.functions.filter((item) => item.of === made.name && item.method === name.text);
+    if (!length) fail(name, T('类 {#0} 没有方法 {#1}；这里只能换掉已经有的方法。', made.name, name.text));
+    if (this.patches.length === TF_LIMITS.patches) fail(token, T('最多换 {#0} 次方法。', TF_LIMITS.patches));
+    this.take('=');
+    const { start } = this.take('function');
+    if (!this.is('(')) fail(this.peek(), T('这个函数不用写名字。'));
+    const fn = this.define(start, `${made.name}.${name.text}#${length + 1}`, { of: made.name, method: name.text });
+    this.likewise(name, fn);
+    this.functions.push(fn);
+    this.patches.push({ of: made.name, method: name.text, fn, before, start: token.start, end: this.previous().end });
+    this.separate();
   }
   private declare(token: Token, name: Name) {
     if (this.used.has(token.text)) fail(token, T('名字 {#0} 用了两次。', token.text));
@@ -435,24 +602,21 @@ class Parser {
       return [{ kind, start: token.start, end: token.end }];
     }
     if (this.eat('return')) {
-      const value = this.expression();
+      const value: TfExpr = this.is(';') || this.is('}') ? { kind: 'constant', value: undefined, start: token.start, end: token.end } : this.expression();
       this.eat(';');
-      this.live = false;
-      const truth = this.truth(value);
-      if (this.own.truth !== undefined && this.own.truth !== truth) this.mixed.set(this.own.name, value);
-      this.own.truth ??= truth;
-      return [{ kind: 'return', value, start: token.start, end: value.end }];
+      return [this.returning(value, token.start)];
     }
-    if (token.kind === 'name' && !WORDS.has(token.text) && this.is('(', 1)) {
-      this.take();
-      const value = this.call(token);
-      this.eat(';');
-      return [{ kind: 'run', value, start: token.start, end: value.end }];
-    }
-    if ((token.kind === 'name' && !WORDS.has(token.text)) || this.is('++') || this.is('--')) { const item = this.assignment(); this.eat(';'); return [item]; }
+    if (this.is('this') || (token.kind === 'name' && !WORDS.has(token.text)) || this.is('++') || this.is('--')) { const item = this.assignment(true); this.eat(';'); return [item]; }
     return fail(token, T('函数里只能写 let、const、赋值、if、while、for、break、continue 和 return，实际读到「{#0}」。', token.text));
   }
   /** Which names have a value on the way to this place; nothing if no way leads here. */
+  private returning(value: TfExpr, start: number): TfStmt {
+    this.live = false;
+    const truth = this.truth(value);
+    if (this.own.truth !== undefined && this.own.truth !== truth) this.mixed.set(this.own.name, value);
+    this.own.truth ??= truth;
+    return { kind: 'return', value, start, end: value.end };
+  }
   private flow(): Flow | undefined { return this.live ? new Map([...this.names].map(([name, item]) => [name, item.set])) : undefined; }
   /** These ways meet: a name has a value if it has one on all of them. */
   private go(...ways: (Flow | undefined)[]) {
@@ -467,6 +631,7 @@ class Parser {
     do {
       const name = this.name(T('一个变量名'));
       if (this.used.has(name.text)) fail(name, T('名字 {#0} 用了两次。', name.text));
+      this.scope.names.push(name.text);
       if (how === 'let' && !this.is('=')) { this.declare(name, { how, set: false }); continue; }
       this.take('=');
       const value = this.expression();
@@ -475,17 +640,18 @@ class Parser {
     } while (this.eat(','));
     return list;
   }
-  /** `x = …`, `x += …`, `x++` or `++x`; the same with a property such as `p.x`. */
-  private assignment(): TfStmt {
-    const token = this.take();
-    const first = token.kind === 'sign' ? token.text : undefined;
-    const target = first ? this.name(T('一个变量名')) : token;
-    const { text: name } = target;
-    const item = this.names.get(name);
-    if (!item) return fail(target, T('没有叫 {#0} 的参数或变量。', name));
-    if (this.is('.')) return this.property(token, target, first);
+  /** `x = …`, `x += …`, `x++` or `++x`; the same with a property such as `p.x`. With `calls` also a call whose result nobody wants. */
+  private assignment(calls = false): TfStmt {
+    const token = this.peek();
+    const first = this.eat('++') ? '++' : this.eat('--') ? '--' : undefined;
+    const start = this.peek();
+    const target = this.chain(true);
+    if (calls && !first && target.kind === 'call') return { kind: 'run', value: target, start: target.start, end: target.end };
+    if (target.kind === 'property') return this.property(token, target, first);
+    if (target.kind !== 'name' || target.name === 'this') return fail(start, T('等号左边只能是一个变量，或者一个对象的属性。'));
+    const { name } = target;
+    const item = this.names.get(name)!;
     if (item.how === 'const') fail(target, T('{#0} 是用 const 声明的，不能再赋值。', name));
-    if (item.object) fail(target, T('{#0} 是一个对象，这里只能读它的属性，或者改它的属性。', name));
     const sign = first ? undefined : this.take();
     const own: TfExpr = { kind: 'name', name, start: target.start, end: target.end };
     let value: TfExpr;
@@ -494,46 +660,94 @@ class Parser {
     if (word === '=') value = this.expression();
     else {
       if (!item.set) fail(target, T('有一条路走到这里时，{#0} 还没有值。', name));
-      if (item.how === 'param') item.object = false;
       if (word === '++' || word === '--') value = this.operator(word === '++' ? 'inc' : 'dec', [own], { start: token.start, end: this.previous().end });
       else if (word.length > 1 && word.endsWith('=') && word.slice(0, -1) in PRECEDENCE && !tfIsCompare(word)) { const right = this.expression(); value = this.operator(word.slice(0, -1) as TfOperator, [own, right], { start: target.start, end: right.end }); }
       else return fail(sign!, T('期望「{#0}」，实际读到「{#1}」。', '=', word));
     }
-    if (item.how === 'param') item.object = false;
     const truth = this.truth(value);
     if (item.truth !== undefined && item.truth !== truth) fail(value, T('{#0} 不能有时存比较的结果，有时存别的值。', name));
     Object.assign(item, { set: true, truth });
     return { kind: 'assign', name, value, ...(word !== '=' && { again: true }), start: token.start, end: value.end };
   }
-  /** Reads or writes `name.field`; both note what they see where the first of their kind does. */
-  private slot(kind: 'load' | 'store', object: string, field: string): number {
-    return this.sites.slice(this.own.first).find((site) => site.kind === kind && site.object === object && site.field === field)?.site ?? this.sites.length;
+  /** Reads of a property of one variable note what they see where the first of them does, and so do writes. V8 tells the
+   * variables apart by their numbers alone, and it counts parameters and other variables each from 0: the second
+   * parameter shares its places with the second variable. */
+  private share(params: string[]) {
+    const numbers = new Map(params.filter((name) => name !== 'this').map((name, index) => [name, index]));
+    let next = 0;
+    // Of the blocks inside, the last one comes first.
+    const count = ({ names, inner }: Scope) => { for (const name of names) numbers.set(name, next++); inner.reverse().forEach(count); };
+    count(this.scope);
+    const places = new Map<string, number>();
+    for (const site of this.sites.slice(this.own.first)) {
+      if ((site.kind !== 'load' && site.kind !== 'store') || site.object.kind !== 'name' || site.object.name === 'this') continue;
+      const key = `${site.kind} ${numbers.get(site.object.name)} ${site.field}`;
+      if (!places.has(key)) places.set(key, site.site);
+      site.slot = places.get(key)!;
+    }
   }
-  /** The property after the name of an object. */
-  private member(token: Token): string {
-    const item = this.names.get(token.text)!;
-    if (item.how !== 'param' || item.object === false) fail(token, T('{#0} 不是对象。这里只能用参数的属性，而且这个参数除了和 null、undefined 比较，不能再有别的用法。', token.text));
-    item.object = true;
-    this.take('.');
-    return this.field();
+  private load(object: TfExpr, field: string, at: TfSpan, method = false): TfMethod {
+    if (this.truth(object)) fail(object, T('{#0} 是比较的结果，没有属性可用。', this.code.slice(object.start, object.end)));
+    const made: TfMethod = { kind: 'load', object, field, site: this.sites.length, slot: this.sites.length, start: at.start, end: at.end, ...(method && { method }) };
+    this.sites.push(made as TfSite);
+    return made;
   }
-  private property(token: Token, target: Token, first?: string): TfStmt {
-    const { text: object } = target;
-    const field = this.member(target);
-    const end = this.previous().end;
+  /** A name, a call or something in brackets, and everything with a dot behind it: `p.a.f(1).x`. With `target`, the last
+   * property is what an assignment is about, if one follows: it is not read. */
+  private chain(target = false): TfExpr | (TfSpan & { kind: 'property'; object: TfExpr; field: string }) {
+    const token = this.take();
+    const { start } = token;
+    let expr: TfExpr;
+    if (token.kind === 'sign' && token.text === '(') {
+      const inner = this.expression();
+      expr = { ...inner, start, end: this.take(')').end };
+    } else if (token.kind === 'name' && token.text === 'this') {
+      if (!this.own.method) fail(token, T('this 只能写在方法里。'));
+      if (!this.is('.') && this.is('=')) fail(token, T('{#0} 是用 const 声明的，不能再赋值。', 'this'));
+      expr = { kind: 'name', name: 'this', start, end: token.end };
+    } else if (token.kind !== 'name' || WORDS.has(token.text)) return fail(token, T('这里要写一个值，实际读到「{#0}」。', token.text));
+    else if (this.is('(')) expr = this.call(token);
+    else {
+      const item = this.names.get(token.text);
+      if (!item) return fail(token, T('没有叫 {#0} 的参数或变量。', token.text));
+      // A variable that gets its first value here has none yet.
+      if (!item.set && !(target && !this.is('.'))) fail(token, T('有一条路走到这里时，{#0} 还没有值。', token.text));
+      expr = { kind: 'name', name: token.text, start, end: token.end };
+    }
+    while (this.eat('.')) {
+      const field = this.field();
+      const at = { start, end: this.previous().end };
+      if (this.is('(')) { expr = this.invoke(this.load(expr, field, at, true)); continue; }
+      if (target && (this.peek().kind === 'sign' && /^(=|\+\+|--|(\+|-|\*|\/|%|\||&|\^|<<|>>|>>>)=)$/.test(this.peek().text) || !this.is('.'))) return { kind: 'property', object: expr, field, ...at };
+      expr = this.load(expr, field, at);
+    }
+    return expr;
+  }
+  private property(token: Token, { object, field, start, end }: TfSpan & { object: TfExpr; field: string }, first?: string): TfStmt {
+    if (this.truth(object)) fail(object, T('{#0} 是比较的结果，没有属性可用。', this.code.slice(object.start, object.end)));
     const sign = first ? undefined : this.take();
     const word = first ?? sign!.text;
-    const own = (): TfExpr => { const site = this.sites.length; const made: TfSite = { kind: 'load', object, field, site, slot: this.slot('load', object, field), start: target.start, end }; this.sites.push(made); return made; };
+    // What stands in front of the dot is found once, for the read and for the write.
+    const own = (): TfExpr => this.load(object.kind === 'name' ? object : { kind: 'held', start: object.start, end: object.end }, field, { start, end });
     let value: TfExpr;
     if (word === '=') value = this.expression();
     else if (word === '++' || word === '--') value = this.operator(word === '++' ? 'inc' : 'dec', [own()], { start: token.start, end: this.previous().end });
-    else if (sign?.kind === 'sign' && word.endsWith('=') && word.slice(0, -1) in PRECEDENCE && !tfIsCompare(word)) { const left = own(); const right = this.expression(); value = this.operator(word.slice(0, -1) as TfOperator, [left, right], { start: target.start, end: right.end }); }
+    else if (sign?.kind === 'sign' && word.endsWith('=') && word.slice(0, -1) in PRECEDENCE && !tfIsCompare(word)) { const left = own(); const right = this.expression(); value = this.operator(word.slice(0, -1) as TfOperator, [left, right], { start, end: right.end }); }
     else return fail(sign!, T('期望「{#0}」，实际读到「{#1}」。', '=', word));
-    const made: TfStore = { kind: 'store', object, field, value, site: this.sites.length, slot: this.slot('store', object, field), start: token.start, end: this.previous().end, ...(word !== '=' && { again: true }) };
+    const made: TfStore = { kind: 'store', object, field, value, site: this.sites.length, slot: this.sites.length, start: token.start, end: this.previous().end, ...(word !== '=' && { again: true }) };
     this.sites.push(made);
     return made;
   }
-  private loop(): TfStmt[] {
+  /** Whatever is declared meanwhile belongs to a block of its own. */
+  private inside<Result>(run: () => Result): Result {
+    const outer = this.scope;
+    outer.inner.push(this.scope = { names: [], inner: [] });
+    const made = run();
+    this.scope = outer;
+    return made;
+  }
+  private loop(): TfStmt[] { return this.inside(() => this.repeat()); }
+  private repeat(): TfStmt[] {
     const token = this.take();
     const loop = ++this.count;
     if (loop > TF_LIMITS.loops) fail(token, T('一个函数最多 {#0} 个循环。', TF_LIMITS.loops));
@@ -572,12 +786,12 @@ class Parser {
   }
   private branch(): TfStmt[] {
     if (this.eat(';')) return [];
-    if (this.is('{')) return this.statements();
+    if (this.is('{')) return this.inside(() => this.statements());
     if (this.is('let') || this.is('const')) fail(this.peek(), T('这里声明的变量没有地方用，请加上花括号。'));
     return this.nested(() => this.step());
   }
   private truth(expr: TfExpr): boolean {
-    return expr.kind === 'operator' ? tfIsCompare(expr.operator) : expr.kind === 'call' ? this.functions.find((item) => item.name === expr.callee)!.truth : expr.kind === 'choice' ? this.truth(expr.yes) : expr.kind === 'name' && !!this.names.get(expr.name)?.truth;
+    return expr.kind === 'operator' ? tfIsCompare(expr.operator) : expr.kind === 'call' ? this.targets(expr)[0].truth : expr.kind === 'choice' ? this.truth(expr.yes) : expr.kind === 'name' && !!this.names.get(expr.name)?.truth;
   }
   private condition(level: number): TfCondition {
     return this.nested(() => {
@@ -616,7 +830,7 @@ class Parser {
   }
   private operator(operator: TfOperator, args: TfExpr[], at: TfSpan): TfExpr {
     for (const item of args) if (this.truth(item)) fail(item, T('比较的结果在这里只能直接返回、存进变量或者用作条件，不能再参加运算。'));
-    if (tfOddSide(args) && !tfIsEquality(operator)) fail(tfOddSide(args)!, oddOnly());
+    if (tfOddSide(args) && !tfIsEquality(operator)) fail(tfOddSide(args)!, oddOnly(tfOddSide(args)!.value));
     // V8 combines numbers that are written out while it parses.
     if (args.every((item) => item.kind === 'constant' && typeof item.value === 'number') && !tfIsCompare(operator)) return { ...at, kind: 'constant', value: tfOperate(operator, ...(args.map((item) => (item as { value: number }).value) as [number, number])) as number };
     if (args.every((item) => item.kind === 'constant')) fail(at, T('这个运算两边都是写死的常数，请换一个参数进来。'));
@@ -669,46 +883,34 @@ class Parser {
   private call(token: Token): TfExpr {
     const { text: callee } = token;
     if (callee === this.own.name) fail(token, T('{#0} 不能调用自己：这里没有递归。', callee));
-    const target = this.functions.find((item) => item.name === callee);
+    const target = this.plain.find((item) => item.name === callee);
     if (!target) return fail(token, T('没有叫 {#0} 的函数。它要写在前面。', callee));
+    return this.ring(token, { callee, targets: [target] });
+  }
+  /** A call of a method; the object and the name have been read. */
+  private invoke(method: TfMethod): TfExpr {
+    const { field: callee } = method;
+    const targets = this.functions.filter((item) => item.method === callee);
+    if (!targets.length) return fail(this.previous(), T('没有叫 {#0} 的方法。它要写在前面的类里。', callee));
+    return this.ring(method, { callee, targets, method });
+  }
+  private ring(at: TfSpan, { callee, targets, method }: { callee: string; targets: TfFunction[]; method?: TfMethod }): TfExpr {
     // Whoever calls the function has to know which of the two it gets.
-    const odd = this.mixed.get(callee);
+    const odd = targets.map((item) => this.mixed.get(item.name)).find(Boolean);
     if (odd) fail(odd, T('{#0} 有时返回比较的结果，有时返回别的值；别的函数要调用它，就只能选一种。', callee));
     this.take('(');
     const args: TfExpr[] = [];
     while (!this.is(')')) {
-      const param = target.params[args.length];
-      if (param !== undefined && target.objects.has(param)) {
-        const name = this.peek();
-        const item = name.kind === 'name' ? this.names.get(name.text) : undefined;
-        if (item?.how !== 'param' || item.object === false || !(this.is(',', 1) || this.is(')', 1))) fail(name, T('{#0} 用到 {#1} 的属性，这里要写一个参数的名字，而且它是对象。', callee, param));
-        this.take();
-        item!.object = true;
-        args.push({ kind: 'name', name: name.text, start: name.start, end: name.end });
-      } else if (param !== undefined && target.either.has(param) && this.names.get(this.peek().text)?.how === 'param' && (this.is(',', 1) || this.is(')', 1))) {
-        const name = this.take();
-        this.names.get(name.text)!.asked = true;
-        args.push({ kind: 'name', name: name.text, start: name.start, end: name.end });
-      } else {
-        const value = this.nested(() => this.expression());
-        if (this.truth(value)) fail(value, T('比较的结果在这里只能直接返回、存进变量或者用作条件，不能再参加运算。'));
-        args.push(value);
-      }
+      const value = this.nested(() => this.expression());
+      if (this.truth(value)) fail(value, T('比较的结果在这里只能直接返回、存进变量或者用作条件，不能再参加运算。'));
+      args.push(value);
       if (!this.eat(',')) break;
     }
     const { end } = this.take(')');
-    if (args.length !== target.params.length) fail({ start: token.start, end }, T('{#0} 有 {#1} 个参数，这里给了 {#2} 个。', callee, target.params.length, args.length));
-    const made: TfSite = { kind: 'call', callee, args, site: this.sites.length, start: token.start, end };
+    for (const { params, name } of targets) { const wanted = params.length - (method ? 1 : 0); if (args.length !== wanted) fail({ start: at.start, end }, T('{#0} 有 {#1} 个参数，这里给了 {#2} 个。', name, wanted, args.length)); }
+    const made: TfSite = { kind: 'call', callee, args, site: this.sites.length, start: at.start, end, ...(method && { method }) };
     this.sites.push(made);
-    this.own.whole += target.whole;
     return made;
-  }
-  /** Whether the name just taken is one side of `===` or `!==`, alone, and a value such as `null` the other. */
-  private versusOdd(): boolean {
-    const equals = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'sign' && tfIsEquality(token.text); };
-    const odd = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'name' && Object.hasOwn(ODD, token.text); };
-    const sign = (at: number) => { const token = this.tokens[this.cursor + at]; return token?.kind === 'sign' && (token.text in PRECEDENCE || /^(\+\+|--)$/.test(token.text)); };
-    return (equals(0) && odd(1) && !sign(2) && !sign(-2)) || (equals(-2) && odd(-3) && !sign(-4) && !sign(0));
   }
   private unary(): TfExpr {
     const token = this.take();
@@ -716,32 +918,11 @@ class Parser {
       const operand = this.nested(() => this.unary());
       return this.operator('neg', [operand], { start: token.start, end: operand.end });
     }
-    if (token.kind === 'sign' && token.text === '(') {
-      const inner = this.expression();
-      const end = this.take(')').end;
-      return { ...inner, start: token.start, end };
-    }
     if (token.kind === 'number' || token.kind === 'string') return { kind: 'constant', value: token.value!, start: token.start, end: token.end };
-    if (token.kind === 'name' && !WORDS.has(token.text) && this.is('(')) return this.call(token);
-    if (token.kind === 'name' && !WORDS.has(token.text)) {
-      const item = this.names.get(token.text);
-      if (!item) return fail(token, T('没有叫 {#0} 的参数或变量。', token.text));
-      if (this.is('.')) {
-        const field = this.member(token);
-        const made: TfSite = { kind: 'load', object: token.text, field, site: this.sites.length, slot: this.slot('load', token.text, field), start: token.start, end: this.previous().end };
-        this.sites.push(made);
-        return made;
-      }
-      // Whether a parameter is `null` may be asked of an object, too.
-      if (item.how === 'param' && this.versusOdd()) { item.asked = true; return { kind: 'name', name: token.text, start: token.start, end: token.end }; }
-      if (item.object) fail(token, T('{#0} 是一个对象，这里只能读它的属性、改它的属性，或者拿它和 null、undefined 比较。', token.text));
-      if (!item.set) fail(token, T('有一条路走到这里时，{#0} 还没有值。', token.text));
-      if (item.how === 'param') item.object = false;
-      return { kind: 'name', name: token.text, start: token.start, end: token.end };
-    }
+    if ((token.kind === 'sign' && token.text === '(') || (token.kind === 'name' && (token.text === 'this' || !WORDS.has(token.text)))) { this.cursor--; return this.chain() as TfExpr; }
     if (token.kind === 'name' && Object.hasOwn(ODD, token.text)) {
       const beside = [this.tokens[this.cursor - 2], this.peek()].some((item) => item?.kind === 'sign' && tfIsEquality(item.text));
-      return beside ? { kind: 'constant', value: ODD[token.text], start: token.start, end: token.end } : fail(token, oddOnly());
+      return beside || ODD[token.text] == null ? { kind: 'constant', value: ODD[token.text], start: token.start, end: token.end } : fail(token, oddOnly(ODD[token.text]));
     }
     if (token.kind === 'sign' && token.text === '!') fail(token, T('!、&& 和 || 只能用在条件里。'));
     return fail(token, T('这里要写一个值，实际读到「{#0}」。', token.text));

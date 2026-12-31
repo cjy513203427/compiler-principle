@@ -25,61 +25,66 @@ export interface TfType {
   big: boolean;
   /** undefined; as a number it is NaN. */
   gap: boolean;
-  /** null, objects and the rest. */
-  other: boolean;
+  /** null; as a number it is 0. */
+  nil: boolean;
+  /** Any object of the program. */
+  object: boolean;
   /** The object around a number that a property holds; it never leaves the compiler's hands. */
   box: boolean;
   /** The array with the properties that have no place inside their object. */
   list: boolean;
 }
-const NOTHING: TfType = { fraction: false, minus: false, nan: false, text: false, truth: false, big: false, gap: false, other: false, box: false, list: false };
+const NOTHING: TfType = { fraction: false, minus: false, nan: false, text: false, truth: false, big: false, gap: false, nil: false, object: false, box: false, list: false };
 const INF = Infinity;
 const SAFE = Number.MAX_SAFE_INTEGER;
 export const tfRange = (lo: number, hi: number): TfType => ({ ...NOTHING, lo, hi });
 const PLAIN: TfType = { ...NOTHING, lo: -INF, hi: INF, fraction: true };
 const NUMBER: TfType = { ...PLAIN, minus: true, nan: true };
 const NUMERIC: TfType = { ...NUMBER, big: true };
-const ANY: TfType = { ...NUMERIC, text: true, truth: true, gap: true, other: true };
+const ANY: TfType = { ...NUMERIC, text: true, truth: true, gap: true, nil: true, object: true };
 const GAP: TfType = { ...NOTHING, gap: true };
 /** Everything that becomes a number without looking at letters. */
-const PLAINER: TfType = { ...NUMBER, truth: true, gap: true };
+const PLAINER: TfType = { ...NUMBER, truth: true, gap: true, nil: true };
 const PRIMITIVE: TfType = { ...PLAINER, text: true };
 const TEXT: TfType = { ...NOTHING, text: true };
 const TRUTH: TfType = { ...NOTHING, truth: true };
+const OBJECT: TfType = { ...NOTHING, object: true };
+/** Of each of these there is only one in the memory. */
+const ODD: TfType = { ...TRUTH, gap: true, nil: true };
 const SIGNED = tfRange(-(2 ** 31), 2 ** 31 - 1);
 const UNSIGNED = tfRange(0, 2 ** 32 - 1);
 const ZERO = tfRange(0, 0);
 const withMinus = (type: TfType): TfType => ({ ...type, minus: true });
 /** With the two values that become 0 as an integer. */
 const ish = (type: TfType): TfType => ({ ...type, minus: true, nan: true });
-const empty = (type: TfType) => type.lo === undefined && !type.minus && !type.nan && !type.text && !type.truth && !type.big && !type.gap && !type.other && !type.box && !type.list;
+const empty = (type: TfType) => type.lo === undefined && !type.minus && !type.nan && !type.text && !type.truth && !type.big && !type.gap && !type.nil && !type.object && !type.box && !type.list;
 export function tfWithin(type: TfType, other: TfType): boolean {
   const ordinary = type.lo === undefined || (other.lo !== undefined && other.lo <= type.lo && other.hi! >= type.hi! && (!type.fraction || other.fraction));
-  return ordinary && (['minus', 'nan', 'text', 'truth', 'big', 'gap', 'other', 'box', 'list'] as const).every((key) => !type[key] || other[key]);
+  return ordinary && (['minus', 'nan', 'text', 'truth', 'big', 'gap', 'nil', 'object', 'box', 'list'] as const).every((key) => !type[key] || other[key]);
 }
 function meet(a: TfType, b: TfType): TfType {
   const whole = !a.fraction || !b.fraction;
   const lo = a.lo === undefined || b.lo === undefined ? undefined : whole ? Math.ceil(Math.max(a.lo, b.lo)) : Math.max(a.lo, b.lo);
   const hi = lo === undefined ? undefined : whole ? Math.floor(Math.min(a.hi!, b.hi!)) : Math.min(a.hi!, b.hi!);
   const some = lo !== undefined && lo <= hi!;
-  return { lo: some ? lo : undefined, hi: some ? hi : undefined, fraction: some && a.fraction && b.fraction, minus: a.minus && b.minus, nan: a.nan && b.nan, text: a.text && b.text, truth: a.truth && b.truth, big: a.big && b.big, gap: a.gap && b.gap, other: a.other && b.other, box: a.box && b.box, list: a.list && b.list };
+  return { lo: some ? lo : undefined, hi: some ? hi : undefined, fraction: some && a.fraction && b.fraction, minus: a.minus && b.minus, nan: a.nan && b.nan, text: a.text && b.text, truth: a.truth && b.truth, big: a.big && b.big, gap: a.gap && b.gap, nil: a.nil && b.nil, object: a.object && b.object, box: a.box && b.box, list: a.list && b.list };
 }
 function join(a: TfType, b: TfType): TfType {
   const lo = a.lo === undefined ? b.lo : b.lo === undefined ? a.lo : Math.min(a.lo, b.lo);
   const hi = a.hi === undefined ? b.hi : b.hi === undefined ? a.hi : Math.max(a.hi, b.hi);
-  return { lo, hi, fraction: a.fraction || b.fraction, minus: a.minus || b.minus, nan: a.nan || b.nan, text: a.text || b.text, truth: a.truth || b.truth, big: a.big || b.big, gap: a.gap || b.gap, other: a.other || b.other, box: a.box || b.box, list: a.list || b.list };
+  return { lo, hi, fraction: a.fraction || b.fraction, minus: a.minus || b.minus, nan: a.nan || b.nan, text: a.text || b.text, truth: a.truth || b.truth, big: a.big || b.big, gap: a.gap || b.gap, nil: a.nil || b.nil, object: a.object || b.object, box: a.box || b.box, list: a.list || b.list };
 }
 const canBeZero = (type: TfType) => type.minus || (type.lo !== undefined && type.lo <= 0 && type.hi! >= 0);
 const isNumber = (type: TfType) => tfWithin(type, NUMBER);
 /** What is left once a value has become a number. */
 const number = (type: TfType): TfType => (isNumber(type) ? type : !tfWithin(type, PLAINER) ? NUMBER
-  : [...(type.gap ? [{ ...NOTHING, nan: true }] : []), ...(type.truth ? [tfRange(0, 1)] : [])].reduce(join, { ...type, gap: false, truth: false }));
+  : [...(type.gap ? [{ ...NOTHING, nan: true }] : []), ...(type.nil ? [ZERO] : []), ...(type.truth ? [tfRange(0, 1)] : [])].reduce(join, { ...type, gap: false, nil: false, truth: false }));
 
 const bound = (value: number) => (Object.is(value, -0) ? '0' : String(value));
 export function tfTypeText(type: TfType): string {
   if (tfWithin(ANY, type)) return T('什么都可能');
-  if (tfWithin(NUMERIC, type) && !type.text && !type.truth && !type.gap && !type.other) return T('任何数字或 BigInt');
-  if (tfWithin(NUMERIC, type) && !type.gap && !type.other) return T('任何数字、BigInt 或字符串');
+  if (tfWithin(NUMERIC, type) && !type.text && !type.truth && !type.gap && !type.nil && !type.object) return T('任何数字或 BigInt');
+  if (tfWithin(NUMERIC, type) && !type.gap && !type.nil && !type.object) return T('任何数字、BigInt 或字符串');
   if (tfWithin(NUMBER, type) && isNumber(type)) return T('任何数字');
   const parts: string[] = [];
   if (type.lo !== undefined) {
@@ -93,7 +98,8 @@ export function tfTypeText(type: TfType): string {
   if (type.gap) parts.push('undefined');
   if (type.box) parts.push(T('装着数字的对象'));
   if (type.list) parts.push(T('属性数组'));
-  if (type.other) parts.push(T('其他'));
+  if (type.nil) parts.push('null');
+  if (type.object) parts.push(T('对象'));
   return parts.length ? parts.join(T('、')) : T('不会走到这里');
 }
 
@@ -207,7 +213,7 @@ function typeOfOperator(operator: TfOperator, left: TfType, right: TfType): TfTy
   return operator === '*' ? typeProduct(left, right) : operator === '/' ? typeQuotient(left, right) : operator === '%' ? typeRemainder(left, right) : typeBits(operator, left, right);
 }
 function constantType(value: number | string | null): TfType {
-  if (value === null) return { ...NOTHING, other: true };
+  if (value === null) return { ...NOTHING, nil: true };
   if (typeof value === 'string') return TEXT;
   if (Number.isNaN(value)) return { ...NOTHING, nan: true };
   if (Object.is(value, -0)) return { ...NOTHING, minus: true };
@@ -217,9 +223,9 @@ function constantType(value: number | string | null): TfType {
 /* -------------------------------------------------------------- feedback */
 
 /** What the interpreter has seen at one operator. */
-export type TfHint = 'SignedSmall' | 'SignedSmallInputs' | 'Number' | 'NumberOrBoolean' | 'NumberOrOddball' | 'InternalizedString' | 'String' | 'ReceiverOrNullOrUndefined' | 'Any';
+export type TfHint = 'SignedSmall' | 'SignedSmallInputs' | 'Number' | 'NumberOrBoolean' | 'NumberOrOddball' | 'InternalizedString' | 'String' | 'Receiver' | 'ReceiverOrNullOrUndefined' | 'Any';
 /** In each row every hint covers the ones before it. */
-const RANKS: TfHint[][] = [['SignedSmall', 'SignedSmallInputs', 'Number', 'NumberOrBoolean', 'NumberOrOddball'], ['InternalizedString', 'String']];
+const RANKS: TfHint[][] = [['SignedSmall', 'SignedSmallInputs', 'Number', 'NumberOrBoolean', 'NumberOrOddball'], ['InternalizedString', 'String'], ['Receiver', 'ReceiverOrNullOrUndefined']];
 const small = (hint?: TfHint) => hint === 'SignedSmall' || hint === 'SignedSmallInputs';
 export function tfJoin(a: TfHint | undefined, b: TfHint): TfHint {
   if (!a || a === b) return b;
@@ -230,19 +236,19 @@ export function tfJoin(a: TfHint | undefined, b: TfHint): TfHint {
 /** An operator has a hint, a read of a property has the maps its inline cache holds. */
 export type TfFeedback = TfHint | TfCache | TfTarget;
 /** What a call has noted: the function it called. */
-export interface TfTarget { target: string; /** How often it was called from here. */ count: number }
+export interface TfTarget { target: string; /** How often it was called from here. */ count: number; /** There were several, and none is kept. */ many?: boolean }
 /** A value as the interpreter holds it: a number is a Smi, or it lies in a HeapNumber (`heap`) even where a Smi would do.
  * Of a string that is written in the program there is only one; one that was put together (`loose`) may be there twice. */
-export interface TfHeld { value: TfValue; heap: boolean; loose?: boolean }
+export interface TfHeld { value: TfValue; heap: boolean; loose?: boolean; /** The map of an object, which has no value of its own here. */ map?: string; /** The name of a function. */ fn?: string }
 /** Strings of which there is always only one, even when an operator makes them. */
 const SINGLE = /^(|\d|NaN|true|false|null|undefined)$/;
 export const tfLoose = (text: string) => !SINGLE.test(text);
 export const isSmi = (value: number, smi: TfSmi) => Number.isInteger(value) && !Object.is(value, -0) && value >= -(2 ** (smi - 1)) && value < 2 ** (smi - 1);
 export const tfHold = (value: TfValue, smi: TfSmi): TfHeld => ({ value, heap: typeof value === 'number' && !isSmi(value, smi) });
 /** One operator in the interpreter: the result, and what is noted down about the operands. */
-export function tfObserve(operator: TfOperator, smi: TfSmi, left: TfHeld, right?: TfHeld): { result: TfHeld; hint: TfHint } {
+export function tfObserve(operator: TfOperator, smi: TfSmi, left: TfHeld, right?: TfHeld, /** Whether both sides are one object. */ same = false): { result: TfHeld; hint: TfHint } {
   const operands = right ? [left, right] : [left];
-  const value = tfOperate(operator, left.value, right?.value);
+  const value = left.map || right?.map ? same === (operator === '===') : tfOperate(operator, left.value, right?.value);
   if (tfIsEquality(operator)) return { result: tfHold(value, smi), hint: equalHint(left, right!) };
   const texts = operands.filter((item) => typeof item.value === 'string').length;
   const odd = operands.some((item) => typeof item.value !== 'number' && typeof item.value !== 'string');
@@ -263,6 +269,8 @@ export function tfObserve(operator: TfOperator, smi: TfSmi, left: TfHeld, right?
 /** `===` notes what kind of values it has compared. */
 function equalHint(left: TfHeld, right: TfHeld): TfHint {
   const [a, b] = [left.value, right.value];
+  if (left.map && right.map) return 'Receiver';
+  if (left.map || right.map) return (left.map ? b : a) == null ? 'ReceiverOrNullOrUndefined' : 'Any';
   if (typeof a === 'number' && typeof b === 'number') return left.heap || right.heap ? 'Number' : 'SignedSmall';
   if (typeof a === 'string' && typeof b === 'string') return left.loose || right.loose ? 'String' : 'InternalizedString';
   if (typeof a === 'boolean' && a === b) return 'NumberOrBoolean';
@@ -285,6 +293,8 @@ export interface TfNode {
   resume?: number;
   /** The maps a node looks for. */
   maps?: string[];
+  /** Of CompareMaps: how many entries V8's own list has on top of these, because a map stands in it twice. */
+  twice?: number;
   /** Objects have been moved to one of these maps: one that still has the old map is brought up to date here, which counts as an effect. */
   migrates?: boolean;
   /** A check in a loop that V8 makes in every round, though it was made before. */
@@ -307,6 +317,8 @@ export interface TfNode {
   often?: number;
   /** For writes: what the property can hold. */
   field?: TfFieldRep;
+  /** For reads: the map of the object that the property holds. */
+  holds?: string;
   /** For writes: what the garbage collector has to be told. */
   barrier?: 'none' | 'pointer' | 'full' | 'map';
   /** For writes: the value is an object that is always there, such as `true`. */
@@ -318,6 +330,12 @@ export interface TfNode {
   value?: number | string | boolean | null;
   /** Set for the constant `undefined`. */
   gap?: boolean;
+  /** For a constant that is no value of the program: `value` is its name. */
+  what?: 'function' | 'prototype';
+  /** For a call of a method: which function it is, is the first input. */
+  open?: boolean;
+  /** For the read of a method: nothing stands between it and the call, so the ways for the maps can lead straight to the functions. */
+  straight?: boolean;
   /** A call that cannot run any code of the user: neither input is an object. */
   still?: boolean;
   /** A string that was put together while compiling. */
@@ -409,6 +427,7 @@ export const TF_BARRIERS: Record<NonNullable<TfNode['barrier']>, string> = { non
 /** Name and parameters of a node, as V8 prints them. */
 export function tfLabel(node: TfNode): string {
   if (node.op === 'Parameter') return `Parameter[${node.value}]`;
+  if (node.what) return `<${node.value}${node.what === 'prototype' ? '.prototype' : ''}>`;
   if (node.op === 'HeapConstant') return node.gap ? 'undefined' : JSON.stringify(node.value);
   if (/Constant$/.test(node.op)) return `${node.op}[${Object.is(node.value, -0) ? '-0' : node.value}]`;
   if (node.op === 'Call' || node.op === 'Deoptimize') return `${node.op}[${node.value}]`;
@@ -416,7 +435,7 @@ export function tfLabel(node: TfNode): string {
   if (/^(JSLoadGlobal|JSCall|JSLoadNamed|JSSetNamedProperty|LoadField|StoreField|CheckIf|Allocate)$/.test(node.op)) return `${node.op}[${node.value}]`;
   if (node.maps) return `${node.op}[${node.maps.join(', ')}]`;
   if (node.op === 'Phi') return node.rep ? `Phi[${node.rep}]` : 'Phi';
-  if (node.op === 'TypeGuard') return `TypeGuard[${node.bound!.lo}…${node.bound!.hi}]`;
+  if (node.op === 'TypeGuard') return `TypeGuard[${node.bound!.object ? T('对象') : `${node.bound!.lo}…${node.bound!.hi}`}]`;
   const details = [...(node.hint && node.op !== 'JSAdd' && !node.op.startsWith('JS') ? [node.hint] : []), ...(node.zero ? [node.zero === 'check' ? 'check-for-minus-zero' : 'dont-check-for-minus-zero'] : [])];
   return node.op + (details.length ? `[${details.join(', ')}]` : '');
 }
@@ -461,6 +480,14 @@ class Builder {
     this.born.set(id, this.born.size);
     if (more.ordered) this.here!.order.push(id);
     return id;
+  }
+  /** The same for something that was not there while the calls were still calls. */
+  late(op: string, inputs: number[] = [], more: Partial<TfNode> = {}): number { const [inside] = [this.inside]; this.inside = -1; const id = this.add(op, inputs, more); this.inside = inside; return id; }
+  /** The function itself, as a constant. */
+  callee(name: string) {
+    const key = `function ${name}`;
+    if (!this.constants.has(key)) this.constants.set(key, this.late('HeapConstant', [], { value: name, what: 'function' }));
+    return this.constants.get(key)!;
   }
   /** All of it is written down. */
   done(): TfGraph { this.graph.next = Math.max(this.graph.next, this.spare); return this.graph; }
@@ -582,16 +609,21 @@ function namesNeeded(fn: TfFunction): Needed {
   type Names = Set<string>;
   const [before, after, heads] = [new Map<number, Names>(), new Map<number, Names>(), new Map<number, Names>()];
   const none: Names = new Set();
+  /** The object of a read or a write has a name, or it was found just before and waits. */
+  const object = (expr: TfExpr, rest: Names) => (expr.kind === 'name' ? new Set([...rest, expr.name]) : rest);
+  const read = ({ site, object: from }: TfExpr & { kind: 'load' }, rest: Names): Names => { after.set(site, rest); before.set(site, object(from, rest)); return expression(from, before.get(site)!); };
   const expression = (expr: TfExpr, rest: Names, chained = false): Names => {
     switch (expr.kind) {
-      case 'constant': return rest;
+      case 'constant':
+      case 'held': return rest;
       case 'name': return new Set([...rest, expr.name]);
-      case 'load': after.set(expr.site, rest); before.set(expr.site, new Set([...rest, expr.object])); return before.get(expr.site)!;
+      case 'load': return read(expr, rest);
       case 'choice': return condition(expr.condition, expression(expr.yes, rest), expression(expr.no, rest));
       case 'call': {
         before.set(expr.site, rest);
         after.set(expr.site, rest);
         const names = expr.args.reduceRight((names, item) => expression(item, names), rest);
+        if (expr.method) return read(expr.method, names);
         before.set(expr.site + TF_LOOKUP, names);
         after.set(expr.site + TF_LOOKUP, names);
         return names;
@@ -618,8 +650,9 @@ function namesNeeded(fn: TfFunction): Needed {
       case 'return': return expression(item.value, none);
       case 'store': {
         after.set(item.site, names);
-        before.set(item.site, new Set([...names, item.object]));
-        return expression(item.value, before.get(item.site)!);
+        before.set(item.site, object(item.object, names));
+        const inner = expression(item.value, before.get(item.site)!);
+        return item.object.kind === 'name' ? inner : expression(item.object, inner);
       }
       // `r = r` is nothing at all, unless a jump or the head of a loop comes next: up to there V8 puts off loading r.
       case 'assign': return itself(item) && !(index === list.length - 1 ? !last : /^(break|continue|loop)$/.test(list[index + 1].kind)) ? names : expression(item.value, new Set([...names].filter((name) => name !== item.name)));
@@ -651,24 +684,36 @@ export const TF_LEAST = 0.15;
 /** A function with no more bytes of bytecode than this is small. */
 export const TF_SMALL = 27;
 /** What decides which calls are replaced by what the function does. */
-export interface TfInlining { /** The graph in which the calls are still calls. */ plain: TfGraph; /** How often the interpreter has run each function from its start. */ runs: Map<string, number>; /** No call is replaced. */ off: boolean }
+export interface TfInlining { /** The graph in which the calls are still calls. */ plain: TfGraph; /** How often the interpreter has run each function from its start. */ runs: Map<string, number>; /** No call is replaced. */ off: boolean; /** What is known about the methods, by the read of each. */ plans: Map<string, TfPlan> }
+/** Which function a method turns out to be, once the compiler has looked at the maps of the object. */
+export interface TfPlan { /** One for each way of finding it; none if nobody knows. */ names: string[]; /** Only the feedback of the call says so: the code has to ask. */ check?: boolean }
+/** Tells apart the same place in different copies of a function. */
+export const tfKeyOf = (graph: Pick<TfGraph, 'inlined'>, site: number) => [...tfPath(graph, site), tfOrigin(site)].join('>');
+/** `site` is the read of a method, `seen` what the call has noted. */
+export function tfPlan({ ways }: TfRead, seen: TfTarget | undefined): TfPlan {
+  // A method that was never replaced is a constant, and so is a property that is not there.
+  if (ways.length && ways.every((way) => (way.method ? !way.method.written : way.index === undefined))) return { names: ways.every((way) => way.method) ? ways.map((way) => way.method!.fn) : [] };
+  return seen && !seen.many ? { names: [seen.target], check: true } : { names: [] };
+}
 /** Where the code of one function goes: in place of a call, or not. */
 interface Place { id: number; often: number; /** What the functions around need later. */ outer: number[]; /** Where a `return` goes on. */ done?: Label }
 /** V8 replaces calls of small functions while it walks over the graph. Those of longer ones have to wait: then the most
  * frequent call is next, or the last one that was found. */
 function takeTurns(inlined: TfInlined[]) {
-  const waiting: { item: TfInlined; found: number }[] = [];
+  // The functions that one call may lead to go in together.
+  const waiting: { items: TfInlined[]; found: number }[] = [];
   let found = 0;
   const open = (id: number, turn: number) => {
     const inner = inlined.filter((item) => tfInside(item.site) === id);
-    for (const item of inner) if (item.size > TF_SMALL) waiting.push({ item, found: found++ });
-    for (const item of inner) if (item.size <= TF_SMALL) { item.turn = turn; open(item.id, turn); }
+    const groups = [...new Set(inner.map((item) => item.site))].map((site) => inner.filter((item) => item.site === site));
+    const small = (items: TfInlined[]) => items.every((item) => item.size <= TF_SMALL);
+    for (const items of groups) if (!small(items)) waiting.push({ items, found: found++ });
+    for (const items of groups) if (small(items)) for (const item of items) { item.turn = turn; open(item.id, turn); }
   };
   open(0, 0);
   for (let turn = 1; waiting.length; turn++) {
-    const { item } = waiting.sort((a, b) => b.item.often - a.item.often || b.found - a.found).shift()!;
-    item.turn = turn;
-    open(item.id, turn);
+    const { items } = waiting.sort((a, b) => b.items[0].often - a.items[0].often || b.found - a.found).shift()!;
+    for (const item of items) { item.turn = turn; open(item.id, turn); }
   }
 }
 /** Step 1: the operators become nodes; the feedback decides which. With `inlining` the functions that are called are written down in place of the calls. */
@@ -704,58 +749,102 @@ export function tfBuild({ fn: whole, helpers, sites, smi }: Pick<TfSource, 'fn' 
     };
     /** The operators of this function. */
     const own = sites.slice(fn.first, functions[functions.indexOf(fn) + 1]?.first);
-    const call = ({ site, callee, args }: TfExpr & { kind: 'call' }): number => {
+    const call = ({ site, callee, args, method }: TfExpr & { kind: 'call' }): number => {
       if (!make.enter()) return -1;
       const hint = hints[site] as TfTarget | undefined;
       const look = site + TF_LOOKUP;
-      point(look);
+      if (!method) point(look);
       const waits = pending.length;
+      if (method) {
+        const id = read(method);
+        if (id < 0) return -1;
+        pending.push(id, make.graph.nodes.get(id)!.inputs[0]);
+      }
+      const spot = make.spot;
       // What the name stands for has been noted, too: once it is known, nothing has to be looked up.
-      if (!inlining || !own.some((item) => item.kind === 'call' && item.callee === callee && hints[item.site])) { pending.push(make.add('JSLoadGlobal', [], { site: mark(look), value: callee, ordered: true, keeps: behind(look) })); }
-      make.wrote();
+      if (!method && (!inlining || !own.some((item) => item.kind === 'call' && !item.method && item.callee === callee && hints[item.site]))) { pending.push(make.add('JSLoadGlobal', [], { site: mark(look), value: callee, ordered: true, keeps: behind(look) })); }
+      if (!method) make.wrote();
       for (const item of args) pending.push(expression(item));
       const inputs = pending.splice(waits);
       if (!make.enter()) return -1;
       const at = point(site, inputs);
       if (!hint) return unseen(site, at, TF_UNSEEN.call);
       const often = inlining ? (hint.count / inlining.runs.get(fn.name)!) * parent : undefined;
-      if (often === undefined || inlining!.off || often < TF_LEAST) {
-        const id = make.add('JSCall', inputs, { site: mark(site), value: callee, often, ordered: true, keeps: behind(site) });
+      const [target, given] = method ? [inputs[0], inputs.slice(1)] : [-1, inputs];
+      const plan: TfPlan | undefined = method ? inlining?.plans.get(tfKeyOf(make.graph, mark(method.site))) : { names: [callee] };
+      const same = (name: string) => make.late('ReferenceEqual', [target, make.callee(name)], { site: mark(site) });
+      if (plan?.check) make.late('CheckIf', [same(plan.names[0])], { site: mark(site), value: 'WrongCallTarget', ordered: true });
+      /** What `function` makes sees an object as `this`, whatever it is called on; a method of a class takes what it gets. */
+      const receiver = (name: string) => (method && name.includes('#') ? [make.late('ConvertReceiver', [given[0]], { site: mark(site) }), ...given.slice(1)] : given);
+      if (often === undefined || inlining!.off || often < TF_LEAST || !plan?.names.length) {
+        const [only, ...others] = plan?.names ?? [];
+        const open = !only || others.length > 0;
+        const id = make.add('JSCall', open ? inputs : receiver(only), { site: mark(site), value: open ? callee : only, ...(open && { open }), often, ordered: true, keeps: behind(site) });
         make.wrote();
         return id;
       }
-      const target = helpers.find((item) => item.name === callee)!;
       const after = [...new Set([...values(names.after.get(site)!), ...pending, ...outer])];
       make.skip(mark(site));
-      const id = make.graph.inlined.push({ id: make.graph.inlined.length + 1, site: mark(site), callee, args: inputs, often, size: tfSize(target, smi), from: make.spot, turn: 0 });
-      const [mine, done] = [make.env, label()];
-      // The function has names of its own; nothing it does can change those of its caller.
-      [make.env, make.inside] = [new Map(target.params.map((name, index) => [name, inputs[index]])), id];
-      make.wrote();
-      write(target, { id, often, outer: after, done });
-      make.bind(done);
-      const back = make.enter();
-      if (back) make.graph.inlined[id - 1].to = make.spot;
+      const [mine, whole] = [make.env, label()];
+      /** Writes down what the function does; its result is in CHOSEN. */
+      const place = (name: string) => {
+        const target = helpers.find((item) => item.name === name)!;
+        const id = make.graph.inlined.push({ id: make.graph.inlined.length + 1, site: mark(site), callee: name, args: given, often, size: tfSize(target, smi), from: make.spot, turn: 0 });
+        const done = label();
+        // The function has names of its own; nothing it does can change those of its caller.
+        make.inside = id;
+        const own = method && name.includes('#') ? [make.add('ConvertReceiver', [given[0]], { site: site + id * TF_INSIDE }), ...given.slice(1)] : given;
+        make.graph.inlined[id - 1].args = own;
+        make.env = new Map(target.params.map((name, index) => [name, own[index]]));
+        make.wrote();
+        write(target, { id, often, outer: after, done });
+        make.bind(done);
+        const back = make.enter();
+        if (back) make.graph.inlined[id - 1].to = make.spot;
+        make.inside = inside;
+        return back;
+      };
+      const [last] = plan.names.slice(-1);
+      if (plan.names.length > 1 && make.here!.id === spot.block && make.here!.order.length === spot.index) make.graph.nodes.get(target)!.straight = true;
+      for (const name of plan.names) {
+        const other = label();
+        if (name !== plan.names[0] && !make.enter()) return -1;
+        if (name !== last) make.branch(same(name), label(), other, 'yes');
+        if (plan.names.length > 1 && !make.enter()) return -1;
+        const back = place(name);
+        if (plan.names.length === 1 && !back) return -1;
+        if (plan.names.length > 1 && back) { make.env = new Map([...mine, [CHOSEN, make.env.get(CHOSEN)!]]); make.wrote(); make.jump(whole); }
+        make.bind(other);
+      }
+      make.bind(whole);
+      // The plain graph has no Phi here, so this one takes a number behind all of it.
+      make.inside = -1;
+      const on = make.enter();
       make.inside = inside;
-      if (!back) return -1;
+      if (!on) return -1;
       const value = make.env.get(CHOSEN)!;
       make.env = mine;
       make.wrote();
       return value;
+    };
+    /** The object that `p.a.x += 1` has found for its read and its write. */
+    let found = -1;
+    const read = (expr: TfExpr & { kind: 'load' }): number => {
+      const object = expr.object.kind === 'held' ? found : expression(expr.object);
+      if (!make.enter()) return -1;
+      const at = point(expr.site, [object]);
+      if (!hints[expr.site]) return unseen(expr.site, at, TF_UNSEEN.load);
+      const id = make.add('JSLoadNamed', [object], { site: mark(expr.site), value: expr.field, ordered: true, keeps: behind(expr.site) });
+      make.wrote();
+      return id;
     };
     /** In a condition `!==` is `===` with the two ways exchanged. */
     const expression = (expr: TfExpr, chained = false, turned = false): number => {
       switch (expr.kind) {
         case 'constant': return make.enter() ? make.constant(expr.value) : -1;
         case 'name': return make.enter() ? make.env.get(expr.name)! : -1;
-        case 'load': {
-          if (!make.enter()) return -1;
-          const at = point(expr.site);
-          if (!hints[expr.site]) return unseen(expr.site, at, TF_UNSEEN.load);
-          const id = make.add('JSLoadNamed', [make.env.get(expr.object)!], { site: mark(expr.site), value: expr.field, ordered: true, keeps: behind(expr.site) });
-          make.wrote();
-          return id;
-        }
+        case 'held': return found;
+        case 'load': return read(expr);
         case 'choice': {
           const done = label();
           choose(expr, done);
@@ -841,14 +930,18 @@ export function tfBuild({ fn: whole, helpers, sites, smi }: Pick<TfSource, 'fn' 
         }
         if (item.kind === 'break') { make.jump(rounds[0].breaks); continue; }
         if (item.kind === 'continue') { make.jump(rounds[0].continues); continue; }
+        const waits = item.kind === 'store' && item.object.kind !== 'name';
+        if (waits) pending.push(found = expression(item.object));
         const value = expression(item.value);
+        const object = waits ? pending.pop()! : -1;
         if (!make.enter()) continue;
         if (item.kind === 'run') continue;
         if (item.kind === 'assign') { make.env.set(item.name, value); continue; }
         if (item.kind === 'store') {
-          const at = point(item.site, [value]);
+          const target = item.object.kind === 'name' ? make.env.get(item.object.name)! : object;
+          const at = point(item.site, [target, value]);
           if (!hints[item.site]) { unseen(item.site, at, TF_UNSEEN.load); continue; }
-          make.add('JSSetNamedProperty', [make.env.get(item.object)!, value], { site: mark(item.site), value: item.field, ordered: true, keeps: behind(item.site) });
+          make.add('JSSetNamedProperty', [target, value], { site: mark(item.site), value: item.field, ordered: true, keeps: behind(item.site) });
           make.wrote();
           continue;
         }
@@ -996,16 +1089,16 @@ export function tfSequence(graph: TfGraph, frames = false): TfNode[] {
 
 /** Step 2, for a function that uses properties: the maps in the feedback turn a read into a check and a plain load, and a
  * write into checks and a plain store. */
-export interface TfRead { site: number; field: string; writes?: boolean; /** Empty where the inline cache has given up. */ ways: TfAccess[]; /** Every map it has seen is out of use. */ lost?: boolean; /** Too many maps were seen here, but the object was checked further up. */ sure?: boolean; /** Objects with this map have never got the property, so nobody knows which map would be next. */ blind?: string; /** What was found for the other maps then: V8 counts on these properties being constant even though it does not use it. */ looked?: TfAccess[] }
+export interface TfRead { site: number; field: string; writes?: boolean; /** Empty where the inline cache has given up. */ ways: TfAccess[]; /** Every map it has seen is out of use. */ lost?: boolean; /** Too many maps were seen here, but the object was checked further up. */ sure?: boolean; /** Objects with this map have never got the property, so nobody knows which map would be next. */ blind?: string; /** What was found for the other maps then: V8 counts on these properties being constant even though it does not use it. */ looked?: TfAccess[]; /** The maps of the objects that the property holds. No object has ever left them, so nothing has to be checked as long as that is so. */ stable?: string[] }
 /** They stand where a function begins and where it ends that came in place of a call; `value` is the number of the call. */
 const MARK = /^(Begin|End)$/;
 const turnOf = (graph: TfGraph, site: number) => (tfInside(site) ? graph.inlined[tfInside(site) - 1].turn : 0);
 /** The maps that a check on the way to this place has let through, or the one the object was given there; not where ways meet. */
-function tfPassed(graph: TfGraph, at: TfBlock, object: number, maps: TfMaps, stop: number): string[] | undefined {
+function tfPassed(graph: TfGraph, at: TfBlock, object: number, maps: TfMaps, stop: number, /** Also what may have changed since. */ loose = false): string[] | undefined {
   const now = turnOf(graph, graph.nodes.get(stop)!.site!);
   /** Something in between may have changed the object. Then only maps count that no object has ever left. */
   let doubt = false;
-  const sure = (list: string[]) => (doubt && list.some((id) => maps.get(id).left) ? undefined : list);
+  const sure = (list: string[]) => (!loose && doubt && list.some((id) => maps.get(id).left) ? undefined : list);
   let from: number | undefined = stop;
   walk: for (let block: TfBlock | undefined = at; block;) {
     const until: number | undefined = from === undefined ? undefined : block.order.indexOf(from);
@@ -1021,6 +1114,8 @@ function tfPassed(graph: TfGraph, at: TfBlock, object: number, maps: TfMaps, sto
       if (node.next && node.inputs[0] === object) return sure([node.next]);
       doubt ||= !!node.next || changes(node);
     }
+    // The way on which a comparison of maps has succeeded.
+    if (!block.loop && block.from.length === 1 && block.from[0].side === 'yes') { const { end } = tfBlock(graph, block.from[0].block); const test = end.kind === 'branch' ? graph.nodes.get(end.condition)! : undefined; if (test?.op === 'CompareMaps' && test.inputs[0] === object) return sure(test.maps!); }
     // Into a loop the way leads past its first round: what was checked before the loop still counts.
     const ways: Set<number> = new Set(forward(block).map((edge) => { const arm = tfBlock(graph, edge.block); return !arm.order.length && arm.from.length === 1 && arm.end.kind === 'goto' && !guarded(graph, arm.from[0]) ? arm.from[0].block : arm.id; }));
     doubt ||= !!block.loop;
@@ -1040,7 +1135,7 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     return id;
   };
   // From the back, so that the places in front stay right.
-  const spots = graph.inlined.flatMap(({ from, to }, value) => (to ? [{ op: 'Begin', value, ...from }, { op: 'End', value, ...to }] : [])).sort((a, b) => b.order - a.order);
+  const spots = graph.inlined.flatMap(({ from, to }, value) => [{ op: 'Begin', value, ...from }, ...(to ? [{ op: 'End', value, ...to }] : [])]).sort((a, b) => b.order - a.order);
   for (const { op, value, block, index } of spots) {
     const id = graph.next++;
     graph.nodes.set(id, { id, op, inputs: [], value });
@@ -1049,10 +1144,24 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
   let fresh = Math.max(...graph.blocks.map((block) => block.id)) + 1;
   /** The maps in the order in which the compiler came across them. */
   const order: string[] = [];
-  const places = [...graph.nodes.values()].filter((node) => /^JS(LoadNamed|SetNamedProperty)$/.test(node.op));
+  const places = [...graph.nodes.values()].filter((node) => /^(JS(LoadNamed|SetNamedProperty)|ConvertReceiver)$/.test(node.op));
+  const constants = new Map<string, number>();
+  /** One node for each function and each prototype; what is no longer reached has been cleared away. */
+  const fixed = (value: string, what: TfNode['what']) => {
+    const key = `${what} ${value}`;
+    if (!graph.nodes.has(constants.get(key)!)) { constants.set(key, graph.next); graph.nodes.set(graph.next, { id: graph.next++, op: 'HeapConstant', inputs: [], value, what }); }
+    return constants.get(key)!;
+  };
   for (const node of places.sort((a, b) => turnOf(graph, a.site!) - turnOf(graph, b.site!))) {
     const writes = node.op === 'JSSetNamedProperty';
     const site = node.site!;
+    if (node.op === 'ConvertReceiver') {
+      // Whose map is known on the way to the call is an object. For a call that stays one, V8 looks only at the type.
+      const start = tfInside(site) ? [...graph.nodes.values()].find((item) => item.op === 'Begin' && item.value === tfInside(site) - 1) : undefined;
+      const home = start && homeOf(graph, start.id);
+      if (home && start && tfPassed(graph, home, node.inputs[0], maps, start.id, true)) { replace(graph, node.id, node.inputs[0]); graph.nodes.delete(node.id); }
+      continue;
+    }
     const field = node.value as string;
     const cache = hints[tfOrigin(site)] as TfCache;
     const [object, given] = node.inputs;
@@ -1078,24 +1187,36 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
       settle(graph);
       continue;
     }
-    reads.push({ site, field, ...(writes && { writes }), ...(cache.many && ways.length && { sure: true }), ...(blind && { blind, looked: all }), ways });
+    const read: TfRead = { site, field, ...(writes && { writes }), ...(cache.many && ways.length && { sure: true }), ...(blind && { blind, looked: all }), ways };
+    const stable = new Set<string>();
+    reads.push(read);
     if (!ways.length) { if (!cache.many) node.blind = true; continue; }
     const rest = block.order.splice(block.order.indexOf(node.id)).slice(1);
     /** Properties that have no place inside the object are in an array of their own. */
     const array = (into: TfBlock) => add(into, 'LoadField', [object], { site, value: PROPERTIES, index: OUTSIDE, type: { ...NOTHING, list: true } });
     const load = (into: TfBlock, way: TfAccess): number => {
       if (way.index === undefined) { const id = graph.next++; graph.nodes.set(id, { id, op: 'HeapConstant', inputs: [], gap: true }); return id; }
-      const type = way.rep === 'Smi' ? small : way.rep === 'Double' ? { ...NOTHING, box: true } : ANY;
-      const id = add(into, 'LoadField', [way.apart ? array(into) : object], { site, value: field, index: way.index, ...(way.apart && { apart: true }), type, owner: way.owner, field: way.rep, pointer: way.rep === 'HeapObject' });
+      if (way.method && !way.method.written) return fixed(way.method.fn, 'function');
+      if (way.method) {
+        // It has been replaced once and may be again: the prototype, which the map stands for, is asked each time.
+        const list = add(into, 'LoadField', [fixed(way.method.of, 'prototype')], { site, value: PROPERTIES, index: OUTSIDE, type: { ...NOTHING, list: true } });
+        return add(into, 'LoadField', [list], { site, value: field, index: way.index, apart: true, type: ANY, field: way.rep, pointer: true });
+      }
+      const type = way.rep === 'Smi' ? small : way.rep === 'Double' ? { ...NOTHING, box: true } : way.kind || way.kinds ? OBJECT : ANY;
+      // As long as no object leaves its map, the map of the property says which one the object there has.
+      const sure = way.kind !== undefined && !maps.get(way.kind).left && !maps.get(way.kind).dead;
+      if (sure) stable.add(way.kind!);
+      const id = add(into, 'LoadField', [way.apart ? array(into) : object], { ...(sure && { holds: way.kind }), site, value: field, index: way.index, ...(way.apart && { apart: true }), type, owner: way.owner, field: way.rep, pointer: way.rep === 'HeapObject' });
       return way.rep === 'Double' ? add(into, 'LoadField', [id], { site, value: BOXED, index: IN_BOX, type: NUMBER, field: way.rep, owner: way.owner }) : id;
     };
     /** What the property cannot hold is found out before anything is written. */
-    const store = (into: TfBlock, { maps: [from], rep, index, apart, owner, next }: TfAccess): number => {
+    const store = (into: TfBlock, { maps: [from], rep, kind, index, apart, owner, next }: TfAccess): number => {
       const place = apart ? array(into) : object;
       // No object with this map has had the property written, and other code may take it for constant: the interpreter has to do it.
       if (owner && !next) { const no = graph.next++; graph.nodes.set(no, { id: no, op: 'HeapConstant', inputs: [], value: false }); return add(into, 'CheckIf', [no], { site, value: 'StoreToConstant' }); }
       const check = { Smi: 'CheckSmi', HeapObject: 'CheckHeapObject', Double: 'CheckNumber', Tagged: undefined }[rep!];
-      const value = check ? add(into, check, [given], { site, ...(rep !== 'Double' && { bound: small }) }) : given;
+      if (kind) add(into, 'CheckMaps', [given], { site, maps: [kind] });
+      const value = check && !kind ? add(into, check, [given], { site, ...(rep !== 'Double' && { bound: small }) }) : given;
       const put = (into: TfBlock, target: number, value: number) => add(into, 'StoreField', [target, value], { site, value: field, index, ...(apart && { apart }), field: rep, owner });
       if (next) {
         // A number that may be a fraction gets a box of its own.
@@ -1121,7 +1242,7 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     const found: { block: TfBlock; value: number }[] = [];
     ways.forEach((way, index) => {
       if (index === ways.length - 1) { add(here, 'CheckMaps', [object], { site, maps: way.maps, migrates: way.maps.some((id) => maps.get(id).target) }); found.push({ block: here, value: access(here, way) }); return; }
-      const condition = add(here, 'CompareMaps', [object], { site, maps: way.maps });
+      const condition = add(here, 'CompareMaps', [object], { site, maps: way.maps, twice: way.twice });
       const [yes, no] = [make([{ block: here.id, side: 'yes' }]), make([{ block: here.id, side: 'no' }])];
       here.end = { kind: 'branch', condition, yes: yes.id, no: no.id };
       found.push({ block: yes, value: access(yes, way) });
@@ -1142,13 +1263,42 @@ export function tfSpecialize(given: TfGraph, hints: (TfFeedback | undefined)[], 
     last.order.push(...rest);
     last.sites.push(...later);
     last.end = end;
-    if (!writes) replace(graph, node.id, value);
+    if (node.straight && found.length > 1) straighten(graph, node.id, last, value, found);
+    else if (!writes) replace(graph, node.id, value);
+    if (stable.size) read.stable = [...stable];
     graph.nodes.delete(node.id);
   }
   for (const block of graph.blocks) block.order = block.order.filter((id) => !MARK.test(graph.nodes.get(id)!.op));
   return { graph: tfTrim(graph), reads };
 }
-/** The number inside the box of a property. */
+/** Each way for a map leads to one function: it can go there at once, instead of meeting the others and being told apart from them again. */
+function straighten(graph: TfGraph, load: number, meeting: TfBlock, value: number, ways: { block: TfBlock; value: number }[]) {
+  const passed = new Set<TfBlock>();
+  for (const way of ways) {
+    let at = meeting;
+    let from: TfEdge = { block: at.id };
+    for (;;) {
+      const { end } = at;
+      const test = end.kind === 'branch' ? graph.nodes.get(end.condition)! : undefined;
+      if (end.kind !== 'branch' || test?.op !== 'ReferenceEqual' || test.inputs[0] !== load) break;
+      passed.add(at);
+      const side = alike(graph, way.value, test.inputs[1]) ? 'yes' : 'no';
+      from = { block: at.id, side };
+      at = tfBlock(graph, end[side]);
+      if (side === 'yes') break;
+    }
+    way.block.end = { kind: 'goto', to: at.id };
+    at.from = at.from.map((edge) => (edge.block === from.block && edge.side === from.side ? { block: way.block.id } : edge));
+    // A method that does nothing leaves no block of its own: what follows is reached on other ways, too.
+    if (at.from.length > 1) way.block.sites.push(...meeting.sites); else at.sites.unshift(...meeting.sites);
+  }
+  graph.blocks = graph.blocks.filter((block) => !passed.has(block));
+  graph.nodes.delete(value);
+  // On each way it is a constant, which the interpreter can be given without computing anything.
+  const others = (ids: number[]) => ids.filter((id) => id !== load);
+  graph.points.forEach((ids, site) => graph.points.set(site, others(ids)));
+  for (const node of graph.nodes.values()) if (node.keeps) node.keeps = others(node.keeps);
+}
 /** Texts that V8 itself holds for good, measured one by one: the garbage collector never moves or frees them. */
 const LASTING = new Set(['', ...'0 1 undefined true false null NaN Infinity -Infinity length name value number string object function boolean symbol bigint default done next return throw raw index input get set constructor prototype toString valueOf message stack cause this eval arguments async await let of id type size error Error Array Object String Number Boolean Date Map Set Promise Symbol keys code ok exec year month day hour minute second style unit week weekday locale currency calendar source target first list apply bind caller callee groups indices configurable enumerable writable .'.split(' ')]);
 const BOXED = 'HeapNumber.value';
@@ -1174,23 +1324,34 @@ function overwrite(known: Known, index: number, name: string): Known {
  * A property that nobody has ever written keeps its value whatever happens. */
 function forget(graph: TfGraph, tidied: TfTidy[]): TfMerge[] {
   const never: number[] = [];
+  /** The value itself, whatever has been checked about it on the way. */
+  const root = (id: number): number => { const node = graph.nodes.get(id)!; return /^(TypeGuard|CheckHeapObject)$/.test(node.op) ? root(node.inputs[0]) : id; };
   interface State { maps: Map<number, string>; fields: Known; constant: Known }
   const merged: TfMerge[] = [];
+  /** Objects with a check that stays. */
+  const checked = new Set<number>();
   const states = new Map<number, State>();
   const both = <Key, Item>(list: Map<Key, Item>[], same = (a: Item, b: Item | undefined) => a === b) => new Map([...(list[0] ?? [])].filter(([key, item]) => list.every((other) => same(item, other.get(key)))));
   /** The same value, or the same constant. */
-  const equal = (a: number, b: number) => { const [one, other] = [graph.nodes.get(a)!, graph.nodes.get(b)!]; return a === b || (/Constant$/.test(one?.op) && one.op === other?.op && one.gap === other.gap && Object.is(one.value, other.value)); };
+  const equal = (a: number, b: number) => { const [one, other] = [graph.nodes.get(a)!, graph.nodes.get(b)!]; return a === b || (/Constant$/.test(one?.op) && one.op === other?.op && one.gap === other.gap && one.what === other.what && Object.is(one.value, other.value)); };
   const alike = (a: Held, b?: Held) => !!b && equal(a.value, b.value) && a.name === b.name && a.boxed === b.boxed && a.rep === b.rep && a.owner === b.owner;
   const every = (list: Known[]): Known => new Map([...(list[0] ?? new Map<number, Map<number, Held>>()).keys()].map((index) => [index, both(list.map((known) => known.get(index) ?? new Map<number, Held>()), alike)]));
   const note = (known: Known, index: number, object: number, held: Held): Known => new Map([...known, [index, new Map([...(known.get(index) ?? []), [object, held]])]]);
+  /** V8 compares the lengths of the lists first, and a map that has taken the place of another one can be in a list twice. */
+  const listed = (node: TfNode) => [...node.maps!, ...Array<string>(node.twice ?? 0).fill('')].sort().join();
   for (const block of graph.blocks) {
     const ways = forward(block).map(({ block: id, side }): State => {
       const state = states.get(id)!;
       const { end } = tfBlock(graph, id);
       const test = side === 'yes' && end.kind === 'branch' ? graph.nodes.get(end.condition)! : undefined;
-      return test?.op === 'CompareMaps' ? { ...state, maps: new Map(state.maps).set(test.inputs[0], [...test.maps!].sort().join()) } : state;
+      return test?.op === 'CompareMaps' ? { ...state, maps: new Map(state.maps).set(root(test.inputs[0]), listed(test)) } : state;
     });
     const state: State = { maps: both(ways.map((way) => way.maps)), fields: every(ways.map((way) => way.fields)), constant: every(ways.map((way) => way.constant)) };
+    // Whichever object a Phi chooses, its map is the same.
+    if (!block.loop && ways.length > 1) for (const phi of phisOf(graph, block.id)) {
+      const [first, ...others] = phi.inputs.map((id, index) => ways[index].maps.get(root(id)));
+      if (first && others.every((item) => item === first)) state.maps.set(phi.id, first);
+    }
     // What a round may change is not known when the next one begins.
     if (block.loop) for (const id of roundBlocks(graph, block)) for (const item of tfBlock(graph, id).order) {
       const node = graph.nodes.get(item)!;
@@ -1200,19 +1361,20 @@ function forget(graph: TfGraph, tidied: TfTidy[]): TfMerge[] {
     states.set(block.id, state);
     for (const id of [...block.order]) {
       const node = graph.nodes.get(id)!;
-      const [object, value] = node.inputs;
-      const drop = (kept: number) => { setFree(graph, id); graph.nodes.delete(id); merged.push({ kept, gone: node }); };
+      const [named, value] = node.inputs;
+      const object = named === undefined ? named : root(named);
+      const drop = (kept: number, told?: boolean) => { setFree(graph, id); graph.nodes.delete(id); merged.push({ kept, gone: node, ...(told && { told }) }); };
       if (changes(node)) { state.maps.clear(); state.fields = new Map(); }
       if (node.op === 'CheckMaps' || node.op === 'CompareMaps') {
         const known = state.maps.get(object)?.split(',');
-        if (known?.every((map) => node.maps!.includes(map))) {
-          if (node.op === 'CheckMaps') drop(object); else { setFree(graph, id); Object.assign(node, { op: 'HeapConstant', inputs: [], value: true, maps: undefined, ordered: undefined }); }
-        } else if (node.op === 'CheckMaps') state.maps.set(object, [...node.maps!].sort().join());
+        if (known && known.length <= node.maps!.length + (node.twice ?? 0) && known.every((map) => !map || node.maps!.includes(map))) {
+          if (node.op === 'CheckMaps') drop(named, !checked.has(object) && graph.nodes.get(object)?.holds !== undefined); else { setFree(graph, id); Object.assign(node, { op: 'HeapConstant', inputs: [], value: true, maps: undefined, ordered: undefined }); }
+        } else if (node.op === 'CheckMaps') { state.maps.set(object, listed(node)); checked.add(object); }
       }
       // Any other object may be the same one: only of this one the map is known.
       if (node.next) { state.maps = new Map([[object, node.next]]); continue; }
       if (node.op === 'Allocate' && node.value === 'HeapNumber') {
-        const held: Held = { value: object, name: BOXED, boxed: true, rep: 'Double' };
+        const held: Held = { value: named, name: BOXED, boxed: true, rep: 'Double' };
         state.fields = note(state.fields, IN_BOX, id, held);
         if (node.owner) state.constant = note(state.constant, IN_BOX, id, { ...held, owner: node.owner });
         continue;
@@ -1238,8 +1400,17 @@ function forget(graph: TfGraph, tidied: TfTidy[]): TfMerge[] {
       const known = before && before.owner === node.owner ? before : changed;
       // What is known there cannot be what is read: no object comes this way.
       if (known && known.boxed === held.boxed && empty(meet(node.type!, graph.nodes.get(known.value)!.type!))) { never.push(id); break; }
-      if (known && known.boxed === held.boxed) { replace(graph, id, known.value); drop(known.value); }
-      else if (node.owner) state.constant = note(state.constant, index, object, held);
+      if (known && known.boxed === held.boxed) {
+        const { type } = graph.nodes.get(known.value)!;
+        let kept = known.value;
+        // What was written has been checked, but its type does not say so.
+        if (!tfWithin(type!, node.type!) && node.type!.object) { kept = graph.next++; graph.nodes.set(kept, { id: kept, op: 'TypeGuard', inputs: [known.value], bound: node.type, type: meet(type!, node.type!), site: node.site }); }
+        replace(graph, id, kept);
+        drop(kept);
+        continue;
+      }
+      if (node.holds) state.maps.set(id, node.holds);
+      if (node.owner) state.constant = note(state.constant, index, object, held);
       else state.fields = note(state.fields, index, object, held);
     }
   }
@@ -1449,8 +1620,9 @@ function decide(graph: TfGraph, constants = false): TfTidy[] {
         again = true;
         break;
       }
-      // Every way into this block has asked the same question: the answer comes with the way.
-      if (!constants && ways.length > 1 && ways.every((way) => way.has(end.condition))) {
+      // Every way into this block has asked the same question: the answer comes with the way. V8 looks only where the
+      // question comes right behind the meeting of the ways; an operator of JavaScript, which can do anything, stands between them.
+      if (!constants && ways.length > 1 && !block.order.some((id) => graph.nodes.get(id)!.op.startsWith('JS')) && ways.every((way) => way.has(end.condition))) {
         const ids = ways.map((way) => { const id = graph.next++; graph.nodes.set(id, { id, op: 'HeapConstant', inputs: [], value: way.get(end.condition), type: TRUTH }); return id; });
         const id = graph.next++;
         graph.nodes.set(id, { id, op: 'Phi', inputs: ids, block: block.id, type: TRUTH });
@@ -1470,11 +1642,13 @@ function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
   const operator = tfOperatorOf(node.op);
   if (node.op === 'Parameter') return ANY;
   if (node.op === 'LoadField' || node.op === 'Allocate') return node.type!;
+  if (node.what || node.op === 'ConvertReceiver') return OBJECT;
   if (/^JS(LoadNamed|LoadGlobal|Call)$/.test(node.op)) return ANY;
   if (node.op === 'CheckSmi') return meet(type(node.inputs[0]), node.bound!);
   if (node.op === 'CheckNumber') return meet(type(node.inputs[0]), NUMBER);
   if (node.op === 'CheckHeapObject') return type(node.inputs[0]);
-  if (node.op === 'CheckReceiverOrNullOrUndefined') return meet(type(node.inputs[0]), { ...GAP, other: true });
+  if (node.op === 'CheckReceiver') return meet(type(node.inputs[0]), OBJECT);
+  if (node.op === 'CheckReceiverOrNullOrUndefined') return meet(type(node.inputs[0]), { ...OBJECT, gap: true, nil: true });
   if (node.op === 'StoreField' || node.op === 'JSSetNamedProperty') return NOTHING;
   if (node.gap) return GAP;
   if (typeof node.value === 'boolean') return TRUTH;
@@ -1487,7 +1661,7 @@ function typeOfNode(node: TfNode, type: (id: number) => TfType): TfType {
     const inputs = node.inputs.map(type).map((item) => (operator !== '+' && tfWithin(item, PRIMITIVE) ? number(item) : item));
     if (operator === '+') {
       if (inputs.some((item) => tfWithin(item, TEXT))) return TEXT;
-      if (inputs.some((item) => item.text || item.other)) return { ...NUMERIC, text: true };
+      if (inputs.some((item) => item.text || item.object)) return { ...NUMERIC, text: true };
       return inputs.every(isNumber) ? typeOfOperator(operator, inputs[0], inputs[1]) : NUMERIC;
     }
     if (inputs.every(isNumber)) return operator === 'neg' ? typeProduct(inputs[0], constantType(-1)) : operator === 'inc' || operator === 'dec' ? typeSum(inputs[0], constantType(1), operator === 'dec') : typeOfOperator(operator, inputs[0], inputs[1]);
@@ -1656,14 +1830,14 @@ function apart(op: string, [a, b]: TfType[]): boolean | undefined {
 /** What `===` says when the types of both sides settle it. */
 function settledEqual([a, b]: TfType[]): boolean | undefined {
   const some = ({ lo, minus, nan }: TfType) => lo !== undefined || minus || nan;
-  const shared = (some(a) && some(b)) || (['text', 'truth', 'big', 'gap', 'other', 'box', 'list'] as const).some((key) => a[key] && b[key]);
+  const shared = (some(a) && some(b)) || (['text', 'truth', 'big', 'gap', 'nil', 'object', 'box', 'list'] as const).some((key) => a[key] && b[key]);
   if (!shared || onlyNan(a) && isNumber(a) || onlyNan(b) && isNumber(b)) return false;
   if (isNumber(a) && isNumber(b)) {
     const [least, most] = [(item: TfType) => (item.minus ? Math.min(item.lo ?? 0, 0) : item.lo!), (item: TfType) => (item.minus ? Math.max(item.hi ?? 0, 0) : item.hi!)];
     if (most(a) < least(b) || least(a) > most(b)) return false;
   }
   /** Only one value is possible. */
-  const single = (item: TfType) => (isNumber(item) && !item.nan && (item.minus ? item.lo === undefined : item.lo === item.hi)) || (item.gap && tfWithin(item, GAP));
+  const single = (item: TfType) => (isNumber(item) && !item.nan && (item.minus ? item.lo === undefined : item.lo === item.hi)) || ((item.gap || item.nil) && item.gap !== item.nil && tfWithin(item, { ...NOTHING, gap: item.gap, nil: item.nil }));
   return (single(a) && tfWithin(b, a)) || (single(b) && tfWithin(a, b)) ? true : undefined;
 }
 export interface TfRewrite { node: number; before: string; why: string }
@@ -1713,7 +1887,7 @@ function taken(graph: TfGraph, phi: TfNode): number | undefined {
 /** One value: the same node, or two constants that are the same. */
 function alike(graph: TfGraph, a: number, b: number): boolean {
   const [one, two] = [a, b].map((id) => graph.nodes.get(id)!);
-  return a === b || (/^(Number|Heap)Constant$/.test(one.op) && one.op === two.op && Object.is(one.value, two.value) && !one.gap === !two.gap);
+  return a === b || (/^(Number|Heap)Constant$/.test(one.op) && one.op === two.op && one.what === two.what && Object.is(one.value, two.value) && !one.gap === !two.gap);
 }
 /** Whether the node is a Phi of a loop. */
 const circles = (graph: TfGraph, node: TfNode) => node.op === 'Phi' && !!tfBlock(graph, node.block!).loop;
@@ -1784,7 +1958,8 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       change('BooleanNot', [make('ObjectIsNaN', [a], { site: node.site })], T('和自己比：只有 NaN 不等于自己。'));
       return;
     }
-    if ([a, b].some((id, index) => tfWithin(types[index], { ...TRUTH, gap: true }) || graph.nodes.get(id)!.value === '')) { same(a, b, T('有一边的值在内存里只有一份：比较是不是同一个就行。')); return; }
+    if (types.some((item) => tfWithin(item, { ...ODD, object: true }) && item.object)) { same(a, b, T('有一边一定是对象：比较是不是同一个就行。')); return; }
+    if ([a, b].some((id, index) => tfWithin(types[index], ODD) || graph.nodes.get(id)!.value === '')) { same(a, b, T('有一边的值在内存里只有一份：比较是不是同一个就行。')); return; }
     if (hint === 'InternalizedString' && types.every((item) => item.text)) {
       if (words.every(Boolean) && !words[0]!.some((word) => words[1]!.includes(word))) { constant(false); return; }
       const [first, second] = [a, b].map((id, index) => (words[index] ? id : checked('CheckInternalizedString', id)));
@@ -1796,6 +1971,7 @@ export function tfTyped(given: TfGraph): { graph: TfGraph; rewrites: TfRewrite[]
       change('StringEqual', strings(node), why);
       return;
     }
+    if (hint === 'Receiver') { same(checked('CheckReceiver', a), b, T('反馈说两边都是对象：检查左边以后比较是不是同一个就行。')); return; }
     if (hint === 'ReceiverOrNullOrUndefined') { same(checked('CheckReceiverOrNullOrUndefined', a), b, T('反馈说左边是对象、null 或 undefined：检查以后比较是不是同一个就行。')); return; }
     if (types.every((item) => tfWithin(item, SIGNED)) || types.every((item) => tfWithin(item, UNSIGNED))) { change('NumberEqual', [a, b], T('两边的类型已经是数字：不需要推测，也就不会逆优化。')); return; }
     if (hint === 'SignedSmall' || hint === 'Number') { change('SpeculativeNumberEqual', [a, b], T('反馈说两边都是数字：按推测比较数字。'), true); node.hint = hint; return; }
@@ -2305,7 +2481,9 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
       case 'BooleanNot': return reps.get(a) === 'bit' ? { uses: [TRUE], rep: 'bit', lower: () => { to('Word32Equal')(); node.inputs.push(add('Int32Constant', [], { value: 0 })); } } : { uses: [TAGGED], rep: 'bit', lower: () => { to(smi === 32 ? 'Word64Equal' : 'Word32Equal')(); node.inputs.push(add('HeapConstant', [], { value: false })); } };
       case 'ObjectIsNaN': return reps.get(a) === 'float64' || isNumber(typeOf(a)) ? { uses: [FLOAT], rep: 'bit', lower: to('NumberIsNaN') } : { uses: [TAGGED], rep: 'bit' };
       case 'CheckInternalizedString':
+      case 'CheckReceiver':
       case 'CheckReceiverOrNullOrUndefined': return { uses: [{ rep: 'pointer', need: 'all', zeros: false, check: 'HeapObject' }], rep: 'pointer' };
+      case 'ConvertReceiver': return { uses: [TAGGED], rep: 'pointer', lower: () => { if (tfWithin(typeOf(a), OBJECT)) gone.add(node.id); } };
       case 'ToBoolean': return { uses: [TRUE], rep: 'bit', lower: () => { gone.add(node.id); } };
       case 'CheckIf': return { uses: [{ rep: 'bit', need: 'all', zeros: false }], rep: 'none' };
       case 'CheckMaps':
@@ -2444,7 +2622,7 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
       if (within(NUMBER)) return pure('ChangeTaggedToFloat64');
       if (!use.check && within(PLAINER)) return pure('TruncateTaggedToFloat64');
       // Of the oddballs V8 lets `undefined` alone not pass: what cannot be a number, a truth value or `null` has to be a number.
-      const strict = !type.truth && !type.other && tfWithin({ ...type, text: false, gap: false }, NOTHING);
+      const strict = !type.truth && !type.nil && tfWithin({ ...type, text: false, gap: false }, NOTHING);
       return checked('CheckedTaggedToFloat64', { hint: strict ? 'Number' : use.check as TfHint });
     }
     if (rep === 'word32') return use.check === 'SignedSmall' && !signed ? checked('CheckedUint32ToInt32') : id;
@@ -2472,7 +2650,7 @@ export function tfRepresent(given: TfGraph, smi: TfSmi): { graph: TfGraph; choic
   return { graph: tfTrim(graph, false), choices };
 }
 
-export interface TfMerge { kept: number; gone: TfNode }
+export interface TfMerge { kept: number; gone: TfNode; /** A check that was never needed: the property the object was read from holds only objects with this map. */ told?: boolean }
 /** Computes and checks the same thing only once. The operators that still speculate are left alone, as V8 does. */
 function mergeRepeated(graph: TfGraph): TfMerge[] {
   const merged: TfMerge[] = [];

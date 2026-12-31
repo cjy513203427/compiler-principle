@@ -681,4 +681,6 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 28, term: T('属性数组'), english: 'Property array', definition: T('对象里的位置用完以后，再添加的属性放在这个另外的数组里，对象只记着它在哪里；读的时候要多读一次内存。') },
   { lab: 'turbofan', step: 33, term: T('反馈污染'), english: 'Type feedback pollution', definition: T('一个函数的反馈由几处调用共用：一处带来的类型，让别处内联进去的那一份也只好按更宽的情况编译。') },
   { lab: 'turbofan', step: 39, term: T('内部化字符串'), english: 'Internalized string', definition: T('登记在一张全局表里的字符串，内容相同的只存一份；两个这样的字符串相不相等，比指针就知道。') },
+  { lab: 'turbofan', step: 40, term: T('字段类型'), english: 'Field type', definition: T('隐藏类为每个属性另记的一条：放进去的对象是不是都属于同一个隐藏类；一直是，读出来就不用再检查。') },
+  { lab: 'turbofan', step: 42, term: T('原型'), english: 'Prototype', definition: T('JavaScript 的对象在自己身上找不到一个属性时，接着去找的那个对象；class 的方法就放在那里，同一个类的对象共用。') },
 ];

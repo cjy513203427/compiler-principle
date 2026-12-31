@@ -448,3 +448,101 @@ test('turbofan: division, remainder, and what === has to compare', async ({ page
   await last();
   await expect(calls).toHaveText([/true.*一样/, /true.*一样.*逆优化：wrong instance type/, /true.*一样/]);
 });
+
+test('turbofan: an object in an object, and a method that is replaced', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const editor = page.getByLabel('要编译的 JavaScript 程序', { exact: true });
+  const compile = page.getByRole('button', { name: '编译并运行' });
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const boxes = region('节点图').locator('.tf-box');
+  const calls = region('编译以后的每次调用').locator('tbody tr');
+  const last = async () => { await slider.focus(); await page.keyboard.press('End'); };
+  const go = async (name: string) => { await slider.fill('0'); for (let step = 0; step < 30 && !(await status.textContent())!.includes(name); step++) await slider.press('ArrowRight'); await expect(status).toContainText(name); };
+
+  await preset.selectOption('tf-nested');
+  await go('按隐藏类读属性');
+  await expect(region('隐藏类').locator('tbody tr').filter({ hasText: 'item' })).toHaveText(/只放过 M1/);
+  await expect(boxes.filter({ hasText: 'CheckMaps[M1]' })).toHaveCount(1);
+  // The record about item makes the check of the inner object unnecessary.
+  await go('推类型，换成更具体的节点');
+  await expect(boxes.filter({ hasText: 'CheckMaps' })).toHaveText([/CheckMaps\[M2\]/]);
+  await expect(region('这一步')).toContainText('有 1 处不用查隐藏类：那个属性只放过一种对象');
+  await last();
+  await expect(calls).toHaveText([/14.*一样/, /14.*一样/, /21.*一样/]);
+
+  // The method is a constant: nothing of the call is left but one check of the hidden class.
+  await preset.selectOption('tf-method');
+  await expect(region('原型和方法').locator('tbody tr')).toHaveText([/Circle\.prototype.*area.*Circle\.area.*能：从来没有换过/]);
+  await go('按隐藏类读属性');
+  await expect(region('每次读属性怎样读').locator('tbody tr').first()).toHaveText(/shape\.area.*M1.*不用读：就是函数 Circle\.area/);
+  await go('插入转换和检查');
+  await expect(boxes.filter({ hasText: /CheckMaps/ })).toHaveCount(1);
+  await expect(boxes.filter({ hasText: /JSCall|JSLoadNamed/ })).toHaveCount(0);
+
+  await preset.selectOption('tf-patch');
+  await last();
+  await expect(calls).toHaveText([/8.*一样/, /6.*一样/, /10.*一样/, /6.*一样/, /4.*一样/]);
+  await expect(page.locator('.tf-view')).toContainText('作废');
+
+  await preset.selectOption('tf-target');
+  await expect(region('原型和方法').locator('tbody tr').filter({ hasText: 'total' })).toHaveText(/不能：换过，要从原型里读/);
+  await go('把调用换成函数本身');
+  await expect(region('每处调用怎么办').locator('tbody tr')).toHaveText([/先比较是不是这个函数/]);
+  await last();
+  await expect(calls).toHaveText([/6.*一样/, /4.*一样.*逆优化：wrong call target/, /4.*一样/]);
+
+  await editor.fill((await editor.inputValue()).replace(/class (\w+) \{/, 'class $1 extends Object {'));
+  await compile.click();
+  await expect(page.getByText('这里不支持 extends：每个类的原型只有一层。').first()).toBeVisible();
+});
+
+test('turbofan: a list and a method in a loop, and one method name in two classes', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const boxes = region('节点图').locator('.tf-box');
+  const calls = region('编译以后的每次调用').locator('tbody tr');
+  const go = async (name: string) => { await slider.fill('0'); for (let step = 0; step < 30 && !(await status.textContent())!.includes(name); step++) await slider.press('ArrowRight'); await expect(status).toContainText(name); };
+  for (const [id, checks, value] of [['tf-list', 2, /6.*一样/], ['tf-method-loop', 2, /220.*一样/]] as const) {
+    await preset.selectOption(id);
+    await go('插入转换和检查');
+    await expect(boxes.filter({ hasText: /CheckMaps\[M1\]/ })).toHaveCount(checks);
+    await expect(boxes.filter({ hasText: /JSCall/ })).toHaveCount(0);
+    await slider.focus();
+    await page.keyboard.press('End');
+    await expect(calls.first()).toHaveText(value);
+  }
+  await preset.selectOption('tf-push');
+  await go('插入转换和检查');
+  await expect(boxes.filter({ hasText: 'StoreField' })).toHaveCount(3);
+  await preset.selectOption('tf-classes');
+  await go('把调用换成函数本身');
+  await expect(region('每处调用怎么办').locator('tbody tr')).toHaveText([/shape\.area\(\).*Circle\.area.*内联/, /shape\.area\(\).*Square\.area.*内联/]);
+  await go('插入转换和检查');
+  await expect(boxes.filter({ hasText: 'CompareMaps[M1]' })).toHaveCount(1);
+  await expect(boxes.filter({ hasText: 'CheckMaps[M2]' })).toHaveCount(1);
+});
+
+test('turbofan: the tables about methods and nested objects stay inside the page on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/en/', '/de/']) {
+    await page.goto(`${path}?lab=turbofan`);
+    const preset = page.locator('select').filter({ has: page.locator('option[value="tf-nested"]') }).first();
+    const slider = page.getByRole('slider').first();
+    for (const [id, steps] of [['tf-nested', [4, 18]], ['tf-target', [3, 21]]] as const) {
+      await preset.selectOption(id);
+      for (const step of steps) {
+        await slider.fill(String(step));
+        await expect(page.locator('.tf-view table').first()).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        const pick = page.locator('.tf-pick select');
+        for (const one of await pick.all()) expect(await one.evaluate((element) => element.getBoundingClientRect().right - innerWidth)).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});

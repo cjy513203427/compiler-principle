@@ -4,12 +4,13 @@ import { analyzeTurbofan, tfHintName, tfSame, type TfAnalysis } from './turbofan
 import { addCases } from './turboadd.cases';
 import { callCases, sizeCases } from './turbocall.cases';
 import { equalCases, equalSizes } from './turboequal.cases';
+import { methodCases } from './turbomethod.cases';
 import { flowCases } from './turboflow.cases';
 import { loopCases } from './turboloop.cases';
 import { storeCases } from './turbostore.cases';
 import { turboCases } from './turbofan.cases';
 import { tfLabel, tfSchedule, tfSequence, tfTypeText, type TfGraph, type TfNode } from './turbograph';
-import { tfAccesses, tfCacheAdd, TfMaps, type TfCache, type TfThing } from './turboshape';
+import { tfAccesses, tfCacheAdd, tfFieldRep, tfIsThing, TfMaps, type TfCache, type TfThing } from './turboshape';
 import { tfSize } from './turbosize';
 import { parseTurbo, TF_LIMITS, tfOperate, tfText, type TfOperator, type TfValue } from './turbolang';
 
@@ -107,6 +108,7 @@ const graphsOf = (analysis: TfAnalysis, kind: 'build' | 'access' | 'typed' | 'pe
 const said = (analysis: TfAnalysis, kind: string) => analysis.frames.filter((frame) => frame.kind === kind).map((frame) => frame.message).join(' ');
 
 /** As the kept cases write them: without the names of properties, maps in alphabetical order. */
+const stored = (node: TfNode): string => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
 const plain = (node: TfNode) => (node.maps ? `${node.op}[${[...node.maps].sort().join(', ')}]`
   : node.op === 'LoadField' ? (node.value === 'HeapNumber.value' ? 'LoadField[box]' : 'LoadField')
     : node.op === 'Phi' ? (node.rep && !/tagged|pointer|smi/.test(node.rep) ? `Phi[${node.rep}]` : 'Phi') : tfLabel(node));
@@ -199,11 +201,12 @@ describe('conditions, properties, loops and compiling again', () => {
   });
 });
 
+/** Makes an object with these properties. */
+const put = (maps: TfMaps, fields: [string, TfValue][]) => maps.create(fields.map(([name]) => name), fields.map(([, value]) => ({ rep: tfFieldRep(value, maps.smi) })));
 describe('hidden classes', () => {
-  const object = (...fields: [string, TfValue][]) => ({ fields });
   it('make a tree in which a wider number starts a new branch', () => {
     const maps = new TfMaps(32);
-    const make = (...fields: [string, TfValue][]) => { const { map, changes } = maps.create(object(...fields)); return [map.id, ...changes.map((change) => `${change.map}.${change.field} ${change.from}-${change.to}${change.dead ? ' dead' : ''}${change.next ? ` ${change.next}` : ''}`)]; };
+    const make = (...fields: [string, TfValue][]) => { const { map, changes } = put(maps, fields); return [map.id, ...changes.map((change) => `${change.map}.${change.field} ${change.from}-${change.to}${change.dead ? ' dead' : ''}${change.next ? ` ${change.next}` : ''}`)]; };
     expect(make(['x', 1], ['y', 2])).toEqual(['M1']);
     expect(make(['x', 5], ['y', -7])).toEqual(['M1']);
     expect(make(['y', 1], ['x', 2])).toEqual(['M2']);
@@ -219,7 +222,7 @@ describe('hidden classes', () => {
   it('are kept in the feedback up to four, and those out of use do not count', () => {
     const maps = new TfMaps(32);
     let cache: TfCache | undefined;
-    const see = (...fields: [string, TfValue][]) => { cache = tfCacheAdd(cache, maps.create(object(...fields)).map.id, maps); return tfHintName(cache); };
+    const see = (...fields: [string, TfValue][]) => { cache = tfCacheAdd(cache, put(maps, fields).map.id, maps); return tfHintName(cache); };
     expect(see(['x', 1])).toBe('M1');
     expect(see(['x', 2])).toBe('M1');
     expect(see(['x', 0.5])).toBe('M2');
@@ -237,10 +240,9 @@ describe('writing properties', () => {
     const line = (args: string) => (args.includes(' # ') ? args.replace(' # ', '\nf(') : `f(${args}`) + ');';
     return `${setup.join('\n')}\nfunction f(${params}) { ${body} }\n${warm.map(line).join('\n')}\n${rounds.map((list) => `%OptimizeFunctionOnNextCall(f);\n${list.map(line).join('\n')}`).join('\n')}\n`;
   };
-  const shown = ({ fields }: TfThing) => `{ ${fields.map(([name, { value }]) => `${name}: ${tfText(value)}`).join(', ')} }`;
+  const shown = ({ fields }: TfThing) => `{ ${fields.map(([name, { value }]) => `${name}: ${tfText(value as TfValue)}`).join(', ')} }`;
   /** As in the kept cases, where a deoptimization behind a call is called lazy and its code is thrown away. */
   const runs = (analysis: TfAnalysis) => outcomes(analysis).map((text, index) => text + (analysis.calls[index].deopt?.change ? ' | broken' : ''));
-  const stored = (node: TfNode) => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
   it('agrees with Node 22 on values, objects, deoptimizations and every lowered graph', () => {
     for (const [setup, params, body, warm, rounds, first, node, , objects, nodes] of [...storeCases, ...addCases]) {
       const analysis = read(several3(setup, params, body, warm, rounds));
@@ -299,7 +301,7 @@ describe('writing properties', () => {
   });
   it('sees a read miss once there is no box of its own for the number any more', () => {
     const maps = new TfMaps(32);
-    const made = (y: TfValue) => maps.create({ fields: [['y', y]] }).map.id;
+    const made = (y: TfValue) => put(maps, [['y', y]]).map.id;
     const map = made(1.5);
     const first = tfCacheAdd(undefined, map, maps, 'Double');
     expect(made('a')).toBe(map);
@@ -365,8 +367,7 @@ describe('calling other functions', () => {
   /** An operation as the kept cases name it: by the function it stands in, counted from there. */
   const spot = (analysis: TfAnalysis, site: number) => { const from = analysis.helpers.filter((item) => site >= item.first && site < analysis.fn.first).at(-1); return from ? from.name + (site - from.first) : String(site - analysis.fn.first); };
   const runs = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${[...run.deopt.path.map((site) => spot(analysis, site)), spot(analysis, run.deopt.resume) + (run.deopt.looks ? 'l' : '')].join('>')}` : ''}${run.broken || run.deopt?.change ? ' | broken' : ''}`);
-  const left = (analysis: TfAnalysis) => [...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => `{ ${item.left!.fields.map(([name, { value }]) => `${name}: ${tfText(value)}`).join(', ')} }`).join(' '));
-  const stored = (node: TfNode) => (node.op === 'StoreField' ? `StoreField[${node.value === 'HeapNumber.value' ? 'box' : node.barrier}]` : plain(node));
+  const left = (analysis: TfAnalysis) => [...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => `{ ${item.left!.fields.map(([name, { value }]) => `${name}: ${tfText(value as TfValue)}`).join(', ')} }`).join(' '));
   const decided = (id: string, change = (code: string) => code) => read(change(preset(id))).frames.flatMap((frame) => (frame.kind === 'inline' ? [frame.decisions.map(({ callee, what }) => `${callee} ${what}`)] : []));
   const kept: [string, Case[]][] = [['calls', callCases], ['division, remainder and ===', equalCases]];
   it.each(kept)('agrees with Node 22 on values, objects, stack frames and every lowered graph: %s', (_, cases) => {
@@ -449,7 +450,7 @@ describe('calling other functions', () => {
     expect(issue(`${g}function f(a) { return g(a) + 1; }\ng(1);\n${later}`)).toBe('函数外面只能调用最后写的函数 f。');
     expect(issue(`${g}function f(a) { return g(a) + 1; }\nf(1);\n%OptimizeFunctionOnNextCall(g);\nf(1);`)).toBe('这里只编译最后写的函数 f；它调用的函数会放进它的代码里。');
     expect(issue(`// inlining no\n${g}function f(a) { return g(a) + 1; }\n${later}`)).toBe('内联只能打开或者关掉：// inlining on 或 // inlining off。');
-    expect(issue(`function g(q) { return q.x; }\nfunction f(a) { return g(a + 1) + 1; }\n${later}`)).toContain('这里要写一个参数的名字，而且它是对象。');
+    expect(issue(`function g(q) { return q.x; }\nfunction f(a) { return g(a + 1) + 1; }\n${later}`)).toContain('不是对象：这里只能读写对象的属性。');
     expect(issue(`${g}${g.replaceAll('g', 'h')}${g.replaceAll('g', 'k')}function f(a) { return g(a) + h(a) + k(a); }\n${later}`)).toBe('除了最后那个函数，最多再写 2 个给它调用。');
     const long = `function g(x) { return ${Array.from({ length: TF_LIMITS.operators }, () => 'x').join(' + ')} + 1; }\n`;
     expect(issue(`${long}function f(a) { return g(a) + g(a) + g(a); }\n${later}`)).toContain(`最多 ${TF_LIMITS.whole} 个`);
@@ -515,8 +516,8 @@ describe('division, remainder and strict equality', () => {
     const more = (call: string) => preset('tf-null').replace(/widthOf\(null\);\n$/, `${call};\n`);
     expect(why(read(more('widthOf({ height: 1, width: 5 })')))).toEqual([undefined, 'wrong map']);
     expect(issue(more('widthOf(undefined)'))).toBe('这次调用里 box 是 undefined，没有属性可读写，JavaScript 会抛出 TypeError；这里不支持异常，请先用 === 判断。');
-    expect(issue(more('widthOf(7)'))).toContain('这里要给它一个对象');
-    expect(issue(preset('tf-null').replace('box === null', 'box === box'))).toContain('除了和 null、undefined 比较，不能再有别的用法');
+    expect(issue(more('widthOf(7)'))).toContain('box 是 7，不是对象');
+    expect(issue(preset('tf-null').replace('box === null', 'box === box'))).toBe('');
     // A parameter that is only asked about may be anything.
     const only = read(program('a', 'return a !== undefined;', ['1', '{ x: 1 }'], ['undefined', "'a'", '{}']));
     expect(only.calls.map((run) => run.value)).toEqual([false, true, true]);
@@ -822,6 +823,125 @@ f(2);\n%OptimizeFunctionOnNextCall(f);\nf(3);`);
   });
 });
 
+describe('objects in objects, and methods', () => {
+  const later = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.broken ? 'thrown away' : run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason}` : ''}`);
+  const generic = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'lowered' && item.round === round)!; return frame.kind === 'lowered' ? frame.graph : undefined!; };
+  const [optimize, circle, square] = ['%OptimizeFunctionOnNextCall(f);', 'class C { constructor(r) { this.r = r; } area() { return this.r * this.r * 3; } name() { return 1; } }', 'class S { constructor(a) { this.a = a; } area() { return this.a * this.a; } }'];
+  const decisions = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'inline' && item.round === round); return frame?.kind === 'inline' ? frame.decisions.map(({ what, callee, asked }) => `${what} ${callee}${asked ? ' asked' : ''}`) : []; };
+
+  /** An object with the objects in it; ^1 stands for the object around it, ^2 for the one around that. */
+  const whole = (value: TfValue | TfThing, around: TfThing[] = []): string => {
+    if (!tfIsThing(value)) return tfText(value);
+    if (around.includes(value)) return `^${around.length - around.indexOf(value)}`;
+    const inside = value.fields.map(([name, field]) => `${name}: ${whole(field.value, [...around, value])}`).join(', ');
+    return `${value.of ? `${value.of} ` : ''}${inside ? `{ ${inside} }` : '{}'}`;
+  };
+  const spot = (analysis: TfAnalysis, site: number) => { const from = analysis.helpers.find((item) => site >= item.first && site < item.last); return from ? `${from.name} ${site - from.first}` : String(site - analysis.fn.first); };
+  const half = Math.ceil(methodCases.length / 2);
+  it.each([['the first half', methodCases.slice(0, half)], ['the second half', methodCases.slice(half)]] as const)('agrees with Node 22 and Chromium on random programs: %s', (_, cases) => {
+    for (const [code, warm, after, small, objects, nodes] of cases) {
+      const analysis = read(code);
+      expect(analysis.warm.map(({ run }) => tfText(run.value!)), code).toEqual(warm);
+      expect(analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${[...run.deopt.path.map((site) => spot(analysis, site)), spot(analysis, run.deopt.resume) + (run.deopt.looks ? 'l' : '')].join('>')}` : ''}${run.broken || run.deopt?.change ? ' | broken' : ''}`), code).toEqual(after);
+      expect([...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => whole(item.left!)).join(' ')), code).toEqual(objects);
+      expect(analysis.compiles.map((_, round) => tfSequence(generic(analysis, round)).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(stored).sort()), code).toEqual(nodes);
+      const other = read(`// smi 31\n${code}`);
+      expect(other.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}`), code).toEqual(small);
+    }
+  });
+  it('shows in the presets what their questions ask about', () => {
+    const told = (id: string) => later(read(preset(id)));
+    const typed = read(preset('tf-nested')).frames.find((frame) => frame.kind === 'typed')!;
+    expect(typed.kind === 'typed' ? typed.merged.filter(({ gone }) => gone.op === 'CheckMaps').map(({ gone, told }) => `${gone.maps} ${told ?? 'again'}`) : []).toEqual(['M1 true', 'M2 again']);
+    expect(typed.message).toContain('有 1 处不用查隐藏类');
+    expect(told('tf-nested')).toEqual(['14 | opt', '14 | thrown away', '21 | opt']);
+    expect(told('tf-target')).toEqual(['6 | opt', '4 | int | wrong call target', '4 | opt']);
+    expect(told('tf-patch')).toEqual(['8 | opt', '6 | thrown away', '10 | int', '6 | opt', '4 | opt']);
+    // The list needs a check in every round, the method call in a loop none.
+    const inside = (id: string) => {
+      const graph = generic(read(preset(id)));
+      const head = graph.blocks.find(({ from }) => from.length === 2 && graph.blocks.find((block) => block.id === from[1].block)!.from.some((edge) => edge.block !== from[0].block))!;
+      return graph.blocks.filter((block) => block === head || block.id === head.from[1].block).flatMap((block) => block.order.map((node) => tfLabel(graph.nodes.get(node)!)));
+    };
+    expect(inside('tf-list').filter((label) => /Maps/.test(label))).toEqual(['CheckMaps[M1]']);
+    expect(inside('tf-method-loop').filter((label) => /Maps|JSCall/.test(label))).toEqual([]);
+    expect(tfSequence(generic(read(preset('tf-push')))).filter(({ op }) => op === 'StoreField').map(({ value, barrier }) => `${value} ${barrier}`)).toEqual(['next pointer', 'top pointer', 'size none']);
+    for (const id of ['tf-method', 'tf-classes']) expect(labels(generic(read(preset(id)))).filter((label) => /JSCall|JSLoadNamed|properties/.test(label)), id).toEqual([]);
+  });
+  it('checks the outer object only, as long as the inner ones are of one kind', () => {
+    const analysis = read(`function f(p) { return p.q.x + 1; }\nf({ q: { x: 1 } });\nf({ q: { x: 2 } });\n${optimize}\nf({ q: { x: 3 } });\nf({ q: { y: 0, x: 4 } });\n${optimize}\nf({ q: { x: 5 } });\nf({ q: { y: 0, x: 6 } });`);
+    expect(later(analysis)).toEqual(['4 | opt', '5 | thrown away', '6 | opt', '7 | opt']);
+    const checks = (round: number) => labels(generic(analysis, round)).filter((label) => /^C(heck|ompare)Maps/.test(label));
+    expect([checks(0), checks(1)]).toEqual([['CheckMaps[M2]'], ['CheckMaps[M2]', 'CompareMaps[M1]', 'CheckMaps[M3]']]);
+    expect(analysis.compiles[0].maps.find((map) => map.id === 'M2')!.kinds).toEqual(['M1']);
+    expect(analysis.compiles[1].maps.find((map) => map.id === 'M2')!.kinds).toEqual([undefined]);
+  });
+  it('walks along a list, and hangs objects into others', () => {
+    const list = (values: number[]): string => (values.length ? `{ v: ${values[0]}, next: ${list(values.slice(1))} }` : 'null');
+    const walk = read(`function f(p) { let s = 0; let at = p; while (at !== null) { s += at.v; at = at.next; } return s; }\nf(${list([1, 2])});\nf(${list([4])});\n${optimize}\nf(${list([1, 2, 3, 4])});`);
+    expect(later(walk)).toEqual(['10 | opt']);
+    const push = read(`const s = { top: null, size: 0 };\nfunction f(p, node) { node.next = p.top; p.top = node; p.size++; return p.size; }\nf(s, { v: 1, next: null });\nf(s, { v: 2, next: null });\n${optimize}\nf(s, { v: 3, next: null });`);
+    expect(later(push)).toEqual(['3 | opt']);
+    expect([...generic(push).nodes.values()].filter((node) => node.op === 'StoreField').map((node) => node.barrier)).toEqual(['pointer', 'pointer', 'none']);
+    const depth = (thing: TfThing): number => { const next = thing.fields.find(([name]) => name === 'top' || name === 'next')![1].value; return typeof next === 'object' && next ? 1 + depth(next) : 0; };
+    expect(depth(push.calls[0].made[0].left!)).toBe(3);
+  });
+  it('knows an object that two names stand for', () => {
+    expect(later(read(`const o = { x: 1 };\nfunction f(p, q) { if (p === q) return 1; return p.x + q.x; }\nf(o, { x: 1 });\nf(o, o);\n${optimize}\nf(o, o);\nf(o, { x: 5 });`))).toEqual(['1 | opt', '6 | opt']);
+  });
+  it('takes a method that was never replaced for constant', () => {
+    const analysis = read(`${circle}\nfunction f(p, n) { return p.area() * n; }\nf(new C(2), 1);\nf(new C(3), 1);\n${optimize}\nf(new C(4), 1);\nf(new C(0.5), 1);`);
+    expect(later(analysis)).toEqual(['48 | opt', '0.75 | int | wrong map']);
+    expect(decisions(analysis)).toEqual(['inlined C.area']);
+    expect(labels(generic(analysis)).filter((label) => /Maps|LoadField|ReferenceEqual|Call/.test(label))).toEqual(['CheckMaps[M1]', 'LoadField[r]']);
+  });
+  it('throws the code away when any method of the class is replaced for the first time', () => {
+    const analysis = read(`${circle}\nfunction f(p) { return p.area() + 1; }\nf(new C(2));\n${optimize}\nf(new C(2));\nC.prototype.name = function () { return 2; };\nf(new C(2));\n${optimize}\nf(new C(2));\nC.prototype.name = function () { return 3; };\nf(new C(2));\nC.prototype.area = function () { return 0; };\nf(new C(2));`);
+    expect(later(analysis)).toEqual(['13 | opt', '13 | thrown away', '13 | opt', '13 | opt', '1 | thrown away']);
+    const messages = analysis.frames.filter((frame) => frame.kind === 'call').map((frame) => frame.message);
+    expect(messages[1]).toContain('这段代码没有用到 name');
+    expect(messages[4]).toContain('C.prototype 的方法都没有换过。这一点不成立了');
+  });
+  it('compares the function before the call once a method has been replaced', () => {
+    const analysis = read(`${circle}\nC.prototype.area = function () { return this.r; };\nfunction f(p) { return p.area() + 1; }\nf(new C(2));\nf(new C(3));\n${optimize}\nf(new C(4));\nC.prototype.area = function () { return this.r + this.r; };\nf(new C(4));\n${optimize}\nf(new C(4));\nC.prototype.area = function () { return 7; };\nf(new C(4));`);
+    expect(later(analysis)).toEqual(['5 | opt', '9 | int | wrong call target', '9 | opt', '8 | opt']);
+    expect([decisions(analysis), decisions(analysis, 1)]).toEqual([['inlined C.area#2 asked'], ['many area']]);
+    expect(labels(generic(analysis)).filter((label) => /CheckIf|LoadField/.test(label))).toEqual(['LoadField[JSObject.properties]', 'LoadField[area]', 'CheckIf[WrongCallTarget]', 'LoadField[r]']);
+  });
+  it('leads each class straight to its own method', () => {
+    const analysis = read(`${circle}\n${square}\nfunction f(p) { return p.area() + 1; }\nf(new C(2));\nf(new S(3));\n${optimize}\nf(new C(4));\nf(new S(4));`);
+    expect(later(analysis)).toEqual(['49 | opt', '17 | opt']);
+    expect(decisions(analysis)).toEqual(['inlined C.area', 'inlined S.area']);
+    expect(labels(generic(analysis)).filter((label) => /Maps|ReferenceEqual/.test(label))).toEqual(['CompareMaps[M1]', 'CheckMaps[M2]']);
+  });
+  it('goes on behind a method that has already changed its object', () => {
+    // One of the methods does nothing: the way from its class ends where the two meet.
+    const code = `class C { constructor(x) { this.x = x; } g() { } }\nclass D { constructor(x) { this.x = x; } g() { this.x = this.x + 1; } }\nfunction f(p, a) { p.g(); return a + a; }\nf(new C(1), 1);\nf(new D(1), 2);\n${optimize}\nf(new C(1), 3);\nf(new D(1), 2147483647);`;
+    const { calls } = read(code);
+    expect(later(read(code))).toEqual(['6 | opt', '4294967294 | int | overflow']);
+    expect([calls[1].made[0].left!.fields[0][1].value, calls[1].deopt!.path]).toEqual([2, []]);
+  });
+  it('returns undefined from a function without a return', () => {
+    expect(later(read(`function g(p) { p.x++; }\nfunction f(p) { return g(p) === undefined; }\nf({ x: 1 });\n${optimize}\nf({ x: 2 });`))).toEqual(['true | opt']);
+    expect(later(read(`function f(a, b) { if (a < b) return; return a; }\nf(1, 2);\nf(3, 2);\n${optimize}\nf(1, 2);`))).toEqual(['undefined | opt']);
+  });
+  it('says what a class may look like', () => {
+    const text = (classes: string, body = 'return p.r + 1;', call = 'f(new C(1));') => issue(`${classes}\nfunction f(p) { ${body} }\n${call}\n${optimize}\n${call}`);
+    expect(text(circle)).toBe('');
+    expect(text(`${circle}\nclass B extends C { }`)).toContain('不支持 extends');
+    expect(text('class C { get r() { return 1; } }')).toContain('只能写构造函数和普通的方法');
+    expect(text('class C { static r() { return 1; } }')).toContain('只能写构造函数和普通的方法');
+    expect(text(circle, 'return p.area + 1;')).toContain('只能直接调用');
+    expect(text(circle, 'return p.edge() + 1;')).toContain('没有叫 edge 的方法');
+    expect(text(circle, 'return this.r + 1;')).toContain('this 只能写在方法里');
+    expect(text(circle, 'return p.r + 1;', 'f(new B(1));')).toContain('没有叫 B 的类');
+    expect(text(`${circle}\nC.prototype.edge = function () { return 1; };`)).toContain('类 C 没有方法 edge');
+    expect(text(`${circle}\n%PrepareFunctionForOptimization(C.prototype.area);`)).toBe('');
+    expect(text(`${circle}\n%PrepareFunctionForOptimization(C.prototype.edge);`)).toContain('类 C 没有方法 edge');
+    expect(text(`${circle}\n${'C.prototype.area = function () { return 1; };\n'.repeat(TF_LIMITS.patches + 1)}`)).toContain(`最多换 ${TF_LIMITS.patches} 次方法`);
+  });
+});
+
 describe('programs that are refused', () => {
   const add = preset('tf-add');
   it('names the place and the reason', () => {
@@ -830,7 +950,7 @@ describe('programs that are refused', () => {
     expect(issue(add.replace('a + b', 'a ? b'))).not.toBe('');
     expect(issue(add.replace('a + b', 'a == b'))).toBe('== 会先转换类型再比较，这里不支持，请写 ===。');
     expect(issue(add.replace('a + b', 'a != b'))).toBe('!= 会先转换类型再比较，这里不支持，请写 !==。');
-    expect(issue(add.replace('a + b', 'a + null'))).toContain('只能写在 === 或 !== 的一边');
+    expect(issue(add.replace('a + b', 'a + null'))).toContain('或者写在 === 或 !== 的一边');
     expect(issue(add.replace('a + b', 'a + c'))).toContain('没有叫 c 的参数或变量');
     expect(issue(add.replace('a + b', '(a < b) + 1'))).toContain('比较的结果');
     expect(issue(add.replace('a + b', '1 < 2'))).toContain('写死的常数');
@@ -846,7 +966,7 @@ describe('programs that are refused', () => {
     const body = (text: string, args = '1, 2') => issue(several('a, b', text, [args], [[args]]));
     expect(body('switch (a) { } return a;')).toContain('函数里只能写 let、const、赋值、if、while、for、break、continue 和 return');
     expect(body('if (a) return a + b; return b;')).toContain('条件要写成一个比较');
-    expect(body('if (a < b) return a;')).toContain('却没有 return');
+    expect(body('if (a < b) return a;')).toBe('');
     expect(body('if (a < b) return a; else return b; return a;')).toContain('两条路都不会走到这里');
     expect(body('let r; if (a < b) r = 1; return r + a;')).toContain('r 还没有值');
     expect(body('const r = a + 1; r = b; return r;')).toContain('不能再赋值');
@@ -856,8 +976,8 @@ describe('programs that are refused', () => {
     expect(body(`let r = a; ${'if (a < b) r = r + 1; '.repeat(TF_LIMITS.branches + 1)}return r;`)).toMatch(/最多/);
     const object = '{ x: 1 }, 2';
     expect(body('return a.x + b;', object)).toBe('');
-    expect(body('return a.x + b;')).toContain('这里要给它一个对象');
-    expect(body('return a + b;', object)).toContain('不能给它对象');
+    expect(body('return a.x + b;')).toContain('a 是 1，不是对象');
+    expect(body('return a + b;', object)).toContain('有一边是对象');
     expect(body('a.x = b; return a.x + b;', object)).toBe('');
     expect(body('a.x += b; a.x++; --a.x; return b;', object)).toBe('');
     expect(body('a.y = b; return a.x + b;', object)).toBe('');
@@ -867,13 +987,13 @@ describe('programs that are refused', () => {
     expect(body(many(TF_LIMITS.properties), object)).toContain(`可能超过 ${TF_LIMITS.properties} 个属性`);
     expect(body(many(TF_LIMITS.properties), '{}, 2')).toBe('');
     expect(body('delete a.x; return b;', object)).toContain('实际读到「delete」');
-    expect(body('a.x = a; return a.x + b;', object)).toContain('只能读它的属性、改它的属性，或者拿它和 null、undefined 比较');
+    expect(body('a.x = a; return a.x + b;', object)).toContain('有一边是对象');
     expect(body('a.x = b < 1; return a.x + b;', object)).toBe('');
     expect(body('return (a.x = b);', object)).not.toBe('');
     expect(issue(`const o = 1;\n${add}`)).toContain('只能存一个对象');
     expect(issue(`${Array.from({ length: TF_LIMITS.objects + 1 }, (_, index) => `const o${index} = { x: 1 };`).join('\n')}\n${add}`)).toContain(`最多 ${TF_LIMITS.objects} 个有名字的对象`);
-    expect(body('const s = a.x + b; return a;', object)).toContain('只能读它的属性');
-    expect(body('const o = a; return a.x + b;', object)).toContain('不能再有别的用法');
+    expect(body('const s = a.x + b; return a;', object)).toContain('对象');
+    expect(body('const o = a; return a.x + b;', object)).toBe('');
     expect(body('return a.x + a;', object)).not.toBe('');
     expect(body('return a.constructor + b;', object)).toContain('每个对象本来就有 constructor');
     expect(body('return a.x + b;', '{ x: 1, x: 2 }, 2')).toContain('用了两次');
