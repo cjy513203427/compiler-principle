@@ -8,7 +8,7 @@ import { parseBuiltin, TF_BUILTIN, tfIsUnary, tfText, type TfOperator, type TfSm
 // which the builtins are written use the same expansions and the same machine code, and this file also runs that code on
 // tagged words and a small heap.
 
-export type TmFixed = 'function' | 'prototype' | 'cell';
+export type TmFixed = 'function' | 'prototype' | 'cell' | 'array' | 'scope' | 'hole';
 export type TmRep = 'tagged' | 'word64' | 'word32' | 'float64' | 'bit' | 'pair' | 'pair64' | 'none';
 export interface TmNode {
   id: number;
@@ -24,6 +24,8 @@ export interface TmNode {
   callee?: boolean;
   /** For a call of a method: which function it is, is the first input. */
   open?: boolean;
+  /** For a call: `value` is a class, and the call makes an object of it. */
+  fresh?: boolean;
   /** For a load or a store: the field is a property of the program, whatever its name is. */
   own?: boolean;
   /** For a store: what the garbage collector has to be told. */
@@ -368,6 +370,14 @@ class Assembler {
     for (let place = held.length; place < size; place++) this.op('Store', [array, this.constant(undefined, 'tagged')], 'none', `slot ${place}`);
     return array;
   }
+  /** An object of a class, before anything is written into it: the map, no property array, no elements, and undefined in every place. */
+  newObject(of: string, map: string, room: number) {
+    const object = this.op('Allocate', [], 'tagged', of);
+    this.op('Store', [object, this.mapConstant(map)], 'none', 'map');
+    for (const field of ['properties', 'elements']) this.op('Store', [object, this.fixed('', 'array')], 'none', field);
+    for (let place = 0; place < room; place++) this.op('Store', [object, this.constant(undefined, 'tagged')], 'none', `slot ${place}`);
+    return object;
+  }
   truth(x: number) { return this.choose(x, 'tagged', () => this.constant(true, 'tagged'), () => this.constant(false, 'tagged')); }
 }
 
@@ -389,7 +399,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
     switch (node.op) {
       case 'Parameter': return a.param(node.value as number);
       case 'NumberConstant':
-      case 'HeapConstant': return node.what ? a.fixed(node.value as string, node.what) : a.constant(node.gap ? undefined : node.value, 'tagged', node.joined);
+      case 'HeapConstant': return node.what ? a.fixed(String(node.value ?? ''), node.what) : a.constant(node.gap ? undefined : node.value, 'tagged', node.joined);
       case 'Int32Constant': return a.word(node.value as number);
       case 'Float64Constant': return a.constant(node.value, 'float64');
       case 'CheckedTaggedSignedToInt32': a.deopt('Unless', a.isSmi(x), 'not a Smi'); return a.smiToInt32(x);
@@ -410,6 +420,15 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'ChangeTaggedToBit': return a.op('TaggedEqual', [x, a.constant(true, 'tagged')], 'bit');
       case 'TruncateTaggedToBit': return a.isTrue(x);
       case 'CheckIf': a.deopt('Unless', x, node.value === 'WrongCallTarget' ? 'wrong call target' : 'Storing to a constant field'); return x;
+      case 'ThrowReferenceErrorIfHole': {
+        const [hole, done] = [a.block(), a.block()];
+        a.branch(a.op('TaggedEqual', [x, a.fixed('the_hole', 'hole')], 'bit'), hole, done);
+        a.bind(hole);
+        a.op('Call', [], 'none', 'Runtime::ThrowAccessedUninitializedVariable');
+        a.stop();
+        a.bind(done);
+        return x;
+      }
       // An object stays what it is; for anything else the engine would make one.
       case 'ConvertReceiver': return a.receiver(x);
       case 'CheckMaps': a.checkMap(x, node.maps!, node.migrates); return x;
@@ -421,7 +440,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
         else if (node.value === 'JSObject.properties') a.store(x, y, 'properties', node.barrier);
         else a.setProperty(x, node.value as string, y, node.barrier);
         return x;
-      case 'Allocate': return node.value === 'HeapNumber' ? a.newNumber(x) : a.longer(x, Number(/\d+/.exec(node.value as string)![0]), node.held!);
+      case 'Allocate': return node.of ? a.newObject(node.of, node.born!, node.room!) : node.value === 'HeapNumber' ? a.newNumber(x) : a.longer(x, Number(/\d+/.exec(node.value as string)![0]), node.held!);
       case 'CheckNumber': a.when(a.op('Word32Equal', [a.isSmi(x), a.word(0)], 'bit'), () => a.deopt('Unless', a.isKind(x, 'HeapNumber'), 'not a Number')); return x;
       case 'ChangeTaggedToTaggedSigned': return a.choose(a.isSmi(x), 'tagged', () => x, () => a.int32ToTagged(a.op('ChangeFloat64ToInt32', [a.heapValue(x)], 'word32')));
       case 'ChangeFloat64ToTaggedPointer': return a.newNumber(x);
@@ -478,7 +497,7 @@ export function tmLower(graph: TfGraph, smi: TfSmi): TmCode {
       case 'StringEqual':
       case 'StringLessThan':
       case 'StringLessThanOrEqual': return a.op('Call', inputs, 'tagged', node.op);
-      case 'Call': { const id = a.op('Call', inputs, 'tagged', node.value); if (node.callee) a.nodes.get(id)!.callee = true; if (node.open) a.nodes.get(id)!.open = true; return id; }
+      case 'Call': { const id = a.op('Call', inputs, 'tagged', node.value); if (node.callee) a.nodes.get(id)!.callee = true; if (node.open) a.nodes.get(id)!.open = true; if (node.of) a.nodes.get(id)!.fresh = true; return id; }
       case 'Word64Equal':
       case 'Int64LessThan':
       case 'Int64LessThanOrEqual': return a.op(node.op, inputs.map((id) => a.bits(id)), 'bit');
@@ -859,7 +878,7 @@ export function tmLibrary(names: string[], own: TmBuiltinSource[], smi: TfSmi): 
 
 /* ------------------------------------------------------------------- run */
 
-interface HeapObject { /** The map of an object that belongs to no program. */ kind: TmKind | 'Object' | 'PropertyArray' | 'Function' | 'Prototype' | 'Cell'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
+interface HeapObject { /** The map of an object that belongs to no program. */ kind: TmKind | 'Object' | 'PropertyArray' | 'Function' | 'Prototype' | 'Cell' | 'Context' | 'Hole'; value: number | string | boolean | null | undefined; map?: TfMap; fields?: Map<string, bigint>; /** The array with the properties that have no place here. */ array?: bigint }
 class Crash extends Error {}
 /** The map of null and undefined; conditions take both for false. */
 const NOTHING = 'Nothing';
@@ -901,6 +920,19 @@ export class TmHeap {
     made.fields = new Map(words.slice(0, map.room));
     if (words.length > map.room) made.array = this.array(words.slice(map.room));
     return word;
+  }
+  /** An object with this map, in which nothing has been written yet. */
+  fresh(map: TfMap): bigint { return this.place({ kind: 'Object', value: undefined, map, fields: new Map() }); }
+  /** Makes an object that exists so far only as a copy; `real` says what the copy's properties stand for. The object is known before its properties are: one of them may lead back to it. */
+  revive(copy: bigint, known: (word: bigint) => void, real: (word: bigint) => bigint): bigint {
+    const { map } = this.objects.get(copy)!;
+    const made = this.fresh(this.shapes.get(map!.id));
+    known(made);
+    const words = map!.names.map((name): [string, bigint] => [name, this.boxed(copy, name) ? this.word(this.read(this.held(copy, name)), true) : real(this.held(copy, name))]);
+    const object = this.objects.get(made)!;
+    object.fields = new Map(words.slice(0, map!.room));
+    if (words.length > map!.room) object.array = this.array(words.slice(map!.room));
+    return made;
   }
   private array(held: [string, bigint][] = []) { return this.place({ kind: 'PropertyArray', value: undefined, fields: new Map(held) }); }
   /** The properties that stand in the same place as this one: inside the object, or in its array. */
@@ -971,10 +1003,11 @@ export class TmHeap {
   /** What stands at a fixed place: a function, the prototype of a class with its methods in an array, or a cell that holds 0 as long as nothing there has been replaced. */
   fixed(name: string, what: TmFixed): bigint {
     if (what === 'function') return this.closure(name);
+    if (what === 'array') return this.none ??= this.array();
     const key = `${what} ${name}`;
     if (!this.others.has(key)) {
       const [of, turn] = name.split(' ');
-      const made: HeapObject = what === 'cell' ? { kind: 'Cell', value: this.shapes.turn(of) === Number(turn) ? 0 : 1 } : { kind: 'Prototype', value: `${of}.prototype`, array: this.array(this.shapes.methodsOf(of).map((method) => [method, this.closure(this.shapes.method(of, method)!.fn)])) };
+      const made: HeapObject = what === 'hole' ? { kind: 'Hole', value: name } : what === 'scope' ? { kind: 'Context', value: `${name} {…}`, fields: new Map([[name, this.closure(name)]]) } : what === 'cell' ? { kind: 'Cell', value: this.shapes.turn(of) === Number(turn) ? 0 : 1 } : { kind: 'Prototype', value: `${of}.prototype`, array: this.array(this.shapes.methodsOf(of).map((method) => [method, this.closure(this.shapes.method(of, method)!.fn)])) };
       this.others.set(key, this.place(made));
     }
     return this.others.get(key)!;
@@ -1030,23 +1063,25 @@ export class TmHeap {
     if (object?.map) return `${T('对象')} ${object.map.id}`;
     if (object?.kind === 'PropertyArray') return T('属性数组');
     if (object?.kind === 'Function') return T('函数 {#0}', object.value as string);
-    if (object?.kind === 'Prototype') return object.value as string;
+    if (object?.kind === 'Prototype' || object?.kind === 'Context') return object.value as string;
     return object ? `${object.kind === 'Oddball' ? '' : `${object.kind === 'NewString' ? 'String' : object.kind} `}${tfText(object.value)}` : T('不是对象');
   }
-  allocate(what: string): bigint { return what === 'HeapNumber' ? this.place({ kind: 'HeapNumber', value: NaN }) : this.array(); }
+  allocate(what: string): bigint { return what === 'HeapNumber' ? this.place({ kind: 'HeapNumber', value: NaN }) : what.startsWith('PropertyArray') ? this.array() : this.place({ kind: 'Object', value: undefined, fields: new Map() }); }
   store(word: bigint, value: number | bigint, field: string, own = false) {
     const object = this.objects.get(word)!;
     if (own) object.fields!.set(field, value as bigint);
-    else if (field === 'properties') object.array = value as bigint;
-    else if (field === 'map') { if (object.map) object.map = this.shapes.get([...this.maps].find(([, map]) => map === value)![0]); }
-    // What stands in the empty places of an array, and how long it is, follows from the map of its object.
-    else if (object.kind !== 'PropertyArray') object.value = value as number;
+    else if (field === 'properties') object.array = value === this.none ? undefined : value as bigint;
+    else if (field === 'map') { if (object.kind === 'Object') object.map = this.shapes.get([...this.maps].find(([, map]) => map === value)![0]); }
+    // What stands in the empty places of an object or an array, and how long it is, follows from the map of the object.
+    else if (object.kind !== 'PropertyArray' && object.kind !== 'Object') object.value = value as number;
   }
 }
 /** Costs, counted the way a processor would see them: names for the same register and the two halves of a result are free. */
 export interface TmCount { nodes: number; loads: number; allocations: number; calls: number }
 export type TmEndOfRun = { kind: 'value'; word: bigint } | { kind: 'deopt'; reason: string; node: number; /** What a call has changed under the code. */ change?: TfWiden } | { kind: 'crash'; reason: string; node: number };
-export interface TmRun { end: TmEndOfRun; path: number[]; count: TmCount; /** Without what the called builtins ran. */ own: number; values: Map<number, unknown>; /** How many rounds of loops have ended. */ rounds: number; turns: TmTurn[] }
+export interface TmRun { end: TmEndOfRun; path: number[]; count: TmCount; /** Without what the called builtins ran. */ own: number; values: Map<number, unknown>; /** How many rounds of loops have ended. */ rounds: number; turns: TmTurn[]; objects: TmMade[] }
+/** One object of a class that the code itself has made, and how many rounds of loops had ended by then. */
+export interface TmMade { node: number; rounds: number; word: bigint }
 /** One arrival at the head of a loop, with what its Phis took over from block `from`. */
 export interface TmTurn { block: number; from: number; values: Map<number, unknown> }
 export const tmZero = (): TmCount => ({ nodes: 0, loads: 0, allocations: 0, calls: 0 });
@@ -1096,7 +1131,7 @@ const ROUTE = 5000;
 const FREE = /^(Bitcast|TruncateInt64ToInt32|Projection|Phi)/;
 export const tmIsFree = (op: string) => FREE.test(op);
 /** What compiled code leaves to others: writes by way of the inline cache that belongs to a call, and calls of functions of the program. */
-export interface TmOutside { cached(node: number, object: bigint, value: bigint): TmCount; call(name: string, words: bigint[]): { value?: bigint; count: TmCount; crash?: string } }
+export interface TmOutside { cached(node: number, object: bigint, value: bigint): TmCount; call(name: string, words: bigint[], at: { node: number; rounds: number; fresh?: boolean }): { value?: bigint; count: TmCount; crash?: string } }
 /** Runs machine code on tagged words. */
 export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<string, TmBuiltin>, /** Whether the code is wrong after this change. */ relies?: (change: TfWiden) => boolean, outside?: TmOutside): TmRun {
   const values = new Map<number, unknown>();
@@ -1104,6 +1139,7 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
   let own = 0;
   let rounds = 0;
   const turns: TmTurn[] = [];
+  const objects: TmMade[] = [];
   const path: number[] = [];
   const get = (id: number): unknown => {
     const node = code.nodes.get(id)!;
@@ -1139,11 +1175,11 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
         if (!tmIsFree(node.op)) { count.nodes++; own++; }
         const inputs = node.inputs.map(get);
         if (node.op.startsWith('Deoptimize')) {
-          if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values, rounds, turns };
+          if (node.op === 'Deoptimize' || !!inputs[0] === (node.op === 'DeoptimizeIf')) return { end: { kind: 'deopt', reason: node.value as string, node: id }, path, count, own, values, rounds, turns, objects };
           continue;
         }
         if (node.op === 'Load') { count.loads++; values.set(id, heap.load(inputs[0] as bigint, node.value as string, node.own)); continue; }
-        if (node.op === 'Allocate') { count.allocations++; values.set(id, heap.allocate(node.value as string)); continue; }
+        if (node.op === 'Allocate') { count.allocations++; const word = heap.allocate(node.value as string); values.set(id, word); if (heap.isThing(word)) objects.push({ node: id, rounds, word }); continue; }
         if (node.op === 'Store') { heap.store(inputs[0] as bigint, inputs[1] as number | bigint, node.value as string, node.own); continue; }
         if (node.op === 'Call') {
           count.calls++;
@@ -1153,9 +1189,9 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
             const before = heap.changes.length;
             let made = inputs[2] as bigint;
             if (node.callee) {
-              const { value, count: inner, crash } = node.open ? outside!.call(heap.closureOf(inputs[0] as bigint)!, inputs.slice(1) as bigint[]) : outside!.call(name, inputs as bigint[]);
+              const { value, count: inner, crash } = node.open ? outside!.call(heap.closureOf(inputs[0] as bigint)!, inputs.slice(1) as bigint[], { node: id, rounds }) : outside!.call(name, inputs as bigint[], { node: id, rounds, ...(node.fresh && { fresh: true }) });
               Object.assign(count, tmAdd(count, inner));
-              if (crash !== undefined) return { end: { kind: 'crash', reason: crash, node: id }, path, count, own, values, rounds, turns };
+              if (crash !== undefined) return { end: { kind: 'crash', reason: crash, node: id }, path, count, own, values, rounds, turns, objects };
               made = value!;
             } else if (name === 'StoreIC' && outside) Object.assign(count, tmAdd(count, outside.cached(id, inputs[0] as bigint, made)));
             else made = runtime(name.replace('Runtime::', ''), heap, inputs as bigint[]);
@@ -1163,26 +1199,26 @@ export function tmRun(code: TmCode, words: bigint[], heap: TmHeap, library: Map<
             values.set(id, made);
             // The builtin has changed something this very code relies on: it is left as soon as the call returns.
             const change = relies && heap.changes.slice(before).find(relies);
-            if (change) return { end: { kind: 'deopt', reason: 'lazy', node: id, change }, path, count, own, values, rounds, turns };
+            if (change) return { end: { kind: 'deopt', reason: 'lazy', node: id, change }, path, count, own, values, rounds, turns, objects };
             continue;
           }
           const inner = tmRun(target.code, inputs as bigint[], heap, library);
           Object.assign(count, tmAdd(count, inner.count));
-          if (inner.end.kind !== 'value') return { end: { ...inner.end, node: id }, path, count, own, values, rounds, turns };
+          if (inner.end.kind !== 'value') return { end: { ...inner.end, node: id }, path, count, own, values, rounds, turns, objects };
           values.set(id, inner.end.word);
           continue;
         }
         values.set(id, operate(node.op, inputs, node.value));
       }
       const end = block.end!;
-      if (end.kind === 'return') return { end: { kind: 'value', word: get(end.value) as bigint }, path, count, own, values, rounds, turns };
+      if (end.kind === 'return') return { end: { kind: 'value', word: get(end.value) as bigint }, path, count, own, values, rounds, turns, objects };
       if (end.kind === 'stop') throw new Error('stop');
       if (end.kind === 'branch') { count.nodes++; own++; }
       before = block.id;
       block = code.blocks[end.kind === 'goto' ? end.to : get(end.condition) ? end.yes : end.no];
     }
   } catch (error) {
-    if (error instanceof Crash) return { end: { kind: 'crash', reason: error.message || T('读了一个没有对象的地址'), node: node.id }, path, count, own, values, rounds, turns };
+    if (error instanceof Crash) return { end: { kind: 'crash', reason: error.message || T('读了一个没有对象的地址'), node: node.id }, path, count, own, values, rounds, turns, objects };
     throw error;
   }
 }

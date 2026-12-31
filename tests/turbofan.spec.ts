@@ -546,3 +546,82 @@ test('turbofan: the tables about methods and nested objects stay inside the page
     }
   }
 });
+
+test('turbofan: a new object that nobody sees is not made, and is made up for when the code is left', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const preset = page.getByLabel('选择一个观察角度');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const boxes = region('节点图').locator('.tf-box');
+  const fates = region('新建的对象怎么办').locator('tbody tr');
+  const go = async (name: string) => { await slider.fill('0'); for (let step = 0; step < 30 && !(await status.textContent())!.includes(name); step++) await slider.press('ArrowRight'); await expect(status).toContainText(name); };
+  const last = async () => { await slider.focus(); await page.keyboard.press('End'); };
+  await preset.selectOption('tf-temp');
+  await go('把调用换成函数本身');
+  await expect(region('每处调用怎么办').locator('tbody tr')).toHaveText([/new Vec\(.*内联/]);
+  await expect(boxes.filter({ hasText: 'JSCreate' })).toHaveCount(1);
+  await go('省掉没有逃逸的对象');
+  await expect(fates).toHaveText([/不建.*代码以外没有人看得到它/]);
+  await expect(boxes.filter({ hasText: /Allocate|StoreField|LoadField/ })).toHaveCount(0);
+  await expect(region('万一逆优化，要补出哪些对象').locator('tbody tr')).toHaveText([/M1.*还没有属性/, /M2.*x:/, /M3.*x:.*y:/]);
+  await expect(region('省掉的节点').locator('li').filter({ hasText: 'Allocate' })).toHaveCount(1);
+  await last();
+  await expect(region('编译以后的每次调用').locator('tbody tr')).toHaveText([/61.*一样/, /10000000001.*一样.*逆优化/]);
+  // The call that leaves the compiled code has to make the object after all.
+  await slider.press('ArrowLeft');
+  await expect(region('这一步')).toContainText('没有真的建过的对象，这时照记录物化：new Vec(a, b) 成了 Vec { x: 100000, y: 1 }。');
+
+  await preset.selectOption('tf-either');
+  await go('省掉没有逃逸的对象');
+  await expect(fates).toHaveText([/照样建.*会合/, /照样建.*会合/]);
+  await preset.selectOption('tf-chain');
+  await go('省掉没有逃逸的对象');
+  await expect(fates).toHaveText([/照样建.*this/, /不建/, /不建/]);
+
+  const editor = page.locator('textarea').first();
+  await preset.selectOption('tf-temp');
+  await editor.fill((await editor.inputValue()).replace(/new Vec\(/, 'new Point('));
+  await page.getByRole('button', { name: /编译/ }).first().click();
+  await expect(page.getByText('没有叫 Point 的类').first()).toBeVisible();
+});
+
+test('turbofan: an object that only the rare path gives away', async ({ page }) => {
+  await page.goto('/?lab=turbofan');
+  const slider = page.getByRole('slider', { name: '当前步骤' });
+  const status = page.locator('.tf-view [role="status"]');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  const fates = region('新建的对象怎么办').locator('tbody tr');
+  await page.getByLabel('选择一个观察角度').selectOption('tf-keep');
+  await slider.fill('0');
+  const seen: string[] = [];
+  for (let step = 0; step < 40; step++) {
+    if ((await status.textContent())!.includes('省掉没有逃逸的对象')) seen.push((await fates.allTextContents()).join(' / '));
+    const before = await slider.inputValue();
+    await slider.press('ArrowRight');
+    if (await slider.inputValue() === before) break;
+  }
+  expect(seen).toHaveLength(2);
+  expect(seen[0]).toContain('不建');
+  expect(seen[1]).toMatch(/照样建.*写进了别的对象/);
+  await expect(region('编译以后的每次调用').locator('tbody tr')).toHaveText([/12.*一样/, /800.*一样.*逆优化/, /12.*一样/]);
+});
+
+test('turbofan: the tables about new objects stay inside the page on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/en/', '/de/']) {
+    await page.goto(`${path}?lab=turbofan`);
+    const preset = page.locator('select').filter({ has: page.locator('option[value="tf-temp"]') }).first();
+    const slider = page.getByRole('slider').first();
+    for (const [id, steps] of [['tf-temp', [3, 6]], ['tf-chain', [3, 6]], ['tf-either', [6]]] as const) {
+      await preset.selectOption(id);
+      for (const step of steps) {
+        await slider.fill(String(step));
+        await expect(page.locator('.tf-view table').first()).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        const pick = page.locator('.tf-pick select');
+        for (const one of await pick.all()) expect(await one.evaluate((element) => element.getBoundingClientRect().right - innerWidth)).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});

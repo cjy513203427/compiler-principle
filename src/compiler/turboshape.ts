@@ -119,15 +119,21 @@ export class TfMaps {
   private walk(root: Root, names: string[], holds: TfHolds[], boxed: boolean, written: boolean[]): { at: Step; path: Step[]; changes: TfWiden[] } {
     const changes: TfWiden[] = [];
     let at: Step = root;
+    /** Behind a map that has just gone out of use: what was known there of the properties to come. An object that is there
+     * already takes it over; one that is only being made starts afresh. */
+    let old: Step | undefined;
     const path: Step[] = [];
     names.forEach((field, index) => {
-      const { rep, kind, map: mine = kind } = holds[index];
+      const { map: mine = holds[index].kind, ...own } = holds[index];
       let step = at.next.get(field);
+      old = old?.next.get(field);
+      const rep = old ? widen(old.rep, own.rep) : own.rep;
+      const kind = !old || old.kind === own.kind ? own.kind : undefined;
       const from = step?.rep;
       // A number that already has a box of its own fits where any object fits.
       const sits = boxed && !!step && from === 'HeapObject' && !step.kind && rep === 'Double';
       const to = from === undefined || sits ? from ?? rep : widen(from, rep);
-      const opened = !!written[index] || !!step?.written;
+      const opened = !!written[index] || !!step?.written || !!old?.written;
       const dead = from === 'Smi' && to === 'Double';
       // A map that goes out of use at the same time keeps what it says about the property.
       if (step && opened && !step.written && !dead) {
@@ -137,7 +143,7 @@ export class TfMaps {
       if (step && from !== to) {
         // A number needs a box that objects with a small integer do not have: neither this map nor the ones that go on from here can be used any longer.
         changes.push(...mapsFrom(step).map((map): TfWiden => ({ map: map.id, field, from: from!, to, ...(step!.kind && { kind: step!.kind }), ...(dead && { dead }) })));
-        if (dead) { mapsFrom(step).forEach((map) => { map.dead = true; }); step = undefined; } else { step.rep = to; step.kind = undefined; }
+        if (dead) { mapsFrom(step).forEach((map) => { map.dead = true; }); if (!boxed) old = step; step = undefined; } else { step.rep = to; step.kind = undefined; }
       } else if (step?.kind && step.kind !== mine) {
         // Objects with another map come in, or some that have changed theirs: from now on it can be any object.
         changes.push(...mapsFrom(step).map((map): TfWiden => ({ map: map.id, field, from: from!, to, kind: step!.kind })));
@@ -177,12 +183,24 @@ export class TfMaps {
     return { holds: path.map(({ rep, kind }) => ({ rep, kind })), changes };
   }
   create(names: string[], holds: TfHolds[], of?: string): { map: TfMap; changes: TfWiden[] } {
-    if (of === undefined) return this.follow(this.root(names.length || ROOM), names, holds, true);
-    if (!this.roots.has(of)) this.roots.set(of, { field: '', rep: 'Tagged', written: false, next: new Map(), room: (names.length || EXPECTED) + SPARE, of, made: 0 });
-    const root = this.roots.get(of)!;
-    if (++root.made === WATCHED) root.room = Math.min(root.room, Math.max(...this.list.filter((map) => map.root === root).map((map) => map.names.length)));
-    return this.follow(root, names, holds, true);
+    return this.follow(of === undefined ? this.root(names.length || ROOM) : this.another(of, names.length), names, holds, true);
   }
+  private rootOf(of: string, size: number): Root {
+    if (!this.roots.has(of)) this.roots.set(of, { field: '', rep: 'Tagged', written: false, next: new Map(), room: (size || EXPECTED) + SPARE, of, made: 0 });
+    return this.roots.get(of)!;
+  }
+  /** One more object of a class; its constructor writes `size` properties. */
+  private another(of: string, size: number): Root {
+    const root = this.rootOf(of, size);
+    if (++root.made === WATCHED) this.trim(of, size);
+    return root;
+  }
+  /** What a new object of a class looks like before its constructor has written anything. With `counted` the interpreter makes one. */
+  born(of: string, size: number, counted = true): TfMap { return this.follow(counted ? this.another(of, size) : this.rootOf(of, size), [], [], true).map; }
+  /** How many properties an object of a class has a place for, going by all objects so far. */
+  fitting(of: string, size: number): number { const root = this.rootOf(of, size); return Math.min(root.room, Math.max(0, ...this.list.filter((map) => map.root === root).map((map) => map.names.length))); }
+  /** From now on objects of the class get no more room than that. */
+  trim(of: string, size: number) { this.rootOf(of, size).room = this.fitting(of, size); }
   /** The map that an object with a map out of use gets once somebody looks at it. */
   update(id: string): TfMap {
     const map = this.get(id) as Live;

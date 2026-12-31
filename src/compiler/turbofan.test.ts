@@ -5,6 +5,7 @@ import { addCases } from './turboadd.cases';
 import { callCases, sizeCases } from './turbocall.cases';
 import { equalCases, equalSizes } from './turboequal.cases';
 import { methodCases } from './turbomethod.cases';
+import { freshCases } from './turbofresh.cases';
 import { flowCases } from './turboflow.cases';
 import { loopCases } from './turboloop.cases';
 import { storeCases } from './turbostore.cases';
@@ -823,32 +824,34 @@ f(2);\n%OptimizeFunctionOnNextCall(f);\nf(3);`);
   });
 });
 
+const later = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.broken ? 'thrown away' : run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason}` : ''}`);
+const generic = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'lowered' && item.round === round)!; return frame.kind === 'lowered' ? frame.graph : undefined!; };
+const decisions = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'inline' && item.round === round); return frame?.kind === 'inline' ? frame.decisions.map(({ what, callee, asked }) => `${what} ${callee}${asked ? ' asked' : ''}`) : []; };
+/** An object with the objects in it; ^1 stands for the object around it, ^2 for the one around that. */
+const whole = (value: TfValue | TfThing, around: TfThing[] = []): string => {
+  if (!tfIsThing(value)) return tfText(value);
+  if (around.includes(value)) return `^${around.length - around.indexOf(value)}`;
+  const inside = value.fields.map(([name, field]) => `${name}: ${whole(field.value, [...around, value])}`).join(', ');
+  return `${value.of ? `${value.of} ` : ''}${inside ? `{ ${inside} }` : '{}'}`;
+};
+const spot = (analysis: TfAnalysis, site: number) => { const from = analysis.helpers.find((item) => site >= item.first && site < item.last); return from ? `${from.name} ${site - from.first}` : String(site - analysis.fn.first); };
+/** Values, objects, places where the compiled code is left and the lowered graphs, as V8 has them. */
+function agree(cases: readonly (readonly [string, string[], string[], string[], string[], string[][]])[]) {
+  for (const [code, warm, after, small, objects, nodes] of cases) {
+    const analysis = read(code);
+    expect(analysis.warm.map(({ run }) => tfText(run.value!)), code).toEqual(warm);
+    expect(analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${[...run.deopt.path.map((site) => spot(analysis, site)), spot(analysis, run.deopt.resume) + (run.deopt.looks ? 'l' : '')].join('>')}` : ''}${run.broken || run.deopt?.change ? ' | broken' : ''}`), code).toEqual(after);
+    expect([...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => whole(item.left!)).join(' ')), code).toEqual(objects);
+    expect(analysis.compiles.map((_, round) => tfSequence(generic(analysis, round)).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(stored).sort()), code).toEqual(nodes);
+    const other = read(`// smi 31\n${code}`);
+    expect(other.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}`), code).toEqual(small);
+  }
+}
 describe('objects in objects, and methods', () => {
-  const later = (analysis: TfAnalysis) => analysis.calls.map((run) => `${tfText(run.value!)} | ${run.broken ? 'thrown away' : run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason}` : ''}`);
-  const generic = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'lowered' && item.round === round)!; return frame.kind === 'lowered' ? frame.graph : undefined!; };
   const [optimize, circle, square] = ['%OptimizeFunctionOnNextCall(f);', 'class C { constructor(r) { this.r = r; } area() { return this.r * this.r * 3; } name() { return 1; } }', 'class S { constructor(a) { this.a = a; } area() { return this.a * this.a; } }'];
-  const decisions = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'inline' && item.round === round); return frame?.kind === 'inline' ? frame.decisions.map(({ what, callee, asked }) => `${what} ${callee}${asked ? ' asked' : ''}`) : []; };
 
-  /** An object with the objects in it; ^1 stands for the object around it, ^2 for the one around that. */
-  const whole = (value: TfValue | TfThing, around: TfThing[] = []): string => {
-    if (!tfIsThing(value)) return tfText(value);
-    if (around.includes(value)) return `^${around.length - around.indexOf(value)}`;
-    const inside = value.fields.map(([name, field]) => `${name}: ${whole(field.value, [...around, value])}`).join(', ');
-    return `${value.of ? `${value.of} ` : ''}${inside ? `{ ${inside} }` : '{}'}`;
-  };
-  const spot = (analysis: TfAnalysis, site: number) => { const from = analysis.helpers.find((item) => site >= item.first && site < item.last); return from ? `${from.name} ${site - from.first}` : String(site - analysis.fn.first); };
   const half = Math.ceil(methodCases.length / 2);
-  it.each([['the first half', methodCases.slice(0, half)], ['the second half', methodCases.slice(half)]] as const)('agrees with Node 22 and Chromium on random programs: %s', (_, cases) => {
-    for (const [code, warm, after, small, objects, nodes] of cases) {
-      const analysis = read(code);
-      expect(analysis.warm.map(({ run }) => tfText(run.value!)), code).toEqual(warm);
-      expect(analysis.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}${run.deopt ? ` | ${run.deopt.reason} @${[...run.deopt.path.map((site) => spot(analysis, site)), spot(analysis, run.deopt.resume) + (run.deopt.looks ? 'l' : '')].join('>')}` : ''}${run.broken || run.deopt?.change ? ' | broken' : ''}`), code).toEqual(after);
-      expect([...analysis.warm, ...analysis.calls].map(({ made }) => made.map((item) => whole(item.left!)).join(' ')), code).toEqual(objects);
-      expect(analysis.compiles.map((_, round) => tfSequence(generic(analysis, round)).filter(({ op }) => !/Constant$|^(Parameter|Deoptimize)$/.test(op)).map(stored).sort()), code).toEqual(nodes);
-      const other = read(`// smi 31\n${code}`);
-      expect(other.calls.map((run) => `${tfText(run.value!)} | ${run.optimized && !run.deopt ? 'opt' : 'int'}`), code).toEqual(small);
-    }
-  });
+  it.each([['the first half', methodCases.slice(0, half)], ['the second half', methodCases.slice(half)]] as const)('agrees with Node 22 and Chromium on random programs: %s', (_, cases) => { agree(cases); });
   it('shows in the presets what their questions ask about', () => {
     const told = (id: string) => later(read(preset(id)));
     const typed = read(preset('tf-nested')).frames.find((frame) => frame.kind === 'typed')!;
@@ -939,6 +942,90 @@ describe('objects in objects, and methods', () => {
     expect(text(`${circle}\n%PrepareFunctionForOptimization(C.prototype.area);`)).toBe('');
     expect(text(`${circle}\n%PrepareFunctionForOptimization(C.prototype.edge);`)).toContain('类 C 没有方法 edge');
     expect(text(`${circle}\n${'C.prototype.area = function () { return 1; };\n'.repeat(TF_LIMITS.patches + 1)}`)).toContain(`最多换 ${TF_LIMITS.patches} 次方法`);
+  });
+});
+
+describe('objects made inside the function', () => {
+  const vec = 'class V { constructor(x, y) { this.x = x; this.y = y; } plus(o) { return new V(this.x + o.x, this.y + o.y); } sum() { return this.x + this.y; } }';
+  const optimize = '%OptimizeFunctionOnNextCall(f);';
+  const make = (body: string, warm: string[], after: string[], params = 'a') => read(program(params, body, warm, after, vec));
+  const fates = (analysis: TfAnalysis, round = 0) => { const frame = analysis.frames.find((item) => item.kind === 'escaped' && item.round === round); return frame?.kind === 'escaped' ? frame.fates.map(({ why }) => why ?? 'gone') : undefined; };
+  const rebuilt = (analysis: TfAnalysis) => analysis.calls.map((run) => run.interpreted?.rebuilt?.map(({ thing }) => whole(thing)));
+  const half = Math.ceil(freshCases.length / 2);
+  it.each([['the first half', freshCases.slice(0, half)], ['the second half', freshCases.slice(half)]] as const)('agrees with Node 22 and Chromium on random programs: %s', (_, cases) => { agree(cases); });
+  it('shows in the presets what their questions ask about', () => {
+    const [temp, loop, chain, either, keep] = ['tf-temp', 'tf-temp-loop', 'tf-chain', 'tf-either', 'tf-keep'].map((id) => read(preset(id)));
+    expect(fates(temp)).toEqual(['gone']);
+    expect(rebuilt(temp)).toEqual([undefined, ['Vec { x: 100000, y: 1 }']]);
+    // Nothing but the two checks of the constructor is left of the object, and without it the code is not shorter.
+    const plain = read(program('a, b', 'return a * a + b * b;', ['1, 2', '3, 4'], ['5, 6']));
+    const escaped = temp.frames.find((frame) => frame.kind === 'escaped')!;
+    expect(escaped.kind === 'escaped' && labels(escaped.graph)).toEqual(['CheckSmi', 'CheckSmi', ...labels(graphOf(plain, 'typed'))]);
+    expect([temp.calls[0].count.nodes, plain.calls[0].count.nodes]).toEqual([18, 18]);
+    expect([loop.calls[0].count.allocations, loop.calls[0].plain.allocations]).toEqual([0, 10]);
+    expect([fates(chain), chain.calls[0].count.allocations]).toEqual([['this', 'gone', 'gone'], 1]);
+    expect([fates(either), either.calls[0].count.nodes]).toEqual([['phi', 'phi'], 26]);
+    const once = read(preset('tf-either').replace('const r = a < b ? new Range(a, b) : new Range(b, a);', 'const less = a < b;\n  const r = new Range(less ? a : b, less ? b : a);'));
+    expect([fates(once), once.calls[0].count.nodes]).toEqual([['gone'], 21]);
+    // Until the rare path has run, the object is not made; from then on it is, in every call.
+    expect([fates(keep), fates(keep, 1)]).toEqual([['gone'], ['stored']]);
+    expect(later(keep)).toEqual(['12 | opt', '800 | int | Insufficient type feedback for generic named access', '12 | opt']);
+    expect(rebuilt(keep)[1]).toEqual(['Order { price: 4, count: 200 }']);
+    expect(whole(keep.calls[1].made[0].left!)).toBe('{ last: Order { price: 4, count: 200 } }');
+    expect([keep.calls[0].count.allocations, keep.calls[2].count.allocations]).toEqual([0, 1]);
+  });
+  it('knows who can see an object', () => {
+    expect(fates(make('o.x = new V(a, 1); return a;', ['{ x: null }, 1'], ['{ x: null }, 2'], 'o, a'))).toEqual(['stored']);
+    expect(fates(read(`${vec}\nfunction f(a) { const p = new V(a, 1); return p.sum() + 1; }\nf(1);\nV.prototype.sum = function () { return this.y; };\nf(1);\n${optimize}\nf(2);`))).toEqual(['call']);
+    expect(fates(make('let p = new V(0, 0); for (let i = 0; i < a; i++) p = new V(p.x + i, 1); return p.x;', ['3', '4'], ['5']))).toEqual(['phi', 'phi', 'phi']);
+    // Comparing a new object with an older one needs no object at all.
+    const other = make('const q = new V(a, 1); if (p === q) return 1; return q.x;', ['new V(1, 2), 3'], ['new V(1, 2), 4'], 'p, a');
+    expect([fates(other), later(other)]).toEqual([['gone'], ['4 | opt']]);
+  });
+  it('selects with a Phi what a property holds after two paths', () => {
+    const analysis = make('const p = new V(a, 1); if (a > 5) p.y = 2; return p.y;', ['1', '6'], ['2', '7']);
+    const frame = analysis.frames.find((item) => item.kind === 'escaped')!;
+    expect(frame.kind === 'escaped' && [frame.chosen.length, frame.fates.map(({ why }) => why)]).toEqual([1, [undefined]]);
+    expect(frame.message).toContain('用 Phi 来选');
+    expect(later(analysis)).toEqual(['1 | opt', '2 | opt']);
+  });
+  it('rebuilds objects inside objects, with what they hold at that moment', () => {
+    const nested = make('const p = new V(new V(a, 2), 3); return p.x.x + p.x.y * p.y;', ['1', '2'], ['3', '2147483647']);
+    expect([fates(nested), later(nested)]).toEqual([['gone', 'gone'], ['9 | opt', '2147483653 | int | overflow']]);
+    expect(rebuilt(nested)[1]).toEqual(['V { x: 2147483647, y: 2 }', 'V { x: V { x: 2147483647, y: 2 }, y: 3 }']);
+    // Halfway through the constructor only the first property is there.
+    const early = make('const p = new V(a, a + a); return p.x + p.y;', ['1', '2'], ["'a'"]);
+    expect(rebuilt(early)).toEqual([undefined]);
+    const between = make('const p = new V(1, a); return p.x + p.y;', ['1', '2'], ["'a'"]);
+    expect(rebuilt(between)[0]).toEqual(['V { x: 1 }']);
+    expect(between.calls[0].deopt!.path).toHaveLength(1);
+  });
+  it('writes down for every check what would have to be made', () => {
+    const frame = read(preset('tf-temp')).frames.find((item) => item.kind === 'escaped')!;
+    expect(frame.kind === 'escaped' ? frame.revivals.map(({ objects }) => objects.map(({ of, maps, fields }) => `${of} ${maps} ${fields.map(([name, value]) => `${name} ${frame.graph.nodes.get(value!)!.op}`).join(', ')}`)) : []).toEqual([['Vec M1 '], ['Vec M2 x CheckSmi'], ['Vec M3 x CheckSmi, y CheckSmi']]);
+  });
+  it('does not peel a loop in which the class name may still be missing', () => {
+    const analysis = make('let s = 0; for (let i = 0; i < n; i++) { s += p.plus(p).x; } return s;', ['new V(1, 2), 3', 'new V(1, 2), 4'], ['new V(3, 2), 5'], 'p, n');
+    expect(decisions(analysis)).toEqual(['inlined V.plus', 'inlined V asked']);
+    expect(analysis.frames.some(({ message }) => message.includes('V8 不剥这样的循环') && message.includes('ThrowReferenceErrorIfHole'))).toBe(true);
+    expect([fates(analysis), later(analysis)]).toEqual([['gone'], ['30 | opt']]);
+  });
+  it('knows that a new object holds undefined already', () => {
+    const stores = (more: string) => labels(graphOf(make(`const p = new V(undefined, a); ${more} o.x = p; return a;`, ['{ x: 0 }, 1', '{ x: 0 }, 2'], ['{ x: 0 }, 3'], 'o, a'), 'typed')).filter((label) => label === 'StoreField[x]').length;
+    // As long as nobody has ever changed x, it counts as constant, and V8 writes it once more.
+    expect([stores(''), stores('p.x = undefined; p.x = a;')]).toEqual([2, 2]);
+  });
+  it('leaves the constructor alone when inlining is off', () => {
+    const analysis = read(`// inlining off\n${vec}\nfunction f(a) { const p = new V(a, 1); return p.x + 1; }\nf(1);\nf(2);\n${optimize}\nf(3);`);
+    expect([fates(analysis), decisions(analysis), later(analysis)]).toEqual([undefined, ['off V'], ['4 | opt']]);
+    expect(labels(generic(analysis))).toContain('JSConstruct[V]');
+  });
+  it('says what new may look like', () => {
+    const text = (body: string, classes = vec) => issue(`${classes}\nfunction f(a) { ${body} }\nf(1);\n${optimize}\nf(2);`);
+    expect(text('return new V(a, 1).x;')).toBe('');
+    expect(text('return new B(a, 1).x;')).toContain('没有叫 B 的类。它要写在前面');
+    expect(text('return new V(a).x;')).toContain('V 的构造函数有 2 个参数，这里给了 1 个');
+    expect(text('return new V(a, 1).x;', 'class V { constructor(x, y) { this.x = x; this.y = NaN; } }')).toContain('不能写 NaN 和 Infinity');
   });
 });
 

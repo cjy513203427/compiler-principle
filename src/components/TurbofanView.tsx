@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { tfAround, tfCallText, tfHintName, tfHintText, tfLeftRight, tfOwner, tfPlainText, tfSame, tfSiteText, tfThingText, type TfAnalysis, type TfCallRun, type TfCompile, type TfDecision, type TfFrame, type TfMade, type TfAsked, type TfReached, type TfSeen } from '../compiler/turbofan';
-import { TF_BARRIERS, tfInside, tfLabel, TF_LEAST, tfLevel, tfOrigin, tfPath, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
+import { tfAround, tfCallText, tfHintName, tfHintText, tfLeftRight, tfOwner, tfPlainText, tfSame, tfSiteText, tfThingText, type TfAnalysis, type TfCallRun, type TfCompile, type TfDecision, type TfFrame, type TfMade, type TfAsked, type TfReached, type TfRevival, type TfSeen } from '../compiler/turbofan';
+import { TF_BARRIERS, tfInside, tfLabel, TF_LEAST, tfLevel, tfOrigin, tfPath, tfSchedule, tfSequence, tfTypeText, type TfBlock, type TfCounter, type TfFate, type TfFeedback, type TfGraph, type TfLevel, type TfNeed, type TfNode, type TfPeeled, type TfRead, type TfRep } from '../compiler/turbograph';
 import { tfIsQuiet, tfText, type TfValue } from '../compiler/turbolang';
 import { tfArraySize, tfHasRoom, tfIsThing, type TfAccess, type TfFieldRep, type TfMap, type TfPrototype, type TfSlot, type TfThing } from '../compiler/turboshape';
 import { tmIsFree, tmShow, TM_LIBRARY, type TmCode, type TmCount, type TmHeap, type TmNode, type TmRun } from '../compiler/turbomachine';
@@ -16,6 +16,7 @@ function phaseOf(frame: TfFrame): [string, string] {
     case 'access': return [frame.reads.some((read) => read.writes) ? T('按隐藏类读写属性') : T('按隐藏类读属性'), 'JSNativeContextSpecialization'];
     case 'typed': return [T('推类型，换成更具体的节点'), 'TypedLowering'];
     case 'peeled': return [T('剥出循环的第一轮'), 'LoopPeeling'];
+    case 'escaped': return [T('省掉没有逃逸的对象'), 'EscapeAnalysis'];
     case 'needs': return [T('选存法'), 'SimplifiedLowering'];
     case 'lowered': return [T('降到机器层，插入转换和检查'), 'SimplifiedLowering'];
     case 'generic': return [T('调用内置函数，去掉重复'), 'GenericLowering'];
@@ -36,7 +37,7 @@ const [ROW, HIGH, LETTER, GAP] = [74, 40, 6.7, 22];
 interface Spot { key: string; node?: TfNode; row: number; x: number; width: number; lines: string[]; above: Spot[] }
 const isConstant = (node: TfNode) => /Constant$/.test(node.op);
 /** Constants are written out where they are used, and some nodes only check or leave. */
-const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|CheckIf|StoreField|Unreachable|Deoptimize|JSStackCheck)$/.test(node.op);
+const hasValue = (node: TfNode) => !isConstant(node) && !/^(CheckMaps|CheckIf|StoreField|Unreachable|Deoptimize|JSStackCheck|ThrowReferenceErrorIfHole)$/.test(node.op);
 /** What stands in a user of the node: constants are written out. */
 const refer = (graph: TfGraph, id: number) => { const node = graph.nodes.get(id)!; return !isConstant(node) ? `#${id}` : node.what ? tfLabel(node) : tfText(node.value as TfValue); };
 
@@ -252,7 +253,7 @@ function Picture({ graph, marked, kind }: { graph: TfGraph; marked: number[]; ki
         !!plan?.backs.length && T('虚线从一轮的末尾绕回循环头，下一轮从那里开始。'),
         ordered && !several && T('右上角有号码的节点可能逆优化或者调用别的代码，要按这个次序执行。'),
         ordered && several && T('右上角有号码的节点可能逆优化或者调用别的代码，在自己的块里要按这个次序执行；没有号码的，除了 Phi，都不属于哪个块，只是画在用得到它们的地方。'),
-        marked.length > 0 && (kind === 'peeled' ? T('粗边框的节点是搬到前面的第一轮。') : kind === 'inline' ? T('粗边框的节点来自换进来的函数。') : T('粗边框的节点是这一步换上去的。')),
+        marked.length > 0 && (kind === 'peeled' ? T('粗边框的节点是搬到前面的第一轮。') : kind === 'inline' ? T('粗边框的节点来自换进来的函数。') : kind === 'escaped' ? T('粗边框的 Phi 代替了对象里的一个属性。') : T('粗边框的节点是这一步换上去的。')),
       ])}</p>
     </section>
   );
@@ -293,7 +294,7 @@ function DecisionTable({ analysis, decisions }: { analysis: TfAnalysis; decision
     <Table title={T('每处调用怎么办')} heads={[T('哪处调用'), T('字节码长度'), T('平均执行几次'), T('决定'), T('换来的节点')]}
       rows={decisions.map((item) => ({ key: [...item.path, item.site, item.callee].join(), current: item.what === 'inlined', cells: [
         <><code>{tfSiteText(analysis.source, analysis.sites[item.site])}</code>{item.path.length > 0 && <small>{T('在 {#0} 里', tfAround(analysis.sites, analysis.source, item.path))}</small>}{item.what !== 'many' && isMethod(analysis, item.site) && <small>{T('函数 {#0}', item.callee)}</small>}</>,
-        item.size === undefined ? '—' : T('{#0} 字节', item.size), item.often === undefined ? '—' : Number(item.often.toFixed(3)), item.asked ? <>{what(item)}<small>{T('先比较是不是这个函数')}</small></> : what(item), item.what !== 'inlined' ? '—' : item.nodes.length ? <code key="n">{item.nodes.map((id) => `#${id}`).join(', ')}</code> : T('一个也没有'),
+        item.size === undefined ? '—' : T('{#0} 字节', item.size), item.often === undefined ? '—' : Number(item.often.toFixed(3)), item.asked ? <>{what(item)}<small>{item.fresh ? T('先比较是不是这个类') : T('先比较是不是这个函数')}</small></> : what(item), item.what !== 'inlined' ? '—' : item.nodes.length ? <code key="n">{item.nodes.map((id) => `#${id}`).join(', ')}</code> : T('一个也没有'),
       ] }))}
       note={T('平均执行几次，是用反馈里这处调用的次数除以外面那个函数执行的次数，再乘上外面那个函数自己平均执行几次；不到 {#0} 次就不内联。', TF_LEAST)} />
   );
@@ -472,7 +473,7 @@ const refers = (code: TmCode, id: number): string => {
   const node = code.nodes.get(id)!;
   if (node.op === 'Parameter') return T('参数 {#0}', String(node.value));
   if (node.op === 'MapConstant') return `map ${node.value}`;
-  if (node.op === 'FixedConstant') return node.what === 'cell' ? T('{#0} 的记号', `${String(node.value).split(' ')[0]}.prototype`) : `<${node.value}${node.what === 'prototype' ? '.prototype' : ''}>`;
+  if (node.op === 'FixedConstant') return node.what === 'scope' ? `<${node.value} {…}>` : node.what === 'cell' ? T('{#0} 的记号', `${String(node.value).split(' ')[0]}.prototype`) : `<${node.value}${node.what === 'prototype' ? '.prototype' : ''}>`;
   return node.op === 'Constant' ? (typeof node.value === 'bigint' ? String(node.value) : tfText(node.value as TfValue)) : `m${id}`;
 };
 const operation = (code: TmCode, node: TmNode) => `${node.op}${node.value !== undefined ? `[${String(node.value)}${node.barrier ? `, ${TF_BARRIERS[node.barrier]}` : ''}]` : ''}(${node.inputs.map((id) => refers(code, id)).join(', ')})`;
@@ -595,7 +596,7 @@ function Complete({ analysis }: { analysis: TfAnalysis }) {
             </li>
           ))}
         </ol>
-        <p className="figure-caption">{T('“没有了”是指这个运算的结果没有人用，或者和别的节点合并了。')}</p>
+        <p className="figure-caption">{T('“没有了”是指这个运算的结果没有人用，或者和别的节点合并了；new 的那一行没有了，是对象根本不用建。')}</p>
       </section>
       <Table title={T('编译以后的每次调用')} heads={[T('哪次调用'), T('结果'), T('和 JavaScript'), T('谁算的'), T('机器操作'), ...(apart ? [T('不内联')] : []), T('一直用内置函数')]}
         rows={analysis.calls.map((run) => ({ key: run.call, cells: [<code key="t">{tfCallText(analysis.fn, run.args)}</code>, run.crash ? '—' : <code key="v">{tfText(run.value!)}</code>, verdict(run), who(run), run.count.nodes, ...(apart ? [run.apart!.nodes] : []), run.plain.nodes] }))}
@@ -643,6 +644,48 @@ function PeeledTable({ graph, peeled: { loop, copies }, merged }: { graph: TfGra
   });
   return rows.length ? <Table title={T('B{#0} 的循环：第一轮和以后每一轮', loop)} heads={[T('第一轮，在循环前面'), T('以后每一轮，在循环里')]} rows={rows} /> : null;
 }
+/** What became of every object that the function makes, and who needs those that stay. */
+function FateTable({ analysis, graph, fates }: { analysis: TfAnalysis; graph: TfGraph; fates: TfFate[] }) {
+  const why = ({ node, why: reason, by }: TfFate) => {
+    const user = nodeText(graph, by ?? node);
+    switch (reason) {
+      case undefined: return T('代码以外没有人看得到它');
+      case 'phi': return T('和别的值在 {#0} 会合：后面的代码不知道拿到的是哪一个', user);
+      case 'call': return T('交给了 {#0}：那里会看到它', user);
+      case 'this': return T('它是内联进来的方法的 this，方法里还有 {#0}：那里可能运行别的代码，而别的代码能从调用栈看到 this', user);
+      case 'stored': return T('由 {#0} 写进了别的对象：以后从那里读得到', user);
+      case 'asked': return T('{#0} 要看它的隐藏类，而那时不止一种可能', user);
+      case 'used': return by === node ? T('要返回它') : T('{#0} 要的是对象本身', user);
+    }
+  };
+  return (
+    <Table title={T('新建的对象怎么办')} heads={[T('在哪里新建'), T('节点'), T('决定'), T('为什么')]}
+      rows={fates.map((item) => ({ key: item.node, current: !item.why, cells: [place(analysis, graph, item.site), <code key="n">#{item.node}</code>, item.why ? T('照样建') : T('不建'), why(item)] }))}
+      note={T('做法见实验 34：给每个对象记一张表，写就改表，读就查表。不过 V8 对整个函数只下一个结论，不分走的是哪条路。')} />
+  );
+}
+/** The records behind the checks: what has to be made if the interpreter takes over. */
+function RevivalTable({ analysis, graph, revivals }: { analysis: TfAnalysis; graph: TfGraph; revivals: TfRevival[] }) {
+  if (!revivals.length) return null;
+  return (
+    <Table title={T('万一逆优化，要补出哪些对象')} heads={[T('从哪里接着算'), T('哪个对象'), T('隐藏类'), T('每个属性的值在哪里')]}
+      rows={revivals.flatMap(({ site, objects }) => objects.map(({ node, site: made, maps, fields }, index) => ({ key: `${site} ${node}`, cells: [
+        index ? '' : place(analysis, graph, site), place(analysis, graph, made), <code key="m">{maps.join(', ')}</code>,
+        fields.length ? <ol key="f" className="tf-fields">{fields.map(([name, value]) => <li key={name}><code>{name}:</code> {value === undefined ? T('在属性数组里') : <code>{objects.some((item) => item.node === value) ? T('对象 #{#0}', value) : nodeText(graph, value)}</code>}</li>)}</ol> : T('还没有属性'),
+      ] })))}
+      note={T('这些记录不是代码，不占运行时间；只有逆优化的时候才会查。')} />
+  );
+}
+function Gone({ graph, gone }: { graph: TfGraph; gone: { node: TfNode; to?: number }[] }) {
+  const title = T('省掉的节点');
+  return (
+    <section className="loopopt-card" aria-label={title}>
+      <h3>{title}</h3>
+      <ul className="tf-merged">{gone.map(({ node, to }) => <li key={node.id}><code>#{node.id} {tfLabel(node)}</code>{to !== undefined && <> → <code>{nodeText(graph, to)}</code></>}</li>)}</ul>
+      {gone.some(({ to }) => to !== undefined) && <p className="figure-caption">{T('箭头后面是读属性时直接拿来用的值。')}</p>}
+    </section>
+  );
+}
 export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: number }) {
   const frame = analysis.frames[Math.min(step, analysis.frames.length - 1)];
   const [phase, name] = phaseOf(frame);
@@ -661,12 +704,15 @@ export function TurbofanView({ analysis, step }: { analysis: TfAnalysis; step: n
 
       {frame.kind === 'feedback' && <SeenTable analysis={analysis} seen={frame.seen} asked={frame.asked} hints={frame.hints} feedback />}
       {frame.kind === 'feedback' && <ObjectTable analysis={analysis} made={frame.made} reached={frame.reached} />}
-      {(frame.kind === 'build' || frame.kind === 'inline' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'lowered' || frame.kind === 'generic') && (
-        <Picture graph={frame.graph} kind={frame.kind} marked={frame.kind === 'inline' ? [...frame.graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) > 0).map((node) => node.id) : frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
+      {(frame.kind === 'build' || frame.kind === 'inline' || frame.kind === 'access' || frame.kind === 'typed' || frame.kind === 'peeled' || frame.kind === 'escaped' || frame.kind === 'lowered' || frame.kind === 'generic') && (
+        <Picture graph={frame.graph} kind={frame.kind} marked={frame.kind === 'inline' ? [...frame.graph.nodes.values()].filter((node) => node.site !== undefined && tfInside(node.site) > 0).map((node) => node.id) : frame.kind === 'typed' ? frame.rewrites.map((item) => item.node) : frame.kind === 'peeled' ? frame.peeled.flatMap(({ copies }) => [...copies.values()]) : frame.kind === 'escaped' ? frame.chosen : frame.kind === 'lowered' ? frame.changed : frame.kind === 'generic' ? frame.calls : []} />
       )}
       {frame.kind === 'inline' && <DecisionTable analysis={analysis} decisions={frame.decisions} />}
       {frame.kind === 'access' && <ReadTable analysis={analysis} graph={frame.graph} reads={frame.reads.filter((read) => !read.writes)} maps={frame.maps} />}
       {frame.kind === 'access' && <WriteTable analysis={analysis} graph={frame.graph} writes={frame.reads.filter((read) => read.writes)} maps={frame.maps} />}
+      {frame.kind === 'escaped' && <FateTable analysis={analysis} graph={frame.graph} fates={frame.fates} />}
+      {frame.kind === 'escaped' && <RevivalTable analysis={analysis} graph={frame.graph} revivals={frame.revivals} />}
+      {frame.kind === 'escaped' && frame.gone.length > 0 && <Gone graph={frame.graph} gone={frame.gone} />}
       {frame.kind === 'lowered' && <BarrierTable graph={frame.graph} />}
       {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <MapTable analysis={analysis} maps={frame.maps} made={made} />}
       {(frame.kind === 'feedback' || frame.kind === 'access' || frame.kind === 'call') && <PrototypeTable classes={frame.classes} />}

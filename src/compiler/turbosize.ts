@@ -86,6 +86,39 @@ class Writer {
 }
 /** A place that jumps lead to. */
 interface Goal { used: boolean }
+/** The places where a function that makes objects has to find out first whether the class is there yet: a class can be
+ * named before it is written down. Where that is known from an earlier place on every way, it is not asked again. */
+export function tfHoleChecks(fn: TfFunction): Set<number> {
+  const asked = new Set<number>();
+  let known = new Set<string>();
+  /** What is learnt meanwhile counts only there. */
+  const apart = (work: () => void) => { const before = new Set(known); work(); const after = known; known = before; return after; };
+  const either = (yes: () => void, no?: () => void) => { const [one, two] = [apart(yes), apart(no ?? (() => {}))]; if (no) for (const name of one) if (two.has(name)) known.add(name); };
+  const value = (expr: TfExpr): void => {
+    switch (expr.kind) {
+      case 'load': value(expr.object); break;
+      case 'operator': expr.args.forEach(value); break;
+      case 'choice': test(expr.condition); either(() => value(expr.yes), () => value(expr.no)); break;
+      case 'call':
+        if (expr.fresh && !known.has(expr.callee)) { asked.add(expr.site); known.add(expr.callee); }
+        if (expr.method) value(expr.method.object);
+        expr.args.forEach(value);
+    }
+  };
+  const test = (item: TfCondition): void => {
+    if (item.kind === 'test') value(item.value); else if (item.kind === 'not') test(item.operand); else { test(item.left); apart(() => test(item.right)); }
+  };
+  const statements = (list: TfStmt[]): void => list.forEach((item) => {
+    switch (item.kind) {
+      case 'store': value(item.object); value(item.value); break;
+      case 'assign': case 'run': case 'return': value(item.value); break;
+      case 'if': test(item.condition); either(() => statements(item.then), item.otherwise && (() => statements(item.otherwise!))); break;
+      case 'loop': if (item.condition) test(item.condition); apart(() => statements(item.body)); apart(() => statements(item.step));
+    }
+  });
+  statements(fn.body);
+  return asked;
+}
 export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; size: number }[] {
   const names = new Map(fn.params.map((name, index) => [name, 1000 + index]));
   let locals = 0;
@@ -96,6 +129,7 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
   });
   declare(fn.body);
   const w = new Writer(locals);
+  const asks = tfHoleChecks(fn);
   const jump = (goal: Goal, name = 'Jump') => { if (w.dead) return; goal.used = true; w.op(name, 2, { reads: name !== 'Jump', writes: false }); if (name === 'Jump') w.dead = true; };
   const bind = (goal: Goal) => { if (goal.used) w.land(); };
   const register = (expr: TfExpr) => { value(expr); return hold(); };
@@ -122,6 +156,17 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
       }
       case 'call': {
         const callee = w.take();
+        if (expr.fresh) {
+          // The class stands in a scope around the function: in the nearest one, or behind that of a class that names itself.
+          const far = fn.inner && expr.callee !== fn.of;
+          w.op(far ? 'LdaContextSlot' : 'LdaCurrentContextSlot', far ? 4 : 2);
+          if (asks.has(expr.site)) w.op('ThrowReferenceErrorIfHole', 2, { reads: true, writes: false });
+          w.move(ACC, callee);
+          const args = expr.args.map(register);
+          w.move(callee, ACC);
+          w.op('Construct', 5, { inputs: [callee, ...(args.length === 1 ? args : [])], list: args.length === 1 ? [] : args, reads: true });
+          break;
+        }
         if (expr.method) {
           const object = register(expr.method.object);
           w.op('GetNamedProperty', 4, { inputs: [object] }); w.move(ACC, callee);
@@ -160,7 +205,7 @@ export function tfBytecode(fn: TfFunction, smi: TfSmi = 32): { name: string; siz
     // `5 * a` becomes `a * 5`.
     const turn = !chained && /^[*|&^]$/.test(op) && small(args[0]) !== undefined;
     const [first, second] = turn ? [args[1], args[0]] : args;
-    value(first, first.kind === 'operator' && first.operator === op);
+    value(first, !turn && first.kind === 'operator' && first.operator === op);
     binary(second, hold);
   };
   const test = (item: TfCondition, yes: Goal, no: Goal, next: 'yes' | 'no') => {

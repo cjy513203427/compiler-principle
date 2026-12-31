@@ -683,4 +683,5 @@ export const glossary: GlossaryEntry[] = [
   { lab: 'turbofan', step: 39, term: T('内部化字符串'), english: 'Internalized string', definition: T('登记在一张全局表里的字符串，内容相同的只存一份；两个这样的字符串相不相等，比指针就知道。') },
   { lab: 'turbofan', step: 40, term: T('字段类型'), english: 'Field type', definition: T('隐藏类为每个属性另记的一条：放进去的对象是不是都属于同一个隐藏类；一直是，读出来就不用再检查。') },
   { lab: 'turbofan', step: 42, term: T('原型'), english: 'Prototype', definition: T('JavaScript 的对象在自己身上找不到一个属性时，接着去找的那个对象；class 的方法就放在那里，同一个类的对象共用。') },
+  { lab: 'turbofan', step: 48, term: T('捕获的对象'), english: 'Captured object', definition: T('没有真的建过、只记在检查点里的对象：隐藏类是什么，每个属性的值在哪里；逆优化时照着补出来。') },
 ];
